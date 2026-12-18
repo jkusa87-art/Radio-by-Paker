@@ -12,7 +12,7 @@
     get(k, d) { try { const v = localStorage.getItem('paker-radio-' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem('paker-radio-' + k, JSON.stringify(v)); } catch (e) { /* brak miejsca */ } if (k === 'favs' || k === 'recent') { if (A && A.lists) { try { A.lists(k, JSON.stringify(v.slice(0, 60).map((x) => ({ id: x.id, name: x.name, url: x.url, logo: x.logo || '', cc: x.cc || '' })))); } catch (e) { /* ignoruj */ } } if (store.onChange) store.onChange(); } },
   };
-  const VERSION = (D && D.version && D.version()) || (A && A.version && A.version()) || '1.8.0';
+  const VERSION = (D && D.version && D.version()) || (A && A.version && A.version()) || '1.8.1';
   const REPO = 'jkusa87-art/Radio-by-Paker';
   const SITE = 'https://jkusa87-art.github.io/';
   if (android) document.documentElement.classList.add('and');
@@ -405,17 +405,18 @@
 
   /* ---------- mapa stacji (Leaflet + kafelki CARTO) ---------- */
   let map = null, mapLayer = null, mapTiles = null, mapTheme = '', mapSeq = 0, mapTimer = 0;
-  function mapStyle() { return document.documentElement.dataset.theme === 'light' ? 'light_all' : 'dark_all'; }
+  function mapStyle() { return document.documentElement.dataset.theme === 'light' ? 'Light' : 'Dark'; }
   function showMap() {
     if (!map) {
-      map = L.map('map', { worldCopyJump: true, zoomControl: true, attributionControl: true, minZoom: 2, maxZoom: 14 }).setView(mapCenter(), CEN[cc] ? 5 : 3);
+      map = L.map('map', { worldCopyJump: true, zoomControl: true, attributionControl: true, minZoom: 2, maxZoom: 12 }).setView(mapCenter(), CEN[cc] ? 5 : 3);
       mapLayer = L.layerGroup().addTo(map);
       map.on('moveend', () => { clearTimeout(mapTimer); mapTimer = setTimeout(mapLoad, 400); });
     }
     const st = mapStyle();
     if (st !== mapTheme) {
       if (mapTiles) map.removeLayer(mapTiles);
-      mapTiles = L.tileLayer('https://{s}.basemaps.cartocdn.com/' + st + '/{z}/{x}/{y}{r}.png', { subdomains: 'abcd', maxZoom: 14, attribution: '&copy; OpenStreetMap, &copy; CARTO' }).addTo(map);
+      const u = (k) => 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_' + st + '_Gray_' + k + '/MapServer/tile/{z}/{y}/{x}';
+      mapTiles = L.layerGroup([L.tileLayer(u('Base'), { maxNativeZoom: 12, maxZoom: 12, attribution: 'Tiles &copy; Esri' }), L.tileLayer(u('Reference'), { maxNativeZoom: 12, maxZoom: 12 })]).addTo(map);
       mapTheme = st;
     }
     setTimeout(() => { map.invalidateSize(); mapLoad(); }, 50);
