@@ -10,9 +10,9 @@
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const store = {
     get(k, d) { try { const v = localStorage.getItem('paker-radio-' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
-    set(k, v) { try { localStorage.setItem('paker-radio-' + k, JSON.stringify(v)); } catch (e) { /* brak miejsca */ } },
+    set(k, v) { try { localStorage.setItem('paker-radio-' + k, JSON.stringify(v)); } catch (e) { /* brak miejsca */ } if ((k === 'favs' || k === 'recent') && store.onChange) store.onChange(); },
   };
-  const VERSION = (D && D.version && D.version()) || (A && A.version && A.version()) || '1.6.0';
+  const VERSION = (D && D.version && D.version()) || (A && A.version && A.version()) || '1.7.0';
   const REPO = 'jkusa87-art/Radio-by-Paker';
   const SITE = 'https://jkusa87-art.github.io/';
   if (android) document.documentElement.classList.add('and');
@@ -597,6 +597,62 @@
     try { if (A && A.copy) A.copy(t); else await navigator.clipboard.writeText(t); toast(T('Skopiowano.')); } catch (e) { /* brak schowka */ }
   }
   let toastT = 0;
+  /* ---------- synchronizacja ulubionych i ostatnich między urządzeniami (prywatny Gist na koncie GitHub) ---------- */
+  let syn = Object.assign({ tok: '', id: '', t: 0, sig: '', last: 0, j: false }, store.get('syn', {}));
+  let synBusy = false, synTm = 0;
+  const synSig = () => favs.map((x) => x.id).join(',') + '|' + recent.map((x) => x.id).join(',');
+  const synSave = () => store.set('syn', syn);
+  store.onChange = () => {
+    if (!syn.tok) return;
+    const sg = synSig(); if (sg === syn.sig) return;
+    syn.sig = sg; syn.t = Date.now(); synSave();
+    clearTimeout(synTm); synTm = setTimeout(() => synRun(false), 4000);
+  };
+  async function synApi(path, opt) {
+    const r = await fetch('https://api.github.com' + path, Object.assign({ cache: 'no-store', credentials: 'omit', headers: { Authorization: 'Bearer ' + syn.tok, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' } }, opt));
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.json();
+  }
+  async function synRun(manual) {
+    if (!syn.tok || synBusy) return;
+    synBusy = true;
+    try {
+      if (!syn.id) { const list = await synApi('/gists?per_page=100'); const g = list.find((x) => x.description === 'Radio by Paker sync'); if (g) syn.id = g.id; }
+      let remote = null;
+      if (syn.id) {
+        const g = await synApi('/gists/' + syn.id), f = g.files && g.files['radio-by-paker.json'];
+        if (f) remote = JSON.parse(f.truncated ? await (await fetch(f.raw_url)).text() : f.content);
+      }
+      if (!syn.j) {
+        if (remote) {
+          const have = new Set((remote.favs || []).map((x) => x.id)), hr = new Set((remote.recent || []).map((x) => x.id));
+          favs = (remote.favs || []).concat(favs.filter((x) => !have.has(x.id)));
+          recent = (remote.recent || []).concat(recent.filter((x) => !hr.has(x.id))).slice(0, 12);
+          store.set('favs', favs); store.set('recent', recent); if (view === 'fav') items = favs.slice(); render();
+        }
+        syn.j = true; syn.t = Date.now(); syn.sig = synSig();
+      }
+      if (remote && remote.t > syn.t) {
+        favs = Array.isArray(remote.favs) ? remote.favs : []; recent = Array.isArray(remote.recent) ? remote.recent.slice(0, 12) : [];
+        syn.t = remote.t; syn.sig = synSig(); store.set('favs', favs); store.set('recent', recent);
+        if (view === 'fav') { items = favs.slice(); }
+        render(); if (manual) toast(T('Pobrano dane z innego urządzenia.'));
+      } else if (!remote || syn.t > remote.t || manual) {
+        if (!syn.t) syn.t = Date.now();
+        const body = JSON.stringify({ description: 'Radio by Paker sync', public: false, files: { 'radio-by-paker.json': { content: JSON.stringify({ t: syn.t, favs, recent }) } } });
+        if (syn.id) await synApi('/gists/' + syn.id, { method: 'PATCH', body });
+        else syn.id = (await synApi('/gists', { method: 'POST', body })).id;
+        if (manual) toast(T('Zsynchronizowano.'));
+      }
+      syn.last = Date.now(); synSave();
+    } catch (e) {
+      if (manual) toast(T('Synchronizacja nie powiodła się. Sprawdź token.'));
+    }
+    synBusy = false;
+    if (!$('#dlg').hidden && $('#syn')) toolsDlg();
+  }
+  if (syn.tok) { syn.sig = syn.sig || synSig(); setTimeout(() => synRun(false), 2500); document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - syn.last > 60000) synRun(false); }); }
+
   function toast(m) { const t = $('#toast'); t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 3500); }
 
 
@@ -719,6 +775,11 @@
       <div class="hist">${hist.length ? hist.slice(0, 30).map((h, i) => `<div class="hi"><span class="ht">${hhmm(h.t)}</span><span class="hn"><b>${esc(h.title)}</b><i>${esc(h.n)}</i></span><button type="button" class="ic" data-yt="${i}" title="${esc(T('Szukaj w YouTube'))}">${ICO.search}</button><button type="button" class="ic" data-cp="${i}" title="${esc(T('Kopiuj tytuł'))}">${ICO.copy}</button></div>`).join('') : `<p class="mut">${T('Brak historii – utwory pojawią się tu, gdy stacja poda tytuł.')}</p>`}</div>
       <h4>${T('Własny strumień')}</h4>
       <div class="row"><input id="cn" placeholder="${esc(T('Nazwa stacji'))}"><input id="cu" placeholder="https://…"><button type="button" class="btn s" id="ca">${T('Dodaj do ulubionych')}</button></div>
+      <h4>${T('Synchronizacja')}</h4>
+      ${syn.tok ? `<p class="mut" id="syn">${T('Synchronizacja włączona.')}${syn.last ? ' ' + hhmm(syn.last) : ''}</p>
+      <div class="row"><button type="button" class="btn s" id="sy1">${T('Synchronizuj teraz')}</button><button type="button" class="btn s off" id="sy0">${T('Wyłącz synchronizację')}</button></div>`
+      : `<p class="mut">${T('Ulubione i ostatnie stacje trafią do prywatnego Gista na Twoim koncie GitHub i pojawią się na innych urządzeniach. Utwórz token z uprawnieniem „gist” i wklej go tutaj na każdym urządzeniu.')}</p>
+      <div class="row"><button type="button" class="btn s" id="syt">${T('Utwórz token')}</button><input id="syk" type="password" autocomplete="off" placeholder="${esc(T('Token GitHub'))}"><button type="button" class="btn s" id="sy2">${T('Włącz synchronizację')}</button></div>`}
       <h4>${T('Kopia ulubionych')}</h4>
       <textarea id="bk" rows="3" placeholder="${esc(T('Wklej tu skopiowane ulubione'))}"></textarea>
       <div class="row"><button type="button" class="btn s" id="bc">${T('Skopiuj ulubione')}</button><button type="button" class="btn s" id="bl">${T('Wczytaj ulubione')}</button></div>
@@ -754,6 +815,10 @@
       closeDialog(); toast(T('Dodano do ulubionych.')); if (view === 'fav') { items = favs.slice(); render(); }
     };
     $('#bc').onclick = () => { const j = JSON.stringify({ paker: 'radio', favs }); $('#bk').value = j; copy(j); };
+    const syt = $('#syt'); if (syt) syt.onclick = () => openUrl('https://github.com/settings/tokens/new?scopes=gist&description=Radio+by+Paker');
+    const sy2 = $('#sy2'); if (sy2) sy2.onclick = () => { const v = $('#syk').value.trim(); if (!v) return; syn = { tok: v, id: '', t: 0, sig: synSig(), last: 0, j: false }; synSave(); synRun(true); toolsDlg(); };
+    const sy1 = $('#sy1'); if (sy1) sy1.onclick = () => synRun(true);
+    const sy0 = $('#sy0'); if (sy0) sy0.onclick = () => { syn = { tok: '', id: '', t: 0, sig: '', last: 0 }; synSave(); toast(T('Synchronizacja wyłączona.')); toolsDlg(); };
     $('#bl').onclick = () => {
       try {
         const o = JSON.parse($('#bk').value.trim()); const list = Array.isArray(o) ? o : o.favs;
