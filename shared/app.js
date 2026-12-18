@@ -12,7 +12,7 @@
     get(k, d) { try { const v = localStorage.getItem('paker-radio-' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem('paker-radio-' + k, JSON.stringify(v)); } catch (e) { /* brak miejsca */ } },
   };
-  const VERSION = (D && D.version && D.version()) || (A && A.version && A.version()) || '1.0.0';
+  const VERSION = (D && D.version && D.version()) || (A && A.version && A.version()) || '1.0.1';
   const REPO = 'jkusa87-art/Radio-by-Paker';
   const SITE = 'https://jkusa87-art.github.io/';
   if (android) document.documentElement.classList.add('and');
