@@ -38,6 +38,7 @@ import java.util.Locale
 class MainActivity : Activity() {
 
     private lateinit var web: WebView
+    private val sleepHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private var texts: Context? = null
     private var future: ListenableFuture<MediaController>? = null
     private var controller: MediaController? = null
@@ -206,6 +207,13 @@ class MainActivity : Activity() {
                 o.put("title", if (t == stationName) "" else t)
             }
             return o.toString()
+        }
+        /** Timer snu liczony po stronie Androida, żeby działał także przy wygaszonym ekranie. */
+        @JavascriptInterface fun sleepTimer(ms: Long) {
+            runOnUiThread {
+                sleepHandler.removeCallbacksAndMessages(null)
+                if (ms > 0) sleepHandler.postDelayed({ controller?.stop() }, ms)
+            }
         }
         @JavascriptInterface fun openUrl(url: String) { runOnUiThread { openExternal(url) } }
         @JavascriptInterface fun copy(text: String) {
