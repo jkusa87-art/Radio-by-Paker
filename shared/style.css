@@ -230,3 +230,11 @@ button:focus, .st:focus, .ci:focus { outline: 3px solid var(--acc); outline-offs
 
 .tools .chk { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--tx2); }
 .tools .chk input { flex: none; }
+
+#mapw { flex: 1 1 auto; min-height: 0; margin: 6px 16px 10px; border-radius: 12px; overflow: hidden; position: relative; border: 1px solid rgba(128,128,128,.25); }
+#mapw[hidden] { display: none; }
+#map { position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: #0d1526; }
+#grid[hidden] { display: none; }
+.leaflet-container { font: inherit; }
+@media (max-width: 600px) { #mapw { margin: 6px 10px 8px; } }
+@media (max-width: 1150px) { .tab { padding: 8px 9px; gap: 4px; } }

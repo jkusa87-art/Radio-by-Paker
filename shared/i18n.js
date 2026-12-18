@@ -1492,6 +1492,51 @@
 "Не удалось начать трансляцию.",
 "Yayın başarısız.",
 "投放失败。"
+],
+"Mapa": [
+"Map",
+"Karte",
+"Carte",
+"Mapa",
+"Mappa",
+"Mapa",
+"Kaart",
+"Mapa",
+"Mapa",
+"Мапа",
+"Карта",
+"Harita",
+"地图"
+],
+"Mapa stacji": [
+"Station map",
+"Senderkarte",
+"Carte des stations",
+"Mapa de emisoras",
+"Mappa delle stazioni",
+"Mapa de estações",
+"Zenderkaart",
+"Mapa stanic",
+"Mapa staníc",
+"Мапа станцій",
+"Карта станций",
+"İstasyon haritası",
+"电台地图"
+],
+"Przesuń mapę i kliknij kropkę, aby posłuchać.": [
+"Move the map and tap a dot to listen.",
+"Karte verschieben und auf einen Punkt tippen, um zu hören.",
+"Déplacez la carte et touchez un point pour écouter.",
+"Mueve el mapa y toca un punto para escuchar.",
+"Sposta la mappa e tocca un punto per ascoltare.",
+"Mova o mapa e toque num ponto para ouvir.",
+"Verschuif de kaart en tik op een stip om te luisteren.",
+"Posuňte mapu a klepnutím na tečku poslouchejte.",
+"Posuňte mapu a klepnutím na bodku počúvajte.",
+"Рухайте мапу й торкніться точки, щоб слухати.",
+"Двигайте карту и нажмите на точку, чтобы слушать.",
+"Haritayı kaydırın, dinlemek için bir noktaya dokunun.",
+"移动地图并点按圆点即可收听。"
 ]
 };
   function pick(saved, system) {
