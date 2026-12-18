@@ -12,7 +12,7 @@
     get(k, d) { try { const v = localStorage.getItem('paker-radio-' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem('paker-radio-' + k, JSON.stringify(v)); } catch (e) { /* brak miejsca */ } },
   };
-  const VERSION = (D && D.version && D.version()) || (A && A.version && A.version()) || '1.0.4';
+  const VERSION = (D && D.version && D.version()) || (A && A.version && A.version()) || '1.1.0';
   const REPO = 'jkusa87-art/Radio-by-Paker';
   const SITE = 'https://jkusa87-art.github.io/';
   if (android) document.documentElement.classList.add('and');
@@ -126,7 +126,8 @@
 
   /* Ulubione i ostatnio słuchane same się odświeżają: nowy adres strumienia, logo, nazwa. */
   async function refreshSaved() {
-    const ids = [...new Set(favs.concat(recent).map((s) => s.id))];
+    const own = (s) => s.custom;
+    const ids = [...new Set(favs.concat(recent).filter((s) => !own(s)).map((s) => s.id))];
     if (!ids.length) return;
     const fresh = new Map();
     try {
@@ -135,7 +136,7 @@
         for (const s of part) fresh.set(s.id, s);
       }
     } catch (e) { return; }
-    const upd = (s) => { const f = fresh.get(s.id); return f ? f : Object.assign({}, s, { gone: true }); };
+    const upd = (s) => { if (s.custom) return s; const f = fresh.get(s.id); return f ? f : Object.assign({}, s, { gone: true }); };
     favs = favs.map(upd); saveFavs();
     recent = recent.map(upd).filter((s) => !s.gone); store.set('recent', recent);
     if (cur && fresh.get(cur.id)) { cur = Object.assign({}, fresh.get(cur.id)); store.set('current', cur); }
@@ -161,6 +162,7 @@
   }
   /* Aktualny adres strumienia z katalogu (stacje zmieniają adresy) + licznik popularności stacji. */
   async function freshUrl(s) {
+    if (s.custom) return s.url;
     try {
       const r = await Promise.race([api('/json/url/' + encodeURIComponent(s.id), 4000), new Promise((res) => setTimeout(() => res(null), 4000))]);
       if (r && r.ok !== false && /^https?:\/\//i.test(r.url || '')) return r.url;
@@ -195,7 +197,7 @@
   }
   async function onError() {
     if (!cur) return;
-    if (!retried) {
+    if (!retried && !cur.custom) {
       retried = true;
       try {
         const id = cur.id, f = C.stations(await api('/json/stations/byuuid?uuids=' + id)).find((x) => x.id === id);
@@ -228,6 +230,7 @@
     if (cur && t.toLowerCase() === cur.name.toLowerCase()) t = '';
     if (t === nowTitle) return;
     nowTitle = t; renderPlayer(); mediaSession();
+    if (t && cur) addHistory(cur, t);
   }
   function stopTitle() { if (titleTimer) clearInterval(titleTimer); titleTimer = null; if (D && D.icyStop) D.icyStop(); }
   function watchTitle(url) {
@@ -305,6 +308,7 @@
     search: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>',
     x: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
     left: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
+    tune: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>',
     right: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>',
   };
   const HUES = [8, 28, 45, 140, 170, 195, 215, 260, 290, 330];
@@ -478,7 +482,7 @@
   /* ---------- odtwarzacz na dole ---------- */
   function renderPlayer() {
     const p = $('#player');
-    if (!cur) { p.innerHTML = `<div class="idle">${ICO.play}<span>${T('Wybierz stację, aby słuchać.')}</span></div>`; return; }
+    if (!cur) { p.innerHTML = `<div class="idle">${ICO.play}<span>${T('Wybierz stację, aby słuchać.')}</span></div><div class="side"><button type="button" id="tl" class="ic" title="${esc(T('Narzędzia'))}">${ICO.tune}</button></div>`; $('#tl').onclick = toolsDlg; return; }
     const fav = favSet().has(cur.id);
     const state = buffering && !playing ? T('Łączenie…') : playing ? (nowTitle ? T('Teraz gra') : T('Na żywo')) : '';
     p.innerHTML = `
@@ -490,11 +494,13 @@
         <button type="button" id="next" class="ic" title="${esc(T('Następna stacja'))}">${ICO.next}</button>
       </div>
       <div class="side">
+        <button type="button" id="tl" class="ic${sleepAt ? ' on' : ''}" title="${esc(T('Narzędzia'))}">${ICO.tune}</button>
         ${nowTitle ? `<button type="button" id="cp" class="ic" title="${esc(T('Kopiuj tytuł'))}">${ICO.copy}</button>` : ''}
         ${cur.home ? `<button type="button" id="hp" class="ic" title="${esc(T('Strona stacji'))}">${ICO.home}</button>` : ''}
         <button type="button" id="pf" class="ic fav${fav ? ' on' : ''}" title="${esc(fav ? T('Usuń z ulubionych') : T('Dodaj do ulubionych'))}">${ICO.star}</button>
         <span class="vol"><button type="button" id="mute" class="ic" title="${esc(T('Głośność'))}">${volume > 0 ? ICO.vol : ICO.mute}</button><input id="vl" type="range" min="0" max="100" value="${Math.round(volume * 100)}" aria-label="${esc(T('Głośność'))}"></span>
       </div>`;
+    $('#tl').onclick = toolsDlg;
     $('#pl').onclick = toggle;
     $('#prev').onclick = () => step(-1);
     $('#next').onclick = () => step(1);
@@ -514,6 +520,68 @@
   }
   let toastT = 0;
   function toast(m) { const t = $('#toast'); t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 3500); }
+
+
+  /* ---------- timer snu, historia utworów, własny strumień, kopia ulubionych ---------- */
+  let hist = store.get('hist', []); // [{t, id, n, l, title}] najnowsze pierwsze
+  function addHistory(st, title) {
+    if (hist.length && hist[0].id === st.id && hist[0].title === title) return;
+    hist = [{ t: Date.now(), id: st.id, n: st.name, l: st.logo || '', title }].concat(hist).slice(0, 150);
+    store.set('hist', hist);
+  }
+  let sleepAt = store.get('sleepAt', 0), sleepT = 0;
+  function setSleep(min) {
+    clearTimeout(sleepT); sleepT = 0;
+    if (android && A.sleepTimer) A.sleepTimer(min ? min * 60000 : 0);
+    sleepAt = min ? Date.now() + min * 60000 : 0; store.set('sleepAt', sleepAt);
+    if (sleepAt) sleepT = setTimeout(sleepDone, sleepAt - Date.now());
+    renderPlayer();
+  }
+  function sleepDone() {
+    sleepT = 0; sleepAt = 0; store.set('sleepAt', 0);
+    if (playing || buffering) stop();
+    toast(T('Radio wyłączone przez timer snu.')); renderPlayer();
+  }
+  if (sleepAt) { if (sleepAt <= Date.now()) { sleepAt = 0; store.set('sleepAt', 0); } else sleepT = setTimeout(sleepDone, sleepAt - Date.now()); }
+  const hhmm = (t) => { const d = new Date(t); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+
+  function toolsDlg() {
+    const left = sleepAt ? Math.max(1, Math.ceil((sleepAt - Date.now()) / 60000)) : 0;
+    const d = openDialog(T('Narzędzia'), `<div class="tools">
+      <h4>${T('Timer snu')}</h4>
+      <div class="row">${[15, 30, 60, 90].map((m) => `<button type="button" class="btn s" data-sl="${m}">${m} ${T('min')}</button>`).join('')}${sleepAt ? `<button type="button" class="btn s off" data-sl="0">${T('Wyłącz timer')}</button>` : ''}</div>
+      ${sleepAt ? `<p class="mut">${T('Radio wyłączy się za')} ${left} ${T('min')}</p>` : ''}
+      <h4>${T('Historia utworów')}</h4>
+      <div class="hist">${hist.length ? hist.slice(0, 30).map((h, i) => `<div class="hi"><span class="ht">${hhmm(h.t)}</span><span class="hn"><b>${esc(h.title)}</b><i>${esc(h.n)}</i></span><button type="button" class="ic" data-yt="${i}" title="${esc(T('Szukaj w YouTube'))}">${ICO.search}</button><button type="button" class="ic" data-cp="${i}" title="${esc(T('Kopiuj tytuł'))}">${ICO.copy}</button></div>`).join('') : `<p class="mut">${T('Brak historii – utwory pojawią się tu, gdy stacja poda tytuł.')}</p>`}</div>
+      <h4>${T('Własny strumień')}</h4>
+      <div class="row"><input id="cn" placeholder="${esc(T('Nazwa stacji'))}"><input id="cu" placeholder="https://…"><button type="button" class="btn s" id="ca">${T('Dodaj do ulubionych')}</button></div>
+      <h4>${T('Kopia ulubionych')}</h4>
+      <textarea id="bk" rows="3" placeholder="${esc(T('Wklej tu skopiowane ulubione'))}"></textarea>
+      <div class="row"><button type="button" class="btn s" id="bc">${T('Skopiuj ulubione')}</button><button type="button" class="btn s" id="bl">${T('Wczytaj ulubione')}</button></div>
+    </div>`, 'tl');
+    d.querySelectorAll('[data-sl]').forEach((b) => { b.onclick = () => { setSleep(+b.dataset.sl); toolsDlg(); }; });
+    d.querySelectorAll('[data-yt]').forEach((b) => { b.onclick = () => openUrl('https://www.youtube.com/results?search_query=' + encodeURIComponent(hist[+b.dataset.yt].title)); });
+    d.querySelectorAll('[data-cp]').forEach((b) => { b.onclick = () => copy(hist[+b.dataset.cp].title); });
+    $('#ca').onclick = () => {
+      const url = $('#cu').value.trim(), name = $('#cn').value.trim();
+      if (!/^https?:\/\/\S+$/i.test(url)) { toast(T('Podaj poprawny adres http lub https.')); return; }
+      let h = 0; for (const ch of url) h = (h * 31 + ch.charCodeAt(0)) | 0;
+      const st = { id: 'c-' + Math.abs(h).toString(36), name: name || url.replace(/^https?:\/\//i, '').split('/')[0], url, logo: '', home: '', cc: '', country: '', tags: [], codec: '', br: 0, hls: /\.m3u8(\?|$)/i.test(url), ok: true, custom: true };
+      if (!favs.some((x) => x.id === st.id)) { favs = [st].concat(favs); saveFavs(); }
+      closeDialog(); toast(T('Dodano do ulubionych.')); if (view === 'fav') { items = favs.slice(); render(); }
+    };
+    $('#bc').onclick = () => { const j = JSON.stringify({ paker: 'radio', favs }); $('#bk').value = j; copy(j); };
+    $('#bl').onclick = () => {
+      try {
+        const o = JSON.parse($('#bk').value.trim()); const list = Array.isArray(o) ? o : o.favs;
+        const ok = (list || []).filter((x) => x && x.id && /^https?:\/\//i.test(x.url || '') && x.name).map((x) => Object.assign({ logo: '', home: '', cc: '', country: '', tags: [], codec: '', br: 0, hls: false, ok: true }, x));
+        if (!ok.length) throw new Error('pusto');
+        const have = new Set(favs.map((x) => x.id));
+        favs = favs.concat(ok.filter((x) => !have.has(x.id))); saveFavs();
+        closeDialog(); toast(T('Wczytano ulubione.')); if (view === 'fav') { items = favs.slice(); render(); }
+      } catch (e) { toast(T('Nieprawidłowe dane.')); }
+    };
+  }
 
   /* ---------- okna: kraj, gatunek, o programie ---------- */
   function openDialog(title, body, cls) {
