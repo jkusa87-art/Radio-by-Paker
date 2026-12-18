@@ -10,9 +10,9 @@
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const store = {
     get(k, d) { try { const v = localStorage.getItem('paker-radio-' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
-    set(k, v) { try { localStorage.setItem('paker-radio-' + k, JSON.stringify(v)); } catch (e) { /* brak miejsca */ } if ((k === 'favs' || k === 'recent') && store.onChange) store.onChange(); },
+    set(k, v) { try { localStorage.setItem('paker-radio-' + k, JSON.stringify(v)); } catch (e) { /* brak miejsca */ } if (k === 'favs' || k === 'recent') { if (A && A.lists) { try { A.lists(k, JSON.stringify(v.slice(0, 60).map((x) => ({ id: x.id, name: x.name, url: x.url, logo: x.logo || '', cc: x.cc || '' })))); } catch (e) { /* ignoruj */ } } if (store.onChange) store.onChange(); } },
   };
-  const VERSION = (D && D.version && D.version()) || (A && A.version && A.version()) || '1.7.0';
+  const VERSION = (D && D.version && D.version()) || (A && A.version && A.version()) || '1.8.0';
   const REPO = 'jkusa87-art/Radio-by-Paker';
   const SITE = 'https://jkusa87-art.github.io/';
   if (android) document.documentElement.classList.add('and');
@@ -48,6 +48,7 @@
   let playing = false, buffering = false, nowTitle = '';
   const favSet = () => new Set(favs.map((s) => s.id));
   const saveFavs = () => store.set('favs', favs);
+  store.set('favs', favs); store.set('recent', recent);
 
   /* ====================== katalog (Radio Browser) ====================== */
   let server = store.get('server', '');

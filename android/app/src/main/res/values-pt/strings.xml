@@ -2,4 +2,6 @@
 <resources>
     <string name="app_name">Rádio by Paker</string>
     <string name="no_app">Nenhuma app pode abrir isto</string>
+    <string name="auto_favs">Favoritos</string>
+    <string name="auto_recent">Recentes</string>
 </resources>
