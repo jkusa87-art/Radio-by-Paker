@@ -12,7 +12,7 @@
     get(k, d) { try { const v = localStorage.getItem('paker-radio-' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem('paker-radio-' + k, JSON.stringify(v)); } catch (e) { /* brak miejsca */ } },
   };
-  const VERSION = (D && D.version && D.version()) || (A && A.version && A.version()) || '1.3.0';
+  const VERSION = (D && D.version && D.version()) || (A && A.version && A.version()) || '1.4.0';
   const REPO = 'jkusa87-art/Radio-by-Paker';
   const SITE = 'https://jkusa87-art.github.io/';
   if (android) document.documentElement.classList.add('and');
@@ -184,7 +184,8 @@
   }
   function start(url) {
     stopTitle();
-    if (android) { A.play(url, cur.name, cur.logo || '', JSON.stringify(cur)); A.setVolume(volume); }
+    if (castTo) { stopAudio(); D.castPlay(castTo.host, url, cur.name, cur.logo || '', cur.codec || ''); D.castVolume(castTo.host, volume); playing = true; buffering = false; renderPlayer(); markPlaying(); }
+    else if (android) { A.play(url, cur.name, cur.logo || '', JSON.stringify(cur)); A.setVolume(volume); }
     else {
       stopAudio();
       const isHls = cur.hls || /\.m3u8(\?|$)/i.test(url);
@@ -212,12 +213,14 @@
     toast(T('Stacja nie odpowiada. Spróbuj innej.'));
   }
   function stop() {
+    if (castTo) D.castStop(castTo.host);
     if (android) A.stop(); else stopAudio();
     playing = false; buffering = false; nowTitle = ''; stopTitle(); renderPlayer(); markPlaying();
   }
   function toggle() { if (!cur) return; if (playing || buffering) stop(); else play(cur); }
   function setVolume(v) {
     volume = Math.max(0, Math.min(1, v)); store.set('volume', volume);
+    if (castTo) D.castVolume(castTo.host, volume);
     if (android) A.setVolume(volume); else if (audio) audio.volume = volume;
   }
   function step(d) {
@@ -600,6 +603,27 @@
     gComp.threshold.value = snd.norm ? -30 : 0; gComp.ratio.value = snd.norm ? 6 : 1; gComp.knee.value = snd.norm ? 20 : 0;
     if (actx.state === 'suspended') actx.resume();
   }
+  /* Chromecast (komputer) i przesyłanie z przeglądarki (Chrome: Chromecast, Safari: AirPlay) */
+  let castTo = null, castDevs = [];
+  const webCast = web && audio && ((audio.remote && audio.remote.prompt) || audio.webkitShowPlaybackTargetPicker);
+  if (desktop && D.onCast) D.onCast((o) => {
+    if (o.devices) castDevs = o.devices;
+    if (o.error && castTo) { castTo = null; toast(T('Nie udało się przesłać.')); }
+    const cl = $('#cl'); if (cl && !$('#dlg').hidden) drawCast(cl);
+  });
+  function drawCast(el) {
+    el.innerHTML = castDevs.length ? castDevs.map((d) => `<button type="button" class="btn s${castTo && castTo.host === d.host ? '' : ' off'}" data-ch="${esc(d.host)}">${esc(d.name)}</button>`).join('') : `<span class="mut">${T('Szukam urządzeń Chromecast…')}</span>`;
+    el.querySelectorAll('[data-ch]').forEach((b) => { b.onclick = () => { const d = castDevs.find((x) => x.host === b.dataset.ch); if (d) startCast(d); }; });
+  }
+  function startCast(d) {
+    castTo = { host: d.host, name: d.name };
+    if (cur) { stopAudio(); playing = true; buffering = false; start(cur.url); }
+    toolsDlg();
+  }
+  function stopCast() {
+    if (!castTo) return;
+    D.castStop(castTo.host); castTo = null; playing = false; renderPlayer(); markPlaying();
+  }
   let recSt = { on: false, file: '', bytes: 0 };
   if (desktop && D.onRec) D.onRec((o) => { recSt = Object.assign({ on: false, file: '', bytes: 0 }, o); if (o && o.error) toast(T(o.error === 2 ? 'Tej stacji (HLS) nie można nagrywać.' : 'Nie udało się rozpocząć nagrywania.')); if (!$('#dlg').hidden && $('#rc')) toolsDlg(); });
 
@@ -612,6 +636,10 @@
       <h4>${T('Budzik')}</h4>
       <div class="row"><input id="al" type="time" value="${alarm ? String(alarm.h).padStart(2, '0') + ':' + String(alarm.m).padStart(2, '0') : '07:00'}"><button type="button" class="btn s" id="as">${T('Ustaw budzik')}</button>${alarm ? `<button type="button" class="btn s off" id="ax">${T('Wyłącz budzik')}</button>` : ''}</div>
       <p class="mut">${alarm ? `${T('Budzik gra stację:')} ${esc(alarm.st.name)}` : T('Budzik włączy aktualną stację codziennie o wybranej godzinie.')}</p>
+      ${desktop && D.castScan ? `<h4>${T('Przesyłanie')}</h4>
+      <div class="row" id="cl"></div>
+      ${castTo ? `<div class="row"><button type="button" class="btn s off" id="cx">${T('Zakończ przesyłanie')}</button></div><p class="mut">${T('Odtwarzanie na:')} ${esc(castTo.name)}</p>` : ''}` : ''}
+      ${webCast ? `<h4>${T('Przesyłanie')}</h4><div class="row"><button type="button" class="btn s" id="wc">${T('Prześlij na urządzenie')}</button></div>` : ''}
       ${desktop || android ? `<h4>${T('Dźwięk')}</h4>
       <div class="row"><select id="se">${[['flat', 'Płaski'], ['bass', 'Bas'], ['voice', 'Wokal'], ['bright', 'Jasny']].map((e) => `<option value="${e[0]}"${snd.eq === e[0] ? ' selected' : ''}>${T(e[1])}</option>`).join('')}</select><label class="chk"><input type="checkbox" id="sn"${snd.norm ? ' checked' : ''}> ${T('Wyrównaj głośność')}</label></div>` : ''}
       ${desktop && cur && !cur.hls ? `<h4>${T('Nagrywanie')}</h4>
@@ -633,6 +661,9 @@
     d.querySelectorAll('[data-yt]').forEach((b) => { b.onclick = () => openUrl('https://www.youtube.com/results?search_query=' + encodeURIComponent(hist[+b.dataset.yt].title)); });
     d.querySelectorAll('[data-cp]').forEach((b) => { b.onclick = () => copy(hist[+b.dataset.cp].title); });
     const se = $('#se'); if (se) { const ap = () => { const was = snd.eq !== 'flat' || snd.norm; snd = { eq: se.value, norm: $('#sn').checked }; store.set('snd', snd); applySound(); }; se.onchange = ap; $('#sn').onchange = ap; }
+    const cl = $('#cl'); if (cl) { drawCast(cl); D.castScan(); }
+    const cx = $('#cx'); if (cx) cx.onclick = () => { stopCast(); toolsDlg(); };
+    const wc = $('#wc'); if (wc) wc.onclick = () => { try { if (audio.remote && audio.remote.prompt) audio.remote.prompt().catch(() => toast(T('Nie udało się przesłać.'))); else audio.webkitShowPlaybackTargetPicker(); } catch (e) { toast(T('Nie udało się przesłać.')); } };
     const rc = $('#rc'); if (rc) rc.onclick = () => { if (recSt.on) D.recStop(); else D.recStart(cur.url, cur.name); };
     const rf = $('#rf'); if (rf) rf.onclick = () => D.showFile(recSt.file);
     $('#as').onclick = () => {

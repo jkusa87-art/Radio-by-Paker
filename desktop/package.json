@@ -1,6 +1,6 @@
 {
   "name": "radio-by-paker",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Radio by Paker — radio z Polski i ze świata",
   "main": "main.js",
   "author": "jkusa87-art",
@@ -21,9 +21,34 @@
     "appId": "io.github.jkusa87art.radio",
     "productName": "Radio by Paker",
     "executableName": "Radio by Paker",
-    "files": ["main.js", "preload.js", "app/**/*", "icon.png"],
-    "win": { "target": "dir", "icon": "build/icon.ico" },
-    "linux": { "target": ["AppImage"], "icon": "icon.png", "category": "Audio", "artifactName": "Radio-Linux.${ext}" },
-    "mac": { "target": ["dmg"], "icon": "icon.png", "category": "public.app-category.music", "artifactName": "Radio-macOS-${arch}.${ext}" }
+    "files": [
+      "main.js",
+      "preload.js",
+      "app/**/*",
+      "icon.png"
+    ],
+    "win": {
+      "target": "dir",
+      "icon": "build/icon.ico"
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "icon": "icon.png",
+      "category": "Audio",
+      "artifactName": "Radio-Linux.${ext}"
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "icon": "icon.png",
+      "category": "public.app-category.music",
+      "artifactName": "Radio-macOS-${arch}.${ext}"
+    }
+  },
+  "dependencies": {
+    "chromecast-api": "0.4.2"
   }
 }

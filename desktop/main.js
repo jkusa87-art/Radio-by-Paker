@@ -149,6 +149,33 @@ function recStart(url, name, hops = 0) {
   req.on('error', () => { if (!rec) recSend({ on: false, error: 1 }); else recStop(); });
 }
 
+/* ---------- Chromecast: wyszukiwanie urządzeń w sieci i przesyłanie strumienia ---------- */
+let castClient = null;
+function castList() { return castClient ? castClient.devices.map((d) => ({ host: d.host, name: d.friendlyName || d.name || d.host })) : []; }
+function castSend(o) { if (win) win.webContents.send('cast', Object.assign({ devices: castList() }, o || {})); }
+function castScan() {
+  try {
+    if (!castClient) {
+      const Chromecast = require('chromecast-api');
+      castClient = new Chromecast();
+      castClient.on('device', () => castSend());
+    } else castClient.update();
+  } catch { castClient = null; return castSend({ error: 1 }); }
+  castSend();
+}
+const castDev = (host) => (castClient ? castClient.devices.find((d) => d.host === host) : null);
+function castPlay(host, url, name, logo, codec) {
+  const dev = castDev(host); if (!dev) return castSend({ error: 1 });
+  const ct = /aac|mp4|m4a/i.test(codec || '') || /\.(aac|m4a)(\?|$)/i.test(url) ? 'audio/aac' : /ogg|opus|vorbis/i.test(codec || '') ? 'audio/ogg' : /m3u8/i.test(url) ? 'application/vnd.apple.mpegurl' : 'audio/mpeg';
+  const media = { url, contentType: ct, cover: { title: name || 'Radio', url: /^https?:\/\//i.test(logo || '') ? logo : undefined } };
+  dev.play(media, (err) => { if (err) castSend({ error: 1 }); else castSend({ playing: host }); });
+}
+function castStop(host) {
+  const dev = castDev(host); if (!dev) return;
+  try { dev.stop(() => { try { dev.close(); } catch { /* ignoruj */ } }); } catch { /* ignoruj */ }
+}
+function castVolume(host, v) { const dev = castDev(host); if (dev) { try { dev.setVolume(Math.max(0, Math.min(1, +v || 0)), () => {}); } catch { /* ignoruj */ } } }
+
 Menu.setApplicationMenu(null);
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
@@ -157,6 +184,10 @@ else {
   ipcMain.on('setLang', (e, l) => { curLang = String(l); if (win) win.setTitle(appTitle(curLang)); buildTray(); });
   ipcMain.on('recStart', (e, u, n) => recStart(String(u), String(n || '')));
   ipcMain.on('recStop', () => recStop());
+  ipcMain.on('castScan', () => castScan());
+  ipcMain.on('castPlay', (e, h, u, n, l, c) => castPlay(String(h), String(u), String(n || ''), String(l || ''), String(c || '')));
+  ipcMain.on('castStop', (e, h) => castStop(String(h)));
+  ipcMain.on('castVolume', (e, h, v) => castVolume(String(h), v));
   ipcMain.on('showFile', (e, f) => { if (typeof f === 'string' && f.startsWith(app.getPath('music'))) shell.showItemInFolder(f); });
   ipcMain.on('openUrl', (e, u) => { if (OK_URL.test(String(u))) shell.openExternal(String(u)); });
   ipcMain.on('icyWatch', (e, u, cc) => icyWatch(String(u), String(cc || '')));
@@ -188,6 +219,6 @@ else {
     }
   });
   app.on('before-quit', () => { quitting = true; });
-  app.on('will-quit', () => { globalShortcut.unregisterAll(); recStop(); });
+  app.on('will-quit', () => { globalShortcut.unregisterAll(); recStop(); try { if (castClient) castClient.devices.forEach((d) => { try { d.close(); } catch { /* ignoruj */ } }); } catch { /* ignoruj */ } });
   app.on('window-all-closed', () => app.quit());
 }
