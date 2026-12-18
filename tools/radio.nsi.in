@@ -1,0 +1,197 @@
+; Instalator „Radio by Paker” – NSIS 3, kodowanie UTF-8 z BOM
+; Plik generowany: tools/gen-nsi.py z tools/radio.nsi.in
+Unicode true
+ManifestDPIAware true
+!define APPNAME "Radio by Paker"
+!define EXE "Radio by Paker.exe"
+!ifndef VERSION
+  !define VERSION "1.0.0"
+!endif
+!ifndef SRCDIR
+  !define SRCDIR "..\dist\win-unpacked"
+!endif
+!define UNINSTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\PakerRadio"
+
+OutFile "Radio-Setup-${VERSION}.exe"
+InstallDir "$PROGRAMFILES64\Radio by Paker"
+InstallDirRegKey HKLM "${UNINSTKEY}" "InstallLocation"
+RequestExecutionLevel admin
+SetCompressor /SOLID lzma
+SetCompressorDictSize 64
+VIProductVersion "${VERSION}.0"
+VIAddVersionKey "ProductName" "${APPNAME}"
+VIAddVersionKey "FileDescription" "Instalator ${APPNAME}"
+VIAddVersionKey "FileVersion" "${VERSION}"
+VIAddVersionKey "ProductVersion" "${VERSION}"
+VIAddVersionKey "LegalCopyright" "Copyright © 2026 jkusa87-art – licencja GPL v3"
+VIAddVersionKey "CompanyName" "Paker"
+
+!include "MUI2.nsh"
+!include "x64.nsh"
+!include "FileFunc.nsh"
+!include "LogicLib.nsh"
+!include "nsDialogs.nsh"
+
+!define MUI_ICON "icon.ico"
+!define MUI_UNICON "icon.ico"
+!define MUI_WELCOMEFINISHPAGE_BITMAP "welcome.bmp"
+!define MUI_UNWELCOMEFINISHPAGE_BITMAP "welcome.bmp"
+!define MUI_HEADERIMAGE
+!define MUI_HEADERIMAGE_RIGHT
+!define MUI_HEADERIMAGE_BITMAP "header.bmp"
+!define MUI_ABORTWARNING
+!define MUI_LANGDLL_REGISTRY_ROOT "HKLM"
+!define MUI_LANGDLL_REGISTRY_KEY "Software\Paker\Radio"
+!define MUI_LANGDLL_REGISTRY_VALUENAME "InstallerLanguage"
+
+!define MUI_WELCOMEPAGE_TITLE "$(T_WELCOME)"
+!define MUI_WELCOMEPAGE_TEXT "$(T_WELCOME_TEXT)"
+!define MUI_PAGE_CUSTOMFUNCTION_SHOW WelcomeAnimShow
+!define MUI_PAGE_CUSTOMFUNCTION_LEAVE WelcomeAnimLeave
+!insertmacro MUI_PAGE_WELCOME
+Page custom LangPageShow LangPageLeave
+
+; ───── animowany ekran powitalny (4 klatki, kolejność tam i z powrotem) ─────
+Var AnimIdx
+Var AnimImg
+Function WelcomeAnimShow
+  InitPluginsDir
+  File "/oname=$PLUGINSDIR\wa1.bmp" "welcome-1.bmp"
+  File "/oname=$PLUGINSDIR\wa2.bmp" "welcome-2.bmp"
+  File "/oname=$PLUGINSDIR\wa3.bmp" "welcome-3.bmp"
+  File "/oname=$PLUGINSDIR\wa4.bmp" "welcome-4.bmp"
+  StrCpy $AnimIdx 0
+  StrCpy $AnimImg ""
+  ${NSD_CreateTimer} WelcomeAnimTick 250
+FunctionEnd
+Function WelcomeAnimTick
+  Push $0
+  IntOp $AnimIdx $AnimIdx + 1
+  ${If} $AnimIdx >= 6
+    StrCpy $AnimIdx 0
+  ${EndIf}
+  ${If} $AnimIdx > 3
+    IntOp $0 7 - $AnimIdx
+  ${Else}
+    IntOp $0 $AnimIdx + 1
+  ${EndIf}
+  ${If} $AnimImg != ""
+    ${NSD_FreeImage} $AnimImg
+  ${EndIf}
+  ${NSD_SetStretchedImage} $mui.WelcomePage.Image "$PLUGINSDIR\wa$0.bmp" $AnimImg
+  Pop $0
+FunctionEnd
+Function WelcomeAnimLeave
+  ${NSD_KillTimer} WelcomeAnimTick
+FunctionEnd
+
+!insertmacro MUI_PAGE_LICENSE "license.txt"
+!insertmacro MUI_PAGE_DIRECTORY
+!insertmacro MUI_PAGE_INSTFILES
+
+!define MUI_FINISHPAGE_TITLE "$(T_FINISH)"
+!define MUI_FINISHPAGE_TEXT "$(T_FINISH_TEXT)"
+!define MUI_FINISHPAGE_RUN ""
+!define MUI_FINISHPAGE_RUN_TEXT "$(T_RUN)"
+!define MUI_FINISHPAGE_RUN_FUNCTION RunAsUser
+!define MUI_PAGE_CUSTOMFUNCTION_SHOW FinishImgShow
+!insertmacro MUI_PAGE_FINISH
+
+!insertmacro MUI_UNPAGE_CONFIRM
+!insertmacro MUI_UNPAGE_INSTFILES
+
+!define LP_FULL
+@LANGS@
+!include "langpage.nsh"
+!insertmacro MUI_RESERVEFILE_LANGDLL
+
+Name "$(APPTITLE)"
+BrandingText "$(APPTITLE) ${VERSION}"
+@STRINGS@
+
+; Uruchomienie programu na koncie użytkownika (bez uprawnień administratora) – przez Eksploratora.
+Function RunAsUser
+  Exec '"$WINDIR\explorer.exe" "$INSTDIR\${EXE}"'
+FunctionEnd
+
+Var FinImg
+Function FinishImgShow
+  InitPluginsDir
+  File "/oname=$PLUGINSDIR\fin.bmp" "welcome.bmp"
+  ${NSD_SetStretchedImage} $mui.FinishPage.Image "$PLUGINSDIR\fin.bmp" $FinImg
+FunctionEnd
+
+Section "Program" SecMain
+  SectionIn RO
+  SetShellVarContext all
+  nsExec::Exec 'taskkill /im "${EXE}" /f'
+  Sleep 400
+  ${GetFileName} "$INSTDIR" $0
+  ${If} $0 != "Radio by Paker"
+    StrCpy $INSTDIR "$INSTDIR\Radio by Paker"
+  ${EndIf}
+  SetOutPath "$INSTDIR"
+  File /r /x "*.pdb" "${SRCDIR}\*.*"
+  File "license.txt"
+  WriteUninstaller "$INSTDIR\Odinstaluj.exe"
+
+  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\App Paths\${EXE}" "" "$INSTDIR\${EXE}"
+@DELLINKS@
+  CreateShortCut "$SMPROGRAMS\$(APPTITLE).lnk" "$INSTDIR\${EXE}" "" "$INSTDIR\${EXE}" 0 SW_SHOWNORMAL "" "$(M_SHORTCUT)"
+
+  WriteRegStr HKLM "${UNINSTKEY}" "DisplayName" "$(APPTITLE)"
+  WriteRegStr HKLM "${UNINSTKEY}" "DisplayIcon" "$INSTDIR\${EXE},0"
+  WriteRegStr HKLM "${UNINSTKEY}" "DisplayVersion" "${VERSION}"
+  WriteRegStr HKLM "${UNINSTKEY}" "Publisher" "Jacek Kusa"
+  WriteRegStr HKLM "${UNINSTKEY}" "InstallLocation" "$INSTDIR"
+  WriteRegStr HKLM "${UNINSTKEY}" "UninstallString" '"$INSTDIR\Odinstaluj.exe"'
+  WriteRegStr HKLM "${UNINSTKEY}" "QuietUninstallString" '"$INSTDIR\Odinstaluj.exe" /S'
+  WriteRegDWORD HKLM "${UNINSTKEY}" "NoModify" 1
+  WriteRegDWORD HKLM "${UNINSTKEY}" "NoRepair" 1
+  ${GetSize} "$INSTDIR" "/S=0K" $0 $1 $2
+  WriteRegDWORD HKLM "${UNINSTKEY}" "EstimatedSize" "$0"
+  System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
+SectionEnd
+
+Function .onInstSuccess
+  ${GetParameters} $R0
+  ClearErrors
+  ${GetOptions} $R0 "/RUN" $R1
+  ${IfNot} ${Errors}
+    Exec '"$WINDIR\explorer.exe" "$INSTDIR\${EXE}"'
+  ${EndIf}
+FunctionEnd
+
+Function .onInit
+  Call LangParse
+  ${IfNot} ${RunningX64}
+    MessageBox MB_ICONSTOP "$(M_X64)"
+    Abort
+  ${EndIf}
+  SetRegView 64
+FunctionEnd
+
+Function un.onInit
+  !insertmacro MUI_UNGETLANGUAGE
+  SetRegView 64
+FunctionEnd
+
+Section "Uninstall"
+  SetShellVarContext all
+  nsExec::Exec 'taskkill /im "${EXE}" /f'
+  Sleep 300
+  DeleteRegKey HKLM "Software\Microsoft\Windows\CurrentVersion\App Paths\${EXE}"
+  DeleteRegKey HKLM "Software\Paker\Radio"
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "io.github.jkusa87art.radio"
+@DELLINKS@
+  ${un.GetFileName} "$INSTDIR" $0
+  ${If} $0 == "Radio by Paker"
+    RMDir /r "$INSTDIR"
+  ${Else}
+    Delete "$INSTDIR\${EXE}"
+    Delete "$INSTDIR\Odinstaluj.exe"
+    RMDir "$INSTDIR"
+  ${EndIf}
+  DeleteRegKey HKLM "${UNINSTKEY}"
+  System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
+SectionEnd

@@ -1,0 +1,10 @@
+Radio by Paker – biblioteki obce / third-party libraries
+
+hls.js 1.x — Apache License 2.0 — Copyright (c) 2017 Dailymotion; video-dev contributors — https://github.com/video-dev/hls.js
+AndroidX Media3 (ExoPlayer, Session) — Apache License 2.0 — Copyright The Android Open Source Project — https://github.com/androidx/media
+AndroidX WebKit, AndroidX Core — Apache License 2.0 — Copyright The Android Open Source Project
+Electron — MIT License — Copyright (c) Electron contributors; Copyright (c) 2013-2020 GitHub Inc. — https://www.electronjs.org/
+Station data: Radio Browser community database — https://www.radio-browser.info (public domain data)
+
+Pełny tekst licencji Apache 2.0 / full Apache 2.0 text: https://www.apache.org/licenses/LICENSE-2.0
+Pełny tekst licencji MIT / full MIT text: https://opensource.org/licenses/MIT

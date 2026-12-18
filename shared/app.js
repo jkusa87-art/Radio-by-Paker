@@ -1,0 +1,652 @@
+/* Radio by Paker — interfejs (komputer: Electron, Android: WebView + odtwarzacz w tle, przeglądarka)
+   GPL-3.0, (C) 2026 jkusa87-art */
+(function () {
+  'use strict';
+  const C = window.PakerRadio, I = window.PakerI18n;
+  const A = window.PakerAndroid || null, D = window.paker || null;
+  const android = !!A, desktop = !!D, web = !android && !desktop;
+  const $ = (s, r) => (r || document).querySelector(s);
+  const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem('paker-radio-' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem('paker-radio-' + k, JSON.stringify(v)); } catch (e) { /* brak miejsca */ } },
+  };
+  const VERSION = (D && D.version && D.version()) || (A && A.version && A.version()) || '1.0.0';
+  const REPO = 'jkusa87-art/Radio-by-Paker';
+  const SITE = 'https://jkusa87-art.github.io/';
+  if (android) document.documentElement.classList.add('and');
+  if (web) document.documentElement.classList.add('web');
+
+  /* ====================== język ====================== */
+  const sysLangs = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || 'en'];
+  const LANG = I.pick((function () { try { return localStorage.getItem('paker-lang') || ''; } catch (e) { return ''; } })(), sysLangs);
+  const T = I.translator(LANG);
+  const NAME = I.APP_NAMES[LANG] || I.APP_NAMES.en;
+  document.documentElement.lang = LANG;
+  document.title = NAME;
+  if (A && A.setLang) A.setLang(LANG);
+  if (D && D.setLang) D.setLang(LANG);
+  let regionName = (cc) => cc;
+  try { const dn = new Intl.DisplayNames([LANG], { type: 'region' }); regionName = (cc) => { try { return dn.of(cc) || cc; } catch (e) { return cc; } }; } catch (e) { /* stara przeglądarka */ }
+  const num = new Intl.NumberFormat(LANG);
+
+  /* ====================== stan ====================== */
+  let cc = store.get('cc', '') || C.defaultCountry(sysLangs, LANG);
+  let favs = store.get('favs', []); // [stacja]
+  let recent = store.get('recent', []); // [stacja], najnowsze pierwsze
+  let volume = store.get('volume', 0.8);
+  let view = store.get('view', '') || (favs.length ? 'fav' : 'country');
+  let tag = '';
+  let q = '';
+  let page = 0;
+  let items = []; // stacje bieżącego widoku
+  let more = false; // katalog ma jeszcze stacje dla tego widoku
+  let loading = false, failed = false;
+  let recentOpen = false;
+  let cur = store.get('current', null); // ostatnio odtwarzana stacja
+  let playing = false, buffering = false, nowTitle = '';
+  const favSet = () => new Set(favs.map((s) => s.id));
+  const saveFavs = () => store.set('favs', favs);
+
+  /* ====================== katalog (Radio Browser) ====================== */
+  let server = store.get('server', '');
+  async function api(path, timeout) {
+    const list = [server].concat(C.SERVERS).filter((v, i, a) => v && a.indexOf(v) === i);
+    let err;
+    for (const h of list) {
+      const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), timeout || 12000);
+      try {
+        const r = await fetch('https://' + h + path, { signal: ctl.signal, cache: 'no-store', credentials: 'omit' });
+        clearTimeout(tm);
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        const j = await r.json();
+        if (h !== server) { server = h; store.set('server', h); }
+        return j;
+      } catch (e) { clearTimeout(tm); err = e; }
+    }
+    throw err || new Error('offline');
+  }
+  /* Pamięć podręczna: od razu pokazuje ostatnie dane, a w tle pobiera świeże (stacje same się aktualizują). */
+  const memo = new Map();
+  function cacheGet(k) { if (memo.has(k)) return memo.get(k); const v = store.get('c:' + k, null); if (v) memo.set(k, v); return v; }
+  function cachePut(k, data) {
+    const v = { at: Date.now(), data }; memo.set(k, v);
+    try { localStorage.setItem('paker-radio-c:' + k, JSON.stringify(v)); }
+    catch (e) { /* brak miejsca: czyścimy starą pamięć stacji */ for (const key of Object.keys(localStorage)) if (key.startsWith('paker-radio-c:')) localStorage.removeItem(key); }
+  }
+  const FRESH = 60 * 60 * 1000; // godzina
+
+  /* ====================== widoki ====================== */
+  function viewKey() { return view === 'search' ? 's:' + q.toLowerCase() + ':' + tag : view === 'world' ? 'w:' + tag : 'c:' + cc + ':' + tag; }
+  function viewQuery(offset) {
+    const o = { offset, limit: 300, tag, https: web };
+    if (view === 'country') o.cc = cc;
+    if (view === 'search') { o.name = q; o.limit = 200; }
+    return C.query(o);
+  }
+  const playable = (list) => (web ? list.filter(C.isHttps) : list);
+  let loadSeq = 0;
+  async function load(force) {
+    if (view === 'fav') { items = favs.slice(); more = false; failed = false; loading = false; render(); return; }
+    const key = viewKey(), seq = ++loadSeq;
+    const c = cacheGet(key);
+    if (c) { items = playable(c.data); more = c.data.length >= 200; failed = false; render(); }
+    if (c && !force && Date.now() - c.at < FRESH) return;
+    if (!c) { items = []; loading = true; failed = false; render(); }
+    try {
+      const data = C.stations(await api(viewQuery(0)));
+      if (seq !== loadSeq) return;
+      cachePut(key, data);
+      items = playable(data); more = data.length >= (view === 'search' ? 200 : 300);
+      loading = false; failed = false; render();
+    } catch (e) {
+      if (seq !== loadSeq) return;
+      loading = false; if (!c) failed = true; render();
+    }
+  }
+  async function loadMore() {
+    if (!more || loading || view === 'fav') return;
+    loading = true; const seq = loadSeq; const key = viewKey();
+    try {
+      const c = cacheGet(key); const have = c ? c.data : [];
+      const data = C.stations(await api(viewQuery(have.length)));
+      if (seq !== loadSeq) return;
+      const ids = new Set(have.map((s) => s.id));
+      const all = have.concat(data.filter((s) => !ids.has(s.id)));
+      cachePut(key, all); items = playable(all); more = data.length >= 300;
+    } catch (e) { /* spróbujemy przy następnej stronie */ }
+    loading = false; render();
+  }
+  function setView(v) {
+    if (v !== 'search') { q = ''; const si = $('#q'); if (si) si.value = ''; }
+    view = v; page = 0; if (v !== 'search') store.set('view', v);
+    load(false);
+  }
+
+  /* Ulubione i ostatnio słuchane same się odświeżają: nowy adres strumienia, logo, nazwa. */
+  async function refreshSaved() {
+    const ids = [...new Set(favs.concat(recent).map((s) => s.id))];
+    if (!ids.length) return;
+    const fresh = new Map();
+    try {
+      for (let i = 0; i < ids.length; i += 80) {
+        const part = C.stations(await api('/json/stations/byuuid?uuids=' + ids.slice(i, i + 80).join(',')));
+        for (const s of part) fresh.set(s.id, s);
+      }
+    } catch (e) { return; }
+    const upd = (s) => { const f = fresh.get(s.id); return f ? f : Object.assign({}, s, { gone: true }); };
+    favs = favs.map(upd); saveFavs();
+    recent = recent.map(upd).filter((s) => !s.gone); store.set('recent', recent);
+    if (cur && fresh.get(cur.id)) { cur = Object.assign({}, fresh.get(cur.id)); store.set('current', cur); }
+    store.set('savedAt', Date.now());
+    if (view === 'fav') { items = favs.slice(); }
+    render(); renderPlayer();
+  }
+
+  /* ====================== odtwarzacz ====================== */
+  const audio = android ? null : new Audio();
+  let hls = null, titleTimer = null, retried = false;
+  if (audio) {
+    audio.preload = 'none';
+    audio.volume = volume;
+    audio.addEventListener('playing', () => { playing = true; buffering = false; retried = false; renderPlayer(); });
+    audio.addEventListener('waiting', () => { buffering = true; renderPlayer(); });
+    audio.addEventListener('pause', () => { if (!audio.ended) { playing = false; buffering = false; renderPlayer(); } });
+    audio.addEventListener('error', () => onError());
+  }
+  function stopAudio() {
+    if (hls) { try { hls.destroy(); } catch (e) { /* ignoruj */ } hls = null; }
+    if (audio) { audio.pause(); audio.removeAttribute('src'); try { audio.load(); } catch (e) { /* ignoruj */ } }
+  }
+  /* Aktualny adres strumienia z katalogu (stacje zmieniają adresy) + licznik popularności stacji. */
+  async function freshUrl(s) {
+    try {
+      const r = await Promise.race([api('/json/url/' + encodeURIComponent(s.id), 4000), new Promise((res) => setTimeout(() => res(null), 4000))]);
+      if (r && r.ok !== false && /^https?:\/\//i.test(r.url || '')) return r.url;
+    } catch (e) { /* używamy zapisanego adresu */ }
+    return s.url;
+  }
+  async function play(s) {
+    cur = Object.assign({}, s); store.set('current', cur);
+    nowTitle = ''; playing = false; buffering = true; retried = false;
+    recent = [cur].concat(recent.filter((x) => x.id !== cur.id)).slice(0, 12); store.set('recent', recent);
+    renderPlayer(); markPlaying();
+    const url = await freshUrl(cur);
+    if (!cur || cur.id !== s.id) return;
+    if (url !== cur.url) { cur.url = url; store.set('current', cur); }
+    start(url);
+  }
+  function start(url) {
+    stopTitle();
+    if (android) { A.play(url, cur.name, cur.logo || '', JSON.stringify(cur)); A.setVolume(volume); }
+    else {
+      stopAudio();
+      const isHls = cur.hls || /\.m3u8(\?|$)/i.test(url);
+      if (isHls && !audio.canPlayType('application/vnd.apple.mpegurl') && window.Hls && window.Hls.isSupported()) {
+        hls = new window.Hls({ lowLatencyMode: false });
+        hls.on(window.Hls.Events.ERROR, (e, d) => { if (d && d.fatal) onError(); });
+        hls.loadSource(url); hls.attachMedia(audio);
+      } else audio.src = url;
+      audio.play().catch(() => { /* błąd przyjdzie przez zdarzenie error */ });
+    }
+    watchTitle(url);
+    mediaSession();
+  }
+  async function onError() {
+    if (!cur) return;
+    if (!retried) {
+      retried = true;
+      try {
+        const id = cur.id, f = C.stations(await api('/json/stations/byuuid?uuids=' + id)).find((x) => x.id === id);
+        if (f && cur && cur.id === id && f.url !== cur.url) { cur = f; store.set('current', cur); start(cur.url); return; }
+      } catch (e) { /* brak katalogu */ }
+    }
+    playing = false; buffering = false; renderPlayer();
+    toast(T('Stacja nie odpowiada. Spróbuj innej.'));
+  }
+  function stop() {
+    if (android) A.stop(); else stopAudio();
+    playing = false; buffering = false; nowTitle = ''; stopTitle(); renderPlayer(); markPlaying();
+  }
+  function toggle() { if (!cur) return; if (playing || buffering) stop(); else play(cur); }
+  function setVolume(v) {
+    volume = Math.max(0, Math.min(1, v)); store.set('volume', volume);
+    if (android) A.setVolume(volume); else if (audio) audio.volume = volume;
+  }
+  function step(d) {
+    const list = favs.length ? favs : recent;
+    if (!list.length) return;
+    let i = cur ? list.findIndex((x) => x.id === cur.id) : -1;
+    i = (i + d + list.length) % list.length;
+    play(list[i]);
+  }
+
+  /* „Teraz gra”: komputer i Android czytają metadane strumienia (ICY), przeglądarka – status serwera Icecast. */
+  function setTitle(t) {
+    t = C.tidyTitle(t || '');
+    if (cur && t.toLowerCase() === cur.name.toLowerCase()) t = '';
+    if (t === nowTitle) return;
+    nowTitle = t; renderPlayer(); mediaSession();
+  }
+  function stopTitle() { if (titleTimer) clearInterval(titleTimer); titleTimer = null; if (D && D.icyStop) D.icyStop(); }
+  function watchTitle(url) {
+    if (android) return; // ExoPlayer podaje tytuł sam (onTitle)
+    if (D && D.icyWatch) { D.icyWatch(url, cur ? cur.cc : ''); return; }
+    let fails = 0;
+    const tick = async () => {
+      if (fails > 1 || !cur) return;
+      try {
+        const u = new URL(url);
+        const r = await fetch(u.origin + '/status-json.xsl', { cache: 'no-store', credentials: 'omit' });
+        const t = C.icecastTitle(await r.json(), url);
+        if (t) { fails = 0; setTitle(t); } else fails++;
+      } catch (e) { fails++; }
+    };
+    tick(); titleTimer = setInterval(tick, 25000);
+  }
+  if (D && D.onIcy) D.onIcy((t) => setTitle(t));
+
+  /* zdarzenia z Androida */
+  window.Radio = {
+    onPlayer(state) {
+      if (state === 'playing') { playing = true; buffering = false; retried = false; }
+      else if (state === 'buffering') { buffering = true; }
+      else if (state === 'paused' || state === 'idle' || state === 'ended') { playing = false; buffering = false; }
+      else if (state === 'error') { onError(); return; }
+      renderPlayer(); markPlaying();
+    },
+    onTitle(t) { setTitle(t); },
+    key(k) { if (k === 'back') { if (closeDialog()) return 'ok'; return 'none'; } return 'none'; },
+  };
+
+  function mediaSession() {
+    if (android || !('mediaSession' in navigator) || !cur) return;
+    try {
+      const art = cur.logo ? [{ src: cur.logo, sizes: '256x256' }] : [{ src: new URL('icon.png', location.href).href, sizes: '512x512', type: 'image/png' }];
+      navigator.mediaSession.metadata = new MediaMetadata({ title: nowTitle || cur.name, artist: nowTitle ? cur.name : NAME, album: NAME, artwork: art });
+      navigator.mediaSession.setActionHandler('play', () => play(cur));
+      navigator.mediaSession.setActionHandler('pause', stop);
+      navigator.mediaSession.setActionHandler('stop', stop);
+      navigator.mediaSession.setActionHandler('previoustrack', () => step(-1));
+      navigator.mediaSession.setActionHandler('nexttrack', () => step(1));
+    } catch (e) { /* brak obsługi */ }
+  }
+
+  /* ====================== ulubione ====================== */
+  function toggleFav(s) {
+    const i = favs.findIndex((x) => x.id === s.id);
+    if (i >= 0) favs.splice(i, 1); else favs.push(Object.assign({}, s, { gone: false }));
+    saveFavs();
+    if (view === 'fav') items = favs.slice();
+    render(); renderPlayer();
+  }
+
+  /* ====================== wygląd ====================== */
+  const ICO = {
+    star: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2l2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17.1l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>',
+    play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg>',
+    stop: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg>',
+    prev: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg>',
+    next: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg>',
+    vol: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+    mute: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+    home: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    copy: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>',
+    globe: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/></svg>',
+    pin: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>',
+    tag: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg>',
+    search: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>',
+    x: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+    left: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
+    right: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>',
+  };
+  const HUES = [8, 28, 45, 140, 170, 195, 215, 260, 290, 330];
+  function hue(s) { let h = 0; for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) | 0; return HUES[Math.abs(h) % HUES.length]; }
+  function initials(n) { const w = n.replace(/[^\p{L}\p{N} ]/gu, ' ').trim().split(/\s+/); return ((w[0] || '?')[0] + (w[1] ? w[1][0] : (w[0] || '').slice(1, 2))).toUpperCase(); }
+  function logo(s, cls) {
+    const ph = `<span class="ph" style="--h:${hue(s.name)}">${esc(initials(s.name))}</span>`;
+    const src = s.logo && (!web || /^https:/i.test(s.logo)) ? s.logo : '';
+    return `<span class="logo ${cls || ''}">${ph}${src ? `<img src="${esc(src)}" alt="" loading="lazy" referrerpolicy="no-referrer" decoding="async">` : ''}</span>`;
+  }
+  /* niedziałające logo: zostaje kolorowy znaczek z inicjałami */
+  document.addEventListener('error', (e) => { const t = e.target; if (t && t.tagName === 'IMG' && t.parentNode && t.parentNode.classList.contains('logo')) t.remove(); }, true);
+  document.addEventListener('load', (e) => { const t = e.target; if (t && t.tagName === 'IMG' && t.parentNode && t.parentNode.classList.contains('logo')) { if (t.naturalWidth < 8) t.remove(); else t.parentNode.classList.add('img'); } }, true);
+
+  function sub(s) {
+    const p = [];
+    if (view !== 'country' && s.cc) p.push(regionName(s.cc));
+    if (s.tags.length) p.push(s.tags.slice(0, 2).join(', '));
+    if (s.br) p.push(s.br + ' kb/s');
+    return p.join(' · ');
+  }
+
+  /* ====================== szkielet ====================== */
+  $('#app').innerHTML = `
+  <header>
+    <button id="about" class="brand" type="button"><img class="anim" src="icon-anim.webp" alt=""><span id="appname"></span></button>
+    <nav id="tabs"></nav>
+    <label class="search">${ICO.search}<input id="q" type="search" autocomplete="off" spellcheck="false"><button id="qx" type="button" hidden>${ICO.x}</button></label>
+  </header>
+  <div id="update" hidden></div>
+  <div id="bar"><div id="crumbs"></div><div id="pager"><button id="pp" type="button">${ICO.left}</button><span id="pn"></span><button id="pnx" type="button">${ICO.right}</button></div></div>
+  <div id="recent" hidden></div>
+  <main id="grid"></main>
+  <footer id="player"></footer>
+  <div id="dlg" hidden></div>
+  <div id="toast" hidden></div>
+  <div id="splash" hidden></div>`;
+  $('#appname').textContent = NAME;
+  $('#about').title = T('O programie');
+  $('#q').placeholder = T('Szukaj stacji…');
+  $('#qx').title = T('Wyczyść');
+  $('#pp').title = T('Poprzednia strona');
+  $('#pnx').title = T('Następna strona');
+
+  function renderTabs() {
+    const t = (id, ico, label, extra) => `<button type="button" class="tab${view === id ? ' on' : ''}" data-v="${id}">${ico}<span>${esc(label)}</span>${extra || ''}</button>`;
+    $('#tabs').innerHTML =
+      t('fav', ICO.star, T('Ulubione')) +
+      t('country', ICO.pin, regionName(cc), '<i class="dd">▾</i>') +
+      t('world', ICO.globe, T('Świat')) +
+      `<button type="button" class="tab${tag ? ' on' : ''}" data-v="tag">${ICO.tag}<span>${esc(tag || T('Gatunek'))}</span><i class="dd">▾</i></button>`;
+    $('#tabs [data-v="country"]').title = T('Wybierz kraj');
+  }
+  $('#tabs').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    const v = b.dataset.v;
+    if (v === 'tag') return pickTag();
+    if (v === 'country' && view === 'country') return pickCountry();
+    setView(v); renderTabs();
+  });
+
+  /* ---------- siatka stacji z podziałem na strony (okno nie przewija się) ---------- */
+  let perPage = 12;
+  function measure() {
+    const g = $('#grid'); if (!g) return;
+    const w = g.clientWidth, h = g.clientHeight;
+    const cw = innerWidth < 480 ? 300 : innerWidth < 600 ? 170 : 230, ch = 72, gap = 10;
+    const cols = Math.max(1, Math.floor((w + gap) / (cw + gap)));
+    const rows = Math.max(1, Math.floor((h + gap) / (ch + gap)));
+    g.style.setProperty('--cols', cols); g.style.setProperty('--rows', rows);
+    perPage = cols * rows;
+  }
+  function pages() { return Math.max(1, Math.ceil(items.length / perPage)); }
+  function render() {
+    renderTabs(); renderRecent(); measure();
+    const g = $('#grid');
+    const pc = pages(); if (page >= pc) page = pc - 1; if (page < 0) page = 0;
+    let crumb = '';
+    if (view === 'fav') crumb = T('Ulubione');
+    else if (view === 'country') crumb = T('Najpopularniejsze: {c}', { c: regionName(cc) });
+    else if (view === 'world') crumb = T('Najpopularniejsze na świecie');
+    else crumb = T('Wyniki wyszukiwania: „{q}”', { q });
+    const count = items.length ? `<small>${T('Stacje: {n}', { n: num.format(items.length) + (more ? '+' : '') })}</small>` : '';
+    const tagChip = tag && view !== 'fav' ? `<button type="button" class="chip" id="untag">${ICO.tag}${esc(tag)}${ICO.x}</button>` : '';
+    $('#crumbs').innerHTML = `<b>${esc(crumb)}</b>${tagChip}${count}${web && view !== 'fav' ? `<small class="hint" title="${esc(T('W przeglądarce działają tylko stacje z bezpiecznym strumieniem (https). Wszystkie stacje są w programie na komputer i Androida.'))}">https</small>` : ''}`;
+    const ut = $('#untag'); if (ut) ut.onclick = () => { tag = ''; page = 0; load(false); };
+    $('#pn').textContent = T('Strona {a} z {b}', { a: page + 1, b: pc + (more ? '+' : '') });
+    $('#pager').style.visibility = pc > 1 || more ? '' : 'hidden';
+    $('#pp').disabled = page === 0; $('#pnx').disabled = page >= pc - 1 && !more;
+    if (loading && !items.length) { g.innerHTML = `<div class="empty"><span class="spin"></span><p>${T('Ładowanie…')}</p></div>`; return; }
+    if (failed) { g.innerHTML = `<div class="empty"><img class="anim big" src="icon-anim.webp" alt=""><p>${T('Brak połączenia z katalogiem stacji. Spróbuj ponownie później.')}</p><button type="button" class="btn" id="retry">${T('Spróbuj ponownie')}</button></div>`; $('#retry').onclick = () => load(true); return; }
+    if (!items.length) {
+      const msg = view === 'fav' ? T('Nie masz jeszcze ulubionych stacji. Kliknij gwiazdkę przy stacji, aby ją tu dodać.') : T('Nic nie znaleziono.');
+      g.innerHTML = `<div class="empty"><img class="anim big" src="icon-anim.webp" alt=""><p>${msg}</p>${view === 'fav' ? `<button type="button" class="btn" id="goc">${esc(regionName(cc))}</button>` : ''}</div>`;
+      const gc = $('#goc'); if (gc) gc.onclick = () => setView('country');
+      return;
+    }
+    const fs = favSet();
+    const slice = items.slice(page * perPage, page * perPage + perPage);
+    g.innerHTML = slice.map((s) => `<div class="st${cur && cur.id === s.id ? ' cur' : ''}${s.gone ? ' gone' : ''}" data-id="${esc(s.id)}" tabindex="0" role="button" title="${esc(s.name)}">
+      ${logo(s)}<span class="tx"><b>${esc(s.name)}</b><small>${esc(s.gone ? T('Stacja zniknęła z katalogu.') : sub(s))}</small></span>
+      <span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>
+      <button type="button" class="fav${fs.has(s.id) ? ' on' : ''}" title="${esc(fs.has(s.id) ? T('Usuń z ulubionych') : T('Dodaj do ulubionych'))}">${ICO.star}</button></div>`).join('');
+    markPlaying();
+    if (page >= pc - 2 && more && !loading) loadMore();
+  }
+  function markPlaying() {
+    $$('#grid .st').forEach((el) => {
+      const on = !!cur && el.dataset.id === cur.id;
+      el.classList.toggle('cur', on); el.classList.toggle('live', on && playing); el.classList.toggle('wait', on && buffering && !playing);
+    });
+  }
+  const byId = (id) => items.find((s) => s.id === id) || favs.find((s) => s.id === id) || recent.find((s) => s.id === id);
+  $('#grid').addEventListener('click', (e) => {
+    const st = e.target.closest('.st'); if (!st) return;
+    const s = byId(st.dataset.id); if (!s) return;
+    if (e.target.closest('.fav')) { toggleFav(s); return; }
+    if (cur && cur.id === s.id && (playing || buffering)) stop(); else play(s);
+  });
+  $('#grid').addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('st')) { e.preventDefault(); e.target.click(); } });
+  function go(d) {
+    const pc = pages();
+    if (d > 0 && page >= pc - 1) { if (more) loadMore(); return; }
+    page = Math.max(0, Math.min(pc - 1, page + d)); render();
+  }
+  $('#pp').onclick = () => go(-1);
+  $('#pnx').onclick = () => go(1);
+  let wheelAt = 0;
+  $('#grid').addEventListener('wheel', (e) => {
+    if (Math.abs(e.deltaY) < 4 && Math.abs(e.deltaX) < 4) return;
+    e.preventDefault(); const t = Date.now(); if (t - wheelAt < 250) return; wheelAt = t;
+    go((Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX) > 0 ? 1 : -1);
+  }, { passive: false });
+  let tx0 = null;
+  $('#grid').addEventListener('touchstart', (e) => { tx0 = e.touches[0] ? [e.touches[0].clientX, e.touches[0].clientY] : null; }, { passive: true });
+  $('#grid').addEventListener('touchend', (e) => {
+    if (!tx0 || !e.changedTouches[0]) return;
+    const dx = e.changedTouches[0].clientX - tx0[0], dy = e.changedTouches[0].clientY - tx0[1]; tx0 = null;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) go(dx < 0 ? 1 : -1);
+    else if (Math.abs(dy) > 60) go(dy < 0 ? 1 : -1);
+  });
+  let rsz = 0; addEventListener('resize', () => { clearTimeout(rsz); rsz = setTimeout(() => { const first = page * perPage; measure(); page = Math.floor(first / perPage); render(); }, 80); });
+
+  /* ---------- ostatnio słuchane: 3 pozycje, reszta pod „Pokaż więcej” ---------- */
+  function renderRecent() {
+    const r = $('#recent');
+    if (view !== 'fav' || !recent.length) { r.hidden = true; return; }
+    r.hidden = false;
+    const list = recentOpen ? recent : recent.slice(0, 3);
+    r.innerHTML = `<b>${T('Ostatnio słuchane')}</b><div class="rl">${list.map((s) => `<button type="button" class="rc${cur && cur.id === s.id ? ' on' : ''}" data-id="${esc(s.id)}" title="${esc(s.name)}">${logo(s, 'sm')}<span>${esc(s.name)}</span></button>`).join('')}</div>${recent.length > 3 ? `<button type="button" class="more" id="rmore">${recentOpen ? T('Pokaż mniej') : T('Pokaż więcej')}</button>` : ''}`;
+  }
+  $('#recent').addEventListener('click', (e) => {
+    if (e.target.closest('#rmore')) { recentOpen = !recentOpen; render(); return; }
+    const b = e.target.closest('.rc'); if (!b) return;
+    const s = recent.find((x) => x.id === b.dataset.id); if (s) play(s);
+  });
+
+  /* ---------- wyszukiwanie ---------- */
+  let qt = 0;
+  $('#q').addEventListener('input', () => {
+    const v = $('#q').value.trim(); $('#qx').hidden = !v;
+    clearTimeout(qt);
+    qt = setTimeout(() => {
+      if (v.length >= 2) { q = v; view = 'search'; page = 0; load(false); }
+      else if (!v && view === 'search') setView(store.get('view', 'country'));
+    }, 350);
+  });
+  $('#q').addEventListener('keydown', (e) => { if (e.key === 'Escape') { $('#q').value = ''; $('#q').dispatchEvent(new Event('input')); } });
+  $('#qx').onclick = () => { $('#q').value = ''; $('#q').dispatchEvent(new Event('input')); $('#q').focus(); };
+
+  /* ---------- odtwarzacz na dole ---------- */
+  function renderPlayer() {
+    const p = $('#player');
+    if (!cur) { p.innerHTML = `<div class="idle">${ICO.play}<span>${T('Wybierz stację, aby słuchać.')}</span></div>`; return; }
+    const fav = favSet().has(cur.id);
+    const state = buffering && !playing ? T('Łączenie…') : playing ? (nowTitle ? T('Teraz gra') : T('Na żywo')) : '';
+    p.innerHTML = `
+      ${logo(cur, 'big')}
+      <div class="now"><b>${esc(cur.name)}</b><span class="np${nowTitle ? ' t' : ''}">${state ? `<i class="st8${playing ? ' on' : ''}">${esc(state)}</i>` : ''}${esc(nowTitle || sub(cur))}</span></div>
+      <div class="ctl">
+        <button type="button" id="prev" class="ic" title="${esc(T('Poprzednia stacja'))}">${ICO.prev}</button>
+        <button type="button" id="pl" class="main${buffering && !playing ? ' wait' : ''}" title="${esc(playing || buffering ? T('Zatrzymaj') : T('Odtwórz'))}">${playing || buffering ? ICO.stop : ICO.play}</button>
+        <button type="button" id="next" class="ic" title="${esc(T('Następna stacja'))}">${ICO.next}</button>
+      </div>
+      <div class="side">
+        ${nowTitle ? `<button type="button" id="cp" class="ic" title="${esc(T('Kopiuj tytuł'))}">${ICO.copy}</button>` : ''}
+        ${cur.home ? `<button type="button" id="hp" class="ic" title="${esc(T('Strona stacji'))}">${ICO.home}</button>` : ''}
+        <button type="button" id="pf" class="ic fav${fav ? ' on' : ''}" title="${esc(fav ? T('Usuń z ulubionych') : T('Dodaj do ulubionych'))}">${ICO.star}</button>
+        <span class="vol"><button type="button" id="mute" class="ic" title="${esc(T('Głośność'))}">${volume > 0 ? ICO.vol : ICO.mute}</button><input id="vl" type="range" min="0" max="100" value="${Math.round(volume * 100)}" aria-label="${esc(T('Głośność'))}"></span>
+      </div>`;
+    $('#pl').onclick = toggle;
+    $('#prev').onclick = () => step(-1);
+    $('#next').onclick = () => step(1);
+    $('#pf').onclick = () => toggleFav(cur);
+    const hp = $('#hp'); if (hp) hp.onclick = () => openUrl(cur.home);
+    const cp = $('#cp'); if (cp) cp.onclick = () => copy(nowTitle);
+    let lastVol = volume || 0.8;
+    $('#vl').oninput = (e) => { setVolume(e.target.value / 100); $('#mute').innerHTML = volume > 0 ? ICO.vol : ICO.mute; };
+    $('#mute').onclick = () => { if (volume > 0) { lastVol = volume; setVolume(0); } else setVolume(lastVol || 0.8); renderPlayer(); };
+  }
+  function openUrl(u) {
+    if (!/^https?:\/\//i.test(u)) return;
+    if (A && A.openUrl) A.openUrl(u); else if (D && D.openUrl) D.openUrl(u); else window.open(u, '_blank', 'noopener');
+  }
+  async function copy(t) {
+    try { if (A && A.copy) A.copy(t); else await navigator.clipboard.writeText(t); toast(T('Skopiowano.')); } catch (e) { /* brak schowka */ }
+  }
+  let toastT = 0;
+  function toast(m) { const t = $('#toast'); t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 3500); }
+
+  /* ---------- okna: kraj, gatunek, o programie ---------- */
+  function openDialog(title, body, cls) {
+    const d = $('#dlg');
+    d.innerHTML = `<div class="box ${cls || ''}" role="dialog" aria-label="${esc(title)}"><div class="dh"><b>${esc(title)}</b><button type="button" class="ic" id="dx" title="${esc(T('Zamknij'))}">${ICO.x}</button></div>${body}</div>`;
+    d.hidden = false;
+    $('#dx').onclick = closeDialog;
+    d.onmousedown = (e) => { if (e.target === d) closeDialog(); };
+    return d;
+  }
+  function closeDialog() { const d = $('#dlg'); if (d.hidden) return false; d.hidden = true; d.innerHTML = ''; return true; }
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && closeDialog()) { e.preventDefault(); return; }
+    if (e.target.tagName === 'INPUT') return;
+    if (e.key === 'PageDown' || e.key === 'ArrowRight') { if (!$('#dlg').hidden) return; e.preventDefault(); go(1); }
+    else if (e.key === 'PageUp' || e.key === 'ArrowLeft') { if (!$('#dlg').hidden) return; e.preventDefault(); go(-1); }
+    else if (e.key === ' ' && e.target === document.body) { e.preventDefault(); toggle(); }
+  });
+
+  async function pickCountry() {
+    const d = openDialog(T('Wybierz kraj'), `<label class="search">${ICO.search}<input id="cq" type="search" autocomplete="off" placeholder="${esc(T('Szukaj kraju…'))}"></label><div class="list" id="cl"><div class="empty"><span class="spin"></span></div></div>`, 'wide');
+    let list = (cacheGet('countries') || {}).data;
+    const draw = () => {
+      const f = ($('#cq') ? $('#cq').value : '').trim().toLowerCase();
+      const el = $('#cl'); if (!el || !list) return;
+      el.innerHTML = list.filter((c) => !f || c.n.toLowerCase().includes(f) || c.cc.toLowerCase() === f)
+        .map((c) => `<button type="button" class="ci${c.cc === cc ? ' on' : ''}" data-cc="${c.cc}"><span class="cc">${c.cc}</span><span>${esc(c.n)}</span><small>${num.format(c.k)}</small></button>`).join('');
+    };
+    const fill = (raw) => {
+      list = raw.filter((c) => /^[A-Z]{2}$/.test(c.iso_3166_1 || c.cc || '') && (c.stationcount || c.k) > 0)
+        .map((c) => ({ cc: c.iso_3166_1 || c.cc, k: c.stationcount || c.k }))
+        .reduce((a, c) => { const x = a.find((y) => y.cc === c.cc); if (x) x.k += c.k; else a.push(c); return a; }, [])
+        .map((c) => ({ cc: c.cc, k: c.k, n: regionName(c.cc) }))
+        .sort((a, b) => a.n.localeCompare(b.n, LANG));
+      draw();
+    };
+    if (list) fill(list);
+    $('#cq').addEventListener('input', draw);
+    $('#cq').focus();
+    d.querySelector('#cl').addEventListener('click', (e) => {
+      const b = e.target.closest('.ci'); if (!b) return;
+      cc = b.dataset.cc; store.set('cc', cc); closeDialog(); setView('country');
+    });
+    const c = cacheGet('countries');
+    if (!c || Date.now() - c.at > 7 * 24 * 3600e3) {
+      try { const raw = await api('/json/countries'); const slim = raw.map((x) => ({ cc: (x.iso_3166_1 || '').toUpperCase(), k: x.stationcount })); cachePut('countries', slim); if (!$('#dlg').hidden) fill(slim); }
+      catch (e) { if (!list && $('#cl')) $('#cl').innerHTML = `<div class="empty"><p>${T('Brak połączenia z katalogiem stacji. Spróbuj ponownie później.')}</p></div>`; }
+    }
+  }
+
+  async function pickTag() {
+    openDialog(T('Gatunek'), `<div class="tags" id="tl"><div class="empty"><span class="spin"></span></div></div>`, 'wide');
+    const draw = (data) => {
+      const el = $('#tl'); if (!el) return;
+      el.innerHTML = `<button type="button" class="tg${!tag ? ' on' : ''}" data-t="">${T('Wszystkie gatunki')}</button>` +
+        data.map((t) => `<button type="button" class="tg${t === tag ? ' on' : ''}" data-t="${esc(t)}">${esc(t)}</button>`).join('');
+    };
+    const key = 'tags:' + (view === 'country' ? cc : 'all');
+    const c = cacheGet(key);
+    if (c) draw(c.data);
+    $('#tl').addEventListener('click', (e) => {
+      const b = e.target.closest('.tg'); if (!b) return;
+      tag = b.dataset.t; page = 0; closeDialog(); if (view === 'fav') view = 'country'; load(false);
+    });
+    if (!c || Date.now() - c.at > 24 * 3600e3) {
+      try {
+        let data;
+        if (view === 'country') {
+          /* gatunki z najpopularniejszych stacji kraju */
+          const src = (cacheGet('c:' + cc + ':') || {}).data || C.stations(await api(C.query({ cc, limit: 500 })));
+          const cnt = new Map(); for (const s of src) for (const t of s.tags) { const k = t.toLowerCase(); if (k.length > 1 && k.length < 24) cnt.set(k, (cnt.get(k) || 0) + 1); }
+          data = [...cnt.entries()].filter((x) => x[1] >= 3).sort((a, b) => b[1] - a[1]).slice(0, 60).map((x) => x[0]);
+        } else {
+          data = (await api('/json/tags?order=stationcount&reverse=true&hidebroken=true&limit=80')).map((t) => t.name).filter((t) => t && t.length < 24);
+        }
+        data.sort((a, b) => a.localeCompare(b, LANG));
+        cachePut(key, data); if (!$('#dlg').hidden) draw(data);
+      } catch (e) { if (!c && $('#tl')) $('#tl').innerHTML = `<div class="empty"><p>${T('Brak połączenia z katalogiem stacji. Spróbuj ponownie później.')}</p></div>`; }
+    }
+  }
+
+  function about() {
+    const lnk = (u, t) => `<a href="${u}" target="_blank" rel="noopener" data-u="${u}">${esc(t)}</a>`;
+    const d = openDialog(T('O programie'), `<div class="about"><img class="anim big" src="icon-anim.webp" alt=""><h2>${esc(NAME)}</h2>
+      <p>${T('Wersja {v}', { v: esc(VERSION) })}</p><p>${T('Autor: {a}', { a: 'jkusa87-art' })}</p><p>${T('Licencja: GNU GPL v3')}</p>
+      <p class="src">${T('Katalog stacji: Radio Browser (radio-browser.info) – społeczna baza radia internetowego, aktualizowana na bieżąco.')}</p>
+      <p class="links">${lnk(SITE, T('Strona programu'))} · ${lnk('https://github.com/' + REPO, T('Kod źródłowy'))}</p>
+      ${web ? `<p class="links">${lnk('https://github.com/' + REPO + '/releases/latest', T('Pobierz program'))}</p>` : ''}</div>`);
+    d.querySelectorAll('a[data-u]').forEach((a) => a.addEventListener('click', (e) => { if (!web) { e.preventDefault(); openUrl(a.dataset.u); } }));
+  }
+  $('#about').onclick = about;
+
+  /* ---------- nowa wersja programu (komputer i Android) ---------- */
+  async function checkUpdate() {
+    if (web) return;
+    const last = store.get('updAt', 0); if (Date.now() - last < 12 * 3600e3) { const v = store.get('updV', ''); if (v && C.newer(v, VERSION)) showUpdate(v); return; }
+    try {
+      const r = await fetch('https://api.github.com/repos/' + REPO + '/releases/latest', { cache: 'no-store', credentials: 'omit' });
+      if (!r.ok) return;
+      const j = await r.json(); const v = String(j.tag_name || '').replace(/^v/, '');
+      store.set('updAt', Date.now()); store.set('updV', v);
+      if (v && C.newer(v, VERSION)) showUpdate(v);
+    } catch (e) { /* bez internetu */ }
+  }
+  function showUpdate(v) {
+    const u = $('#update'); u.hidden = false;
+    const file = android ? 'Radio-Android.apk' : (D && D.platform && D.platform() === 'linux') ? 'Radio-Linux.AppImage' : (D && D.platform && D.platform() === 'darwin') ? 'Radio-macOS-AppleSilicon.dmg' : 'Radio-Windows.exe';
+    u.innerHTML = `<span>${T('Dostępna nowa wersja {v}.', { v: esc(v) })}</span><button type="button" class="btn" id="upd">${T('Pobierz')}</button><button type="button" class="ic" id="updx" title="${esc(T('Zamknij'))}">${ICO.x}</button>`;
+    $('#upd').onclick = () => openUrl('https://github.com/' + REPO + '/releases/latest/download/' + file);
+    $('#updx').onclick = () => { u.hidden = true; render(); };
+    render();
+  }
+
+  /* ---------- pierwsze uruchomienie na Androidzie: animowana ikona, potem wybór języka ---------- */
+  function splash() {
+    const s = $('#splash'); s.hidden = false;
+    s.innerHTML = `<img class="anim big" src="icon-anim.webp" alt=""><h1>${esc(NAME)}</h1>`;
+    setTimeout(() => {
+      const codes = Object.keys(I.NAMES);
+      s.innerHTML = `<img class="anim" src="icon-anim.webp" alt=""><h2>${T('Wybierz język')}</h2><div class="langs">${codes.map((c) => `<button type="button" class="lb${c === LANG ? ' sel' : ''}" data-c="${c}">${I.NAMES[c]}</button>`).join('')}</div>`;
+      s.querySelector('.langs').addEventListener('click', (e) => {
+        const b = e.target.closest('.lb'); if (!b) return;
+        store.set('welcomed', true);
+        if (b.dataset.c !== LANG) { try { localStorage.setItem('paker-lang', b.dataset.c); } catch (er) { /* ignoruj */ } location.reload(); }
+        else s.hidden = true;
+      });
+    }, 1600);
+  }
+
+  /* ====================== start ====================== */
+  if (android && A.current) {
+    /* program wznowiony, a radio gra dalej w tle */
+    try { const st = JSON.parse(A.current() || 'null'); if (st && st.station) { cur = st.station; playing = !!st.playing; nowTitle = C.tidyTitle(st.title || ''); } } catch (e) { /* brak */ }
+  }
+  renderTabs(); renderPlayer();
+  requestAnimationFrame(() => { load(false); });
+  if (Date.now() - store.get('savedAt', 0) > 6 * 3600e3) setTimeout(refreshSaved, 1500);
+  setInterval(() => { if (!document.hidden) { refreshSaved(); if (view !== 'fav') load(false); } }, 6 * 3600e3);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && view !== 'fav') load(false); });
+  setTimeout(checkUpdate, 4000);
+  if (android && !store.get('welcomed', false)) splash();
+})();
