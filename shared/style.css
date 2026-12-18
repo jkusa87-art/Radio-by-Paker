@@ -221,3 +221,9 @@ button:focus, .st:focus, .ci:focus { outline: 3px solid var(--acc); outline-offs
 .hi .hn b, .hi .hn i { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
 .hi .hn i { color: var(--tx2); font-style: normal; font-size: 12px; }
 .ic.on { color: var(--acc); }
+
+.tools select { background: var(--card2); border: 1px solid var(--line); color: var(--tx); border-radius: 8px; padding: 8px; font: inherit; flex: 1 1 140px; min-width: 0; }
+.tools input[type=time] { flex: 0 0 120px; }
+.st .mv { position: absolute; right: 40px; bottom: 2px; display: flex; gap: 2px; }
+.st .mv .ic { width: 28px; height: 28px; }
+.st .mv .ic svg { width: 18px; height: 18px; }
