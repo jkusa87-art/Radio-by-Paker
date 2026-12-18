@@ -229,6 +229,10 @@ class MainActivity : Activity() {
                 sleepHandler.postDelayed({ applyFx() }, 1500)
             }
         }
+        /** Ulubione / ostatnie stacje dla Android Auto i sterowania z kierownicy (k = "favs" lub "recent"). */
+        @JavascriptInterface fun lists(k: String, json: String) {
+            if (k == "favs" || k == "recent") getSharedPreferences("w", 0).edit().putString(k, json).apply()
+        }
         @JavascriptInterface fun stop() { withController { c -> c.stop(); c.clearMediaItems() } }
         @JavascriptInterface fun setVolume(v: Float) { withController { c -> c.volume = v.coerceIn(0f, 1f) } }
         /** Stan po ponownym otwarciu programu: {station, playing, title} */

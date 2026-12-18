@@ -2,4 +2,6 @@
 <resources>
     <string name="app_name">Radio by Paker</string>
     <string name="no_app">No app can open this</string>
+    <string name="auto_favs">Favourites</string>
+    <string name="auto_recent">Recent</string>
 </resources>

@@ -11,12 +11,22 @@ import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import android.net.Uri
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.session.LibraryResult
+import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
-import androidx.media3.session.MediaSessionService
+import com.google.common.collect.ImmutableList
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
+import org.json.JSONArray
+import org.json.JSONObject
 
 /** Radio gra w tle: ExoPlayer w usłudze z powiadomieniem (sterowanie z ekranu blokady, słuchawek i zegarka). */
-class PlaybackService : MediaSessionService() {
-    private var session: MediaSession? = null
+class PlaybackService : MediaLibraryService() {
+    private var session: MediaLibrarySession? = null
+    private var basePlayer: Player? = null
 
     companion object {
         /** Ostatnio odtwarzana stacja (JSON ze wspólnego interfejsu) – po ponownym otwarciu programu pasek odtwarzacza ją pokazuje. */
@@ -25,6 +35,70 @@ class PlaybackService : MediaSessionService() {
         @Volatile var onStep: ((Int) -> Unit)? = null
         /** Identyfikator sesji dźwięku (do korektora i wyrównania głośności). */
         @Volatile var audioSession: Int = 0
+    }
+
+    /** Listy stacji (ulubione, ostatnie) przesyłane z interfejsu – z nich korzysta Android Auto i kierownica. */
+    private fun stations(k: String): List<JSONObject> {
+        val out = ArrayList<JSONObject>()
+        try {
+            val a = JSONArray(getSharedPreferences("w", 0).getString(k, "[]"))
+            for (i in 0 until a.length()) { val o = a.optJSONObject(i); if (o != null && o.optString("id").isNotBlank() && o.optString("url").isNotBlank()) out.add(o) }
+        } catch (e: Exception) { /* pusta lista */ }
+        return out
+    }
+    private fun stationItem(o: JSONObject): MediaItem {
+        val name = o.optString("name")
+        val md = MediaMetadata.Builder().setTitle(name).setArtist(name).setStation(name).setIsPlayable(true).setIsBrowsable(false)
+            .setMediaType(MediaMetadata.MEDIA_TYPE_RADIO_STATION)
+        val logo = o.optString("logo")
+        if (logo.startsWith("http")) md.setArtworkUri(Uri.parse(logo))
+        val url = o.optString("url")
+        val b = MediaItem.Builder().setMediaId(o.optString("id")).setUri(url).setMediaMetadata(md.build())
+        if (Regex("\\.m3u8?(\\?|$)", RegexOption.IGNORE_CASE).containsMatchIn(url) && !Regex("\\.m3u(\\?|$)", RegexOption.IGNORE_CASE).containsMatchIn(url)) b.setMimeType(androidx.media3.common.MimeTypes.APPLICATION_M3U8)
+        return b.build()
+    }
+    private fun folder(id: String, title: String): MediaItem = MediaItem.Builder().setMediaId(id)
+        .setMediaMetadata(MediaMetadata.Builder().setTitle(title).setIsBrowsable(true).setIsPlayable(false).setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_RADIO_STATIONS).build()).build()
+    private fun find(id: String): JSONObject? = (stations("favs") + stations("recent")).firstOrNull { it.optString("id") == id }
+    private fun playNative(o: JSONObject) {
+        val p = basePlayer ?: return
+        stationJson = o.toString()
+        getSharedPreferences("w", 0).edit().putString("n", o.optString("name")).apply()
+        p.setMediaItem(stationItem(o)); p.prepare(); p.play()
+    }
+    /** Następna/poprzednia stacja, gdy interfejs programu nie jest uruchomiony (np. start z Android Auto). */
+    private fun stepNative(d: Int) {
+        val list = stations("favs").ifEmpty { stations("recent") }
+        if (list.isEmpty()) return
+        val now = try { JSONObject(stationJson).optString("id") } catch (e: Exception) { "" }
+        val i = list.indexOfFirst { it.optString("id") == now }
+        playNative(list[((if (i < 0) 0 else i + d) % list.size + list.size) % list.size])
+    }
+
+    private val libCallback = object : MediaLibrarySession.Callback {
+        override fun onGetLibraryRoot(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, params: LibraryParams?): ListenableFuture<LibraryResult<MediaItem>> =
+            Futures.immediateFuture(LibraryResult.ofItem(folder("root", "Radio by Paker"), params))
+        override fun onGetChildren(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, parentId: String, page: Int, pageSize: Int, params: LibraryParams?): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
+            val items: List<MediaItem> = when (parentId) {
+                "root" -> listOf(folder("favs", getString(R.string.auto_favs)), folder("recent", getString(R.string.auto_recent)))
+                "favs", "recent" -> stations(parentId).map { stationItem(it) }
+                else -> emptyList()
+            }
+            return Futures.immediateFuture(LibraryResult.ofItemList(ImmutableList.copyOf(items), params))
+        }
+        override fun onGetItem(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, mediaId: String): ListenableFuture<LibraryResult<MediaItem>> {
+            val o = find(mediaId)
+            return Futures.immediateFuture(if (o != null) LibraryResult.ofItem(stationItem(o), null) else LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE))
+        }
+        override fun onAddMediaItems(mediaSession: MediaSession, controller: MediaSession.ControllerInfo, mediaItems: MutableList<MediaItem>): ListenableFuture<MutableList<MediaItem>> {
+            val out = mediaItems.map { m ->
+                if (m.localConfiguration != null) m else {
+                    val o = find(m.mediaId)
+                    if (o != null) { stationJson = o.toString(); getSharedPreferences("w", 0).edit().putString("n", o.optString("name")).apply(); stationItem(o) } else m
+                }
+            }.toMutableList()
+            return Futures.immediateFuture(out)
+        }
     }
 
     override fun onCreate() {
@@ -39,6 +113,7 @@ class PlaybackService : MediaSessionService() {
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
+        basePlayer = player
         audioSession = player.audioSessionId
         player.addAnalyticsListener(object : androidx.media3.exoplayer.analytics.AnalyticsListener {
             override fun onAudioSessionIdChanged(eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, audioSessionId: Int) { audioSession = audioSessionId }
@@ -52,15 +127,15 @@ class PlaybackService : MediaSessionService() {
                 command == Player.COMMAND_SEEK_TO_NEXT || command == Player.COMMAND_SEEK_TO_PREVIOUS ||
                 command == Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM || command == Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM ||
                 super.isCommandAvailable(command)
-            override fun seekToNext() { onStep?.invoke(1) }
-            override fun seekToNextMediaItem() { onStep?.invoke(1) }
-            override fun seekToPrevious() { onStep?.invoke(-1) }
-            override fun seekToPreviousMediaItem() { onStep?.invoke(-1) }
+            override fun seekToNext() { val f = onStep; if (f != null) f(1) else stepNative(1) }
+            override fun seekToNextMediaItem() { seekToNext() }
+            override fun seekToPrevious() { val f = onStep; if (f != null) f(-1) else stepNative(-1) }
+            override fun seekToPreviousMediaItem() { seekToPrevious() }
         }
-        session = MediaSession.Builder(this, stepper).setSessionActivity(open).build()
+        session = MediaLibrarySession.Builder(this, stepper, libCallback).setSessionActivity(open).build()
     }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         val p = session?.player

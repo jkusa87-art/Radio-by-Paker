@@ -2,4 +2,6 @@
 <resources>
     <string name="app_name">电台 by Paker</string>
     <string name="no_app">没有可打开此内容的应用</string>
+    <string name="auto_favs">收藏</string>
+    <string name="auto_recent">最近</string>
 </resources>
