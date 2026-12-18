@@ -1,12 +1,13 @@
 /* Radio by Paker — komputer (Electron).
    Okno pokazuje wspólny interfejs (app/). Proces główny: odczyt „teraz gra” ze strumienia (metadane ICY),
    nagłówki CORS dla strumieni HLS, własny User-Agent dla katalogu stacji. */
-const { app, BrowserWindow, ipcMain, Menu, shell, session } = require('electron');
+const { app, BrowserWindow, ipcMain, Menu, shell, session, Tray, nativeImage, globalShortcut } = require('electron');
+const fs = require('fs');
 const path = require('path');
 const http = require('http');
 const https = require('https');
 
-let win = null;
+let win = null, tray = null, quitting = false, curLang = '';
 const OK_URL = /^(https?:|mailto:)/i;
 const UA = () => 'RadioByPaker/' + app.getVersion();
 function appTitle(l) {
@@ -23,7 +24,8 @@ function createWindow() {
   win.loadFile(path.join(__dirname, 'app', 'index.html'));
   win.webContents.setWindowOpenHandler(({ url }) => { if (OK_URL.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('file:')) { e.preventDefault(); if (OK_URL.test(url)) shell.openExternal(url); } });
-  win.on('closed', () => { win = null; icyStop(); });
+  win.on('close', (e) => { if (!quitting && tray) { e.preventDefault(); win.hide(); } });
+  win.on('closed', () => { win = null; icyStop(); recStop(); });
 }
 
 /* ---------- „teraz gra”: krótko łączymy się ze strumieniem i czytamy pierwszy blok metadanych ICY ---------- */
@@ -82,12 +84,80 @@ function icyWatch(url, cc) {
   tick(); icyTimer = setInterval(tick, 20000);
 }
 
+/* ---------- zasobnik systemowy: radio gra dalej po zamknięciu okna ---------- */
+function tr(k) {
+  try { const I = require(path.join(__dirname, 'app', 'i18n.js')); return I.translator(curLang || I.pick('', [app.getLocale()]))(k); } catch { return k; }
+}
+function showWin() { if (!win) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
+function sendKey(k) { if (win) win.webContents.send('key', k); }
+function buildTray() {
+  if (tray) { tray.setToolTip(appTitle(curLang)); tray.setContextMenu(Menu.buildFromTemplate(trayMenu())); return; }
+  let img = nativeImage.createFromPath(path.join(__dirname, 'icon.png'));
+  if (!img.isEmpty()) img = img.resize({ width: 32, height: 32 });
+  tray = new Tray(img);
+  tray.on('click', showWin);
+  buildTray();
+}
+function trayMenu() {
+  return [
+    { label: tr('Pokaż okno'), click: showWin },
+    { type: 'separator' },
+    { label: tr('Poprzednia stacja'), click: () => sendKey('prev') },
+    { label: tr('Odtwórz') + ' / ' + tr('Zatrzymaj'), click: () => sendKey('toggle') },
+    { label: tr('Następna stacja'), click: () => sendKey('next') },
+    { type: 'separator' },
+    { label: tr('Zakończ program'), click: () => { quitting = true; app.quit(); } },
+  ];
+}
+
+/* ---------- nagrywanie strumienia do pliku (bez HLS) ---------- */
+let rec = null;
+function safeName(n) { return String(n || 'radio').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'radio'; }
+function recSend(o) { if (win) win.webContents.send('rec', o); }
+function recStop() {
+  if (!rec) return;
+  const r = rec; rec = null;
+  try { r.req.destroy(); } catch { /* ignoruj */ }
+  try { r.out.end(); } catch { /* ignoruj */ }
+  recSend({ on: false, file: r.file, bytes: r.bytes });
+}
+function recStart(url, name, hops = 0) {
+  if (hops === 0) recStop();
+  let u; try { u = new URL(url); } catch { return recSend({ on: false, error: 1 }); }
+  const mod = u.protocol === 'https:' ? https : u.protocol === 'http:' ? http : null;
+  if (!mod) return recSend({ on: false, error: 1 });
+  const req = mod.get(u, { headers: { 'User-Agent': UA(), Accept: '*/*' }, timeout: 15000 }, (r) => {
+    if ([301, 302, 303, 307, 308].includes(r.statusCode) && r.headers.location && hops < 5) { r.resume(); return recStart(new URL(r.headers.location, u).href, name, hops + 1); }
+    if (r.statusCode !== 200) { r.resume(); return recSend({ on: false, error: 1 }); }
+    const ct = String(r.headers['content-type'] || '').toLowerCase();
+    if (/mpegurl|m3u8/.test(ct)) { r.resume(); return recSend({ on: false, error: 2 }); }
+    const ext = /aac|mp4|m4a/.test(ct) ? 'aac' : /ogg|opus|vorbis/.test(ct) ? 'ogg' : 'mp3';
+    const dir = path.join(app.getPath('music'), 'Radio by Paker');
+    try { fs.mkdirSync(dir, { recursive: true }); } catch { /* ignoruj */ }
+    const d = new Date(), z = (n) => String(n).padStart(2, '0');
+    const file = path.join(dir, safeName(name) + ' ' + d.getFullYear() + z(d.getMonth() + 1) + z(d.getDate()) + '-' + z(d.getHours()) + z(d.getMinutes()) + z(d.getSeconds()) + '.' + ext);
+    const out = fs.createWriteStream(file);
+    rec = { req, out, file, bytes: 0 };
+    const mine = rec;
+    r.on('data', (c) => { mine.bytes += c.length; });
+    r.pipe(out);
+    r.on('end', () => { if (rec === mine) recStop(); });
+    r.on('error', () => { if (rec === mine) recStop(); });
+    recSend({ on: true, file, bytes: 0 });
+  });
+  req.on('timeout', () => { req.destroy(); });
+  req.on('error', () => { if (!rec) recSend({ on: false, error: 1 }); else recStop(); });
+}
+
 Menu.setApplicationMenu(null);
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
   ipcMain.on('sync', (e, k) => { e.returnValue = k === 'version' ? app.getVersion() : k === 'platform' ? process.platform : null; });
-  ipcMain.on('setLang', (e, l) => { if (win) win.setTitle(appTitle(String(l))); });
+  ipcMain.on('setLang', (e, l) => { curLang = String(l); if (win) win.setTitle(appTitle(curLang)); buildTray(); });
+  ipcMain.on('recStart', (e, u, n) => recStart(String(u), String(n || '')));
+  ipcMain.on('recStop', () => recStop());
+  ipcMain.on('showFile', (e, f) => { if (typeof f === 'string' && f.startsWith(app.getPath('music'))) shell.showItemInFolder(f); });
   ipcMain.on('openUrl', (e, u) => { if (OK_URL.test(String(u))) shell.openExternal(String(u)); });
   ipcMain.on('icyWatch', (e, u, cc) => icyWatch(String(u), String(cc || '')));
   ipcMain.on('icyStop', () => icyStop());
@@ -112,6 +182,12 @@ else {
       cb({ responseHeaders: h, statusLine: d.method === 'OPTIONS' ? 'HTTP/1.1 200 OK' : d.statusLine });
     });
     createWindow();
+    try { buildTray(); } catch { tray = null; }
+    for (const [key, k] of [['MediaPlayPause', 'toggle'], ['MediaNextTrack', 'next'], ['MediaPreviousTrack', 'prev']]) {
+      try { globalShortcut.register(key, () => sendKey(k)); } catch { /* klawisz zajęty */ }
+    }
   });
+  app.on('before-quit', () => { quitting = true; });
+  app.on('will-quit', () => { globalShortcut.unregisterAll(); recStop(); });
   app.on('window-all-closed', () => app.quit());
 }

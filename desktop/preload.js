@@ -7,5 +7,10 @@ contextBridge.exposeInMainWorld('paker', {
   openUrl: (u) => ipcRenderer.send('openUrl', String(u)),
   icyWatch: (u, cc) => ipcRenderer.send('icyWatch', String(u), String(cc || '')),
   icyStop: () => ipcRenderer.send('icyStop'),
+  recStart: (u, n) => ipcRenderer.send('recStart', String(u), String(n || '')),
+  recStop: () => ipcRenderer.send('recStop'),
+  showFile: (f) => ipcRenderer.send('showFile', String(f)),
+  onRec: (cb) => { ipcRenderer.on('rec', (e, o) => cb(o || {})); },
+  onKey: (cb) => { ipcRenderer.on('key', (e, k) => cb(String(k || ''))); },
   onIcy: (cb) => { ipcRenderer.on('icy', (e, t) => cb(String(t || ''))); },
 });

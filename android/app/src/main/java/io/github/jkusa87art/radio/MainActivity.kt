@@ -38,6 +38,34 @@ import java.util.Locale
 class MainActivity : Activity() {
 
     private lateinit var web: WebView
+    private var eqFx: android.media.audiofx.Equalizer? = null
+    private var loudFx: android.media.audiofx.LoudnessEnhancer? = null
+    private var fxSession = 0
+    private var wantEq = "flat"
+    private var wantNorm = false
+
+    /** Korektor (niskie/średnie/wysokie) i wyrównanie głośności na sesji dźwięku odtwarzacza. */
+    private fun applyFx() {
+        val sid = PlaybackService.audioSession
+        if (sid == 0) return
+        try {
+            if (sid != fxSession) { eqFx?.release(); loudFx?.release(); eqFx = null; loudFx = null; fxSession = sid }
+            if (eqFx == null) eqFx = android.media.audiofx.Equalizer(0, sid)
+            val e = eqFx!!
+            val g = when (wantEq) { "bass" -> intArrayOf(8, 1, -1); "voice" -> intArrayOf(-3, 5, 2); "bright" -> intArrayOf(-2, 0, 8); else -> intArrayOf(0, 0, 0) }
+            val n = e.numberOfBands.toInt()
+            val lo = e.bandLevelRange[0].toInt(); val hi = e.bandLevelRange[1].toInt()
+            for (b in 0 until n) {
+                val db = if (b == 0) g[0] else if (b == n - 1) g[2] else g[1]
+                e.setBandLevel(b.toShort(), (db * 100).coerceIn(lo, hi).toShort())
+            }
+            e.enabled = wantEq != "flat"
+            if (loudFx == null) loudFx = android.media.audiofx.LoudnessEnhancer(sid)
+            loudFx!!.setTargetGain(if (wantNorm) 600 else 0)
+            loudFx!!.enabled = wantNorm
+        } catch (e: Exception) { /* urządzenie bez efektów dźwiękowych */ }
+    }
+
     private val sleepHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private var texts: Context? = null
     private var future: ListenableFuture<MediaController>? = null
@@ -187,6 +215,8 @@ class MainActivity : Activity() {
         @JavascriptInterface fun play(url: String, name: String, logo: String, json: String) {
             PlaybackService.stationJson = json
             stationName = name
+            getSharedPreferences("w", 0).edit().putString("n", name).apply()
+            RadioWidget.refresh(this@MainActivity)
             runOnUiThread { askNotifications() }
             withController { c ->
                 val md = MediaMetadata.Builder().setTitle(name).setArtist(name).setStation(name)
@@ -196,6 +226,7 @@ class MainActivity : Activity() {
                 c.setMediaItem(b.build())
                 c.prepare()
                 c.play()
+                sleepHandler.postDelayed({ applyFx() }, 1500)
             }
         }
         @JavascriptInterface fun stop() { withController { c -> c.stop(); c.clearMediaItems() } }
@@ -228,6 +259,7 @@ class MainActivity : Activity() {
                 if (atMs <= 0) am.cancel(pi) else am.setAlarmClock(android.app.AlarmManager.AlarmClockInfo(atMs, pi), pi)
             } catch (e: Exception) { /* brak uprawnień – budzik zadziała tylko przy otwartym programie */ }
         }
+        @JavascriptInterface fun sound(eq: String, norm: Boolean) { wantEq = eq; wantNorm = norm; runOnUiThread { applyFx() } }
         @JavascriptInterface fun openUrl(url: String) { runOnUiThread { openExternal(url) } }
         @JavascriptInterface fun copy(text: String) {
             runOnUiThread { (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Radio by Paker", text)) }
