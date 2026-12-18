@@ -12,7 +12,7 @@
     get(k, d) { try { const v = localStorage.getItem('paker-radio-' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem('paker-radio-' + k, JSON.stringify(v)); } catch (e) { /* brak miejsca */ } },
   };
-  const VERSION = (D && D.version && D.version()) || (A && A.version && A.version()) || '1.5.0';
+  const VERSION = (D && D.version && D.version()) || (A && A.version && A.version()) || '1.6.0';
   const REPO = 'jkusa87-art/Radio-by-Paker';
   const SITE = 'https://jkusa87-art.github.io/';
   if (android) document.documentElement.classList.add('and');
@@ -183,6 +183,17 @@
     if (url !== cur.url) { cur.url = url; store.set('current', cur); }
     start(url);
   }
+  /* Cofanie transmisji (komputer): strumień przechodzi przez lokalny bufor */
+  let tsOn = store.get('ts', false), tsSeq = 0, tsBehind = 0, tsPaused = 0;
+  const tsCan = () => desktop && D.tsOpen && tsOn && !castTo;
+  async function tsSeek(sec) {
+    if (!tsCan() || !cur) return;
+    const my = ++tsSeq; tsPaused = 0;
+    const r = await D.tsBack(sec);
+    if (my !== tsSeq || !r) return;
+    tsBehind = r.behind; audio.src = r.url; audio.play().catch(() => {});
+    if (!$('#dlg').hidden && $('#tsb')) toolsDlg();
+  }
   function start(url) {
     stopTitle();
     if (castTo) { stopAudio(); D.castPlay(castTo.host, url, cur.name, cur.logo || '', cur.codec || ''); D.castVolume(castTo.host, volume); playing = true; buffering = false; renderPlayer(); markPlaying(); }
@@ -194,8 +205,11 @@
         hls = new window.Hls({ lowLatencyMode: false });
         hls.on(window.Hls.Events.ERROR, (e, d) => { if (d && d.fatal) onError(); });
         hls.loadSource(url); hls.attachMedia(audio);
+      } else if (tsCan() && !isHls) {
+        const my = ++tsSeq; tsBehind = 0; tsPaused = 0;
+        D.tsOpen(url).then((r) => { if (my !== tsSeq || !cur) return; audio.src = r && r.url ? r.url : url; audio.play().catch(() => {}); });
       } else audio.src = url;
-      audio.play().catch(() => { /* błąd przyjdzie przez zdarzenie error */ });
+      if (!(tsCan() && !isHls) || isHls) audio.play().catch(() => { /* błąd przyjdzie przez zdarzenie error */ });
     }
     watchTitle(url);
     mediaSession();
@@ -214,11 +228,16 @@
     toast(T('Stacja nie odpowiada. Spróbuj innej.'));
   }
   function stop() {
+    tsSeq++; tsPaused = 0; tsBehind = 0; if (desktop && D.tsStop) D.tsStop();
     if (castTo) D.castStop(castTo.host);
     if (android) A.stop(); else stopAudio();
     playing = false; buffering = false; nowTitle = ''; stopTitle(); renderPlayer(); markPlaying();
   }
-  function toggle() { if (!cur) return; if (playing || buffering) stop(); else play(cur); }
+  function toggle() {
+    if (!cur) return;
+    if (tsCan() && audio && audio.src && playing && !buffering) { audio.pause(); tsPaused = Date.now(); renderPlayer(); markPlaying(); return; }
+    if (tsCan() && tsPaused) { tsSeek(tsBehind + (Date.now() - tsPaused) / 1000); return; } if (playing || buffering) stop(); else play(cur);
+  }
   function setVolume(v) {
     volume = Math.max(0, Math.min(1, v)); store.set('volume', volume);
     if (castTo) D.castVolume(castTo.host, volume);
@@ -685,6 +704,10 @@
       ${webCast ? `<h4>${T('Przesyłanie')}</h4><div class="row"><button type="button" class="btn s" id="wc">${T('Prześlij na urządzenie')}</button></div>` : ''}
       ${desktop || android ? `<h4>${T('Dźwięk')}</h4>
       <div class="row"><select id="se">${[['flat', 'Płaski'], ['bass', 'Bas'], ['voice', 'Wokal'], ['bright', 'Jasny']].map((e) => `<option value="${e[0]}"${snd.eq === e[0] ? ' selected' : ''}>${T(e[1])}</option>`).join('')}</select><label class="chk"><input type="checkbox" id="sn"${snd.norm ? ' checked' : ''}> ${T('Wyrównaj głośność')}</label></div>` : ''}
+      ${desktop && D.tsOpen ? `<h4>${T('Cofanie transmisji')}</h4>
+      <div class="row"><label class="chk"><input type="checkbox" id="tsc"${tsOn ? ' checked' : ''}> ${T('Włącz bufor (pauza i cofanie)')}</label></div>
+      ${tsOn && cur && !cur.hls ? `<div class="row" id="tsb">${[30, 120, 600].map((n) => `<button type="button" class="btn s" data-tb="${n}">−${n < 60 ? n + ' s' : n / 60 + ' ' + T('min')}</button>`).join('')}<button type="button" class="btn s${tsBehind ? '' : ' off'}" data-tb="0">${T('Na żywo')}</button></div>
+      <p class="mut">${tsBehind ? T('Opóźnienie:') + ' ' + tsBehind + ' s' : T('Słuchasz na żywo. Przycisk pauzy zatrzymuje transmisję bez utraty dźwięku.')}</p>` : `<p class="mut">${T('Po włączeniu przycisk pauzy zatrzymuje transmisję bez utraty dźwięku, a przyciski pozwalają cofnąć się nawet o 10 minut.')}</p>`}` : ''}
       ${desktop && cur && !cur.hls ? `<h4>${T('Nagrywanie')}</h4>
       <div class="row"><button type="button" class="btn s${recSt.on ? ' off' : ''}" id="rc">${recSt.on ? T('Zatrzymaj nagrywanie') : T('Nagrywaj stację')}</button>${recSt.file ? `<button type="button" class="btn s off" id="rf">${T('Pokaż plik')}</button>` : ''}</div>
       <p class="mut">${recSt.file ? esc(recSt.file) : T('Nagranie trafia do folderu Muzyka/Radio by Paker.')}</p>` : ''}
@@ -704,6 +727,8 @@
     d.querySelectorAll('[data-yt]').forEach((b) => { b.onclick = () => openUrl('https://www.youtube.com/results?search_query=' + encodeURIComponent(hist[+b.dataset.yt].title)); });
     d.querySelectorAll('[data-cp]').forEach((b) => { b.onclick = () => copy(hist[+b.dataset.cp].title); });
     const se = $('#se'); if (se) { const ap = () => { const was = snd.eq !== 'flat' || snd.norm; snd = { eq: se.value, norm: $('#sn').checked }; store.set('snd', snd); applySound(); }; se.onchange = ap; $('#sn').onchange = ap; }
+    const tc = $('#tsc'); if (tc) tc.onchange = () => { tsOn = tc.checked; store.set('ts', tsOn); if (!tsOn && D.tsStop) D.tsStop(); if (cur && (playing || buffering)) start(cur.url); toolsDlg(); };
+    document.querySelectorAll('[data-tb]').forEach((b) => { b.onclick = () => { const n = +b.dataset.tb; tsSeek(n === 0 ? 0 : tsBehind + n); }; });
     const cl = $('#cl'); if (cl) { drawCast(cl); D.castScan(); }
     const cx = $('#cx'); if (cx) cx.onclick = () => { stopCast(); toolsDlg(); };
     const wc = $('#wc'); if (wc) wc.onclick = () => { try { if (audio.remote && audio.remote.prompt) audio.remote.prompt().catch(() => toast(T('Nie udało się przesłać.'))); else audio.webkitShowPlaybackTargetPicker(); } catch (e) { toast(T('Nie udało się przesłać.')); } };
