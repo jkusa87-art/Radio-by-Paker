@@ -38,6 +38,7 @@
       tags: tags.slice(0, 6),
       codec: clean(s.codec).toUpperCase(),
       br: +s.bitrate || 0,
+      lat: +s.geo_lat || 0, lng: +s.geo_long || 0,
       hls: String(s.hls) === '1' || s.hls === true || /\.m3u8(\?|$)/i.test(url),
       ok: s.lastcheckok === undefined ? true : String(s.lastcheckok) === '1' || s.lastcheckok === true,
     };
@@ -72,6 +73,7 @@
     if (o.lang) { p.set('language', o.lang); p.set('languageExact', 'true'); }
     if (o.br) p.set('bitrateMin', String(o.br));
     if (o.https) p.set('is_https', 'true');
+    if (o.geo) { p.set('has_geo_info', 'true'); p.set('geo_lat', String(o.geo.lat)); p.set('geo_long', String(o.geo.lng)); p.set('geo_distance', String(Math.round(o.geo.m))); }
     return '/json/stations/search?' + p.toString();
   }
 

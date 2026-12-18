@@ -12,7 +12,7 @@
     get(k, d) { try { const v = localStorage.getItem('paker-radio-' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem('paker-radio-' + k, JSON.stringify(v)); } catch (e) { /* brak miejsca */ } },
   };
-  const VERSION = (D && D.version && D.version()) || (A && A.version && A.version()) || '1.4.0';
+  const VERSION = (D && D.version && D.version()) || (A && A.version && A.version()) || '1.5.0';
   const REPO = 'jkusa87-art/Radio-by-Paker';
   const SITE = 'https://jkusa87-art.github.io/';
   if (android) document.documentElement.classList.add('and');
@@ -90,6 +90,7 @@
   const playable = (list) => (web ? list.filter(C.isHttps) : list);
   let loadSeq = 0;
   async function load(force) {
+    if (view === 'map') { items = []; more = false; failed = false; loading = false; render(); return; }
     if (view === 'fav') { items = favs.slice(); more = false; failed = false; loading = false; render(); return; }
     const key = viewKey(), seq = ++loadSeq;
     const c = cacheGet(key);
@@ -311,6 +312,7 @@
     mute: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
     home: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     copy: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>',
+    map: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>',
     globe: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/></svg>',
     pin: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>',
     tag: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg>',
@@ -351,6 +353,7 @@
   <div id="bar"><div id="crumbs"></div><div id="pager"><button id="pp" type="button">${ICO.left}</button><span id="pn"></span><button id="pnx" type="button">${ICO.right}</button></div></div>
   <div id="recent" hidden></div>
   <main id="grid"></main>
+  <div id="mapw" hidden><div id="map"></div></div>
   <footer id="player"></footer>
   <div id="dlg" hidden></div>
   <div id="toast" hidden></div>
@@ -368,6 +371,7 @@
       t('fav', ICO.star, T('Ulubione')) +
       t('country', ICO.pin, regionName(cc), '<i class="dd">▾</i>') +
       t('world', ICO.globe, T('Świat')) +
+      (window.L ? t('map', ICO.map, T('Mapa')) : '') +
       `<button type="button" class="tab${tag ? ' on' : ''}" data-v="tag">${ICO.tag}<span>${esc(tag || T('Gatunek'))}</span><i class="dd">▾</i></button>`;
     $('#tabs [data-v="country"]').title = T('Wybierz kraj');
   }
@@ -378,6 +382,42 @@
     if (v === 'country' && view === 'country') return pickCountry();
     setView(v); renderTabs();
   });
+
+  /* ---------- mapa stacji (Leaflet + kafelki CARTO) ---------- */
+  let map = null, mapLayer = null, mapTiles = null, mapTheme = '', mapSeq = 0, mapTimer = 0;
+  function mapStyle() { return document.documentElement.dataset.theme === 'light' ? 'light_all' : 'dark_all'; }
+  function showMap() {
+    if (!map) {
+      map = L.map('map', { worldCopyJump: true, zoomControl: true, attributionControl: true, minZoom: 2, maxZoom: 14 }).setView(mapCenter(), CEN[cc] ? 5 : 3);
+      mapLayer = L.layerGroup().addTo(map);
+      map.on('moveend', () => { clearTimeout(mapTimer); mapTimer = setTimeout(mapLoad, 400); });
+    }
+    const st = mapStyle();
+    if (st !== mapTheme) {
+      if (mapTiles) map.removeLayer(mapTiles);
+      mapTiles = L.tileLayer('https://{s}.basemaps.cartocdn.com/' + st + '/{z}/{x}/{y}{r}.png', { subdomains: 'abcd', maxZoom: 14, attribution: '&copy; OpenStreetMap, &copy; CARTO' }).addTo(map);
+      mapTheme = st;
+    }
+    setTimeout(() => { map.invalidateSize(); mapLoad(); }, 50);
+  }
+  const CEN = { PL: [52, 19], DE: [51, 10], GB: [54, -2], FR: [46.6, 2.4], ES: [40, -3.7], IT: [42.8, 12.5], US: [39, -98], CA: [56, -96], BR: [-14, -52], MX: [23, -102], AR: [-34, -64], RU: [60, 90], UA: [49, 32], CZ: [49.8, 15.5], SK: [48.7, 19.5], NL: [52.2, 5.3], BE: [50.6, 4.6], AT: [47.5, 14.5], CH: [46.8, 8.2], SE: [62, 15], NO: [64, 12], FI: [64, 26], DK: [56, 10], PT: [39.6, -8], TR: [39, 35], IN: [22, 79], JP: [36, 138], CN: [35, 103], AU: [-25, 134], ZA: [-29, 24], EG: [26.8, 30.8], GR: [39, 22], HU: [47, 19.5], RO: [46, 25], IE: [53, -8] };
+  function mapCenter() { return CEN[cc] || [30, 10]; }
+  async function mapLoad() {
+    if (view !== 'map' || !map) return;
+    const b = map.getBounds(), c = b.getCenter(), seq = ++mapSeq;
+    const m = Math.min(5000000, Math.max(20000, c.distanceTo(b.getNorthEast())));
+    try {
+      const data = C.stations(await api(C.query({ limit: 250, https: web, lang: flt.lang, br: flt.br, tag, geo: { lat: c.lat, lng: c.lng, m } })));
+      if (seq !== mapSeq || view !== 'map') return;
+      mapLayer.clearLayers();
+      playable(data).forEach((s) => {
+        if (!s.lat && !s.lng) return;
+        const mk = L.circleMarker([s.lat, s.lng], { radius: cur && cur.id === s.id ? 9 : 6, weight: 2, color: '#fff', fillColor: cur && cur.id === s.id ? '#ffb020' : '#2f7bff', fillOpacity: 0.9 }).addTo(mapLayer);
+        mk.bindTooltip(s.name, { direction: 'top' });
+        mk.on('click', () => play(s));
+      });
+    } catch (e) { /* mapa zostaje taka, jak była */ }
+  }
 
   /* ---------- siatka stacji z podziałem na strony (okno nie przewija się) ---------- */
   let perPage = 12;
@@ -394,6 +434,9 @@
   function render() {
     renderTabs(); renderRecent(); measure();
     const g = $('#grid');
+    const onMap = view === 'map' && window.L;
+    $('#mapw').hidden = !onMap; g.hidden = onMap;
+    if (onMap) { $('#pager').style.visibility = 'hidden'; $('#crumbs').innerHTML = `<b>${esc(T('Mapa stacji'))}</b><small>${T('Przesuń mapę i kliknij kropkę, aby posłuchać.')}</small>`; showMap(); return; }
     const pc = pages(); if (page >= pc) page = pc - 1; if (page < 0) page = 0;
     let crumb = '';
     if (view === 'fav') crumb = T('Ulubione');
