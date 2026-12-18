@@ -12,5 +12,10 @@ contextBridge.exposeInMainWorld('paker', {
   showFile: (f) => ipcRenderer.send('showFile', String(f)),
   onRec: (cb) => { ipcRenderer.on('rec', (e, o) => cb(o || {})); },
   onKey: (cb) => { ipcRenderer.on('key', (e, k) => cb(String(k || ''))); },
+  castScan: () => ipcRenderer.send('castScan'),
+  castPlay: (h, u, n, l, c) => ipcRenderer.send('castPlay', String(h), String(u), String(n || ''), String(l || ''), String(c || '')),
+  castStop: (h) => ipcRenderer.send('castStop', String(h)),
+  castVolume: (h, v) => ipcRenderer.send('castVolume', String(h), +v),
+  onCast: (cb) => { ipcRenderer.on('cast', (e, o) => cb(o || {})); },
   onIcy: (cb) => { ipcRenderer.on('icy', (e, t) => cb(String(t || ''))); },
 });
