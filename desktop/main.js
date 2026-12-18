@@ -176,6 +176,77 @@ function castStop(host) {
 }
 function castVolume(host, v) { const dev = castDev(host); if (dev) { try { dev.setVolume(Math.max(0, Math.min(1, +v || 0)), () => {}); } catch { /* ignoruj */ } } }
 
+/* ---------- Cofanie transmisji: lokalny bufor strumienia (do ok. 48 MB) serwowany z 127.0.0.1 ---------- */
+const TS_MAX = 48 * 1024 * 1024;
+let ts = null, tsSrv = null, tsPort = 0;
+function tsStop() {
+  if (!ts) return;
+  const t = ts; ts = null;
+  try { t.req.destroy(); } catch { /* ignoruj */ }
+  t.clients.forEach((c) => { try { c.res.end(); } catch { /* ignoruj */ } });
+}
+function tsPump(t, c) {
+  if (c.busy) return; c.busy = true;
+  const step = () => {
+    while (c.pos < t.total) {
+      if (c.pos < t.base) c.pos = t.base;
+      const ch = t.chunks.find((x) => c.pos >= x.off && c.pos < x.off + x.buf.length);
+      if (!ch) { c.pos = t.base; if (!t.chunks.length) break; continue; }
+      const part = ch.buf.subarray(c.pos - ch.off);
+      c.pos += part.length;
+      if (!c.res.write(part)) { c.res.once('drain', step); return; }
+    }
+    c.busy = false;
+  };
+  step();
+}
+function tsServe(req, res) {
+  const t = ts;
+  if (!t) { res.writeHead(404); return res.end(); }
+  const back = Math.max(0, +new URL(req.url, 'http://x').searchParams.get('back') || 0);
+  res.writeHead(200, { 'Content-Type': t.ct, 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' });
+  const c = { res, pos: Math.max(t.base, t.total - back), busy: false };
+  t.clients.add(c);
+  res.on('close', () => t.clients.delete(c));
+  tsPump(t, c);
+}
+function tsRate(t) { const sec = (Date.now() - t.t0) / 1000; return sec > 12 && t.total > 0 ? t.total / sec : 16000; }
+function tsLink(back) { return 'http://127.0.0.1:' + tsPort + '/live?n=' + Date.now() + '&back=' + Math.max(0, Math.round(back)); }
+function tsOpen(url, hops = 0) {
+  return new Promise((resolve) => {
+    if (hops === 0) tsStop();
+    let u; try { u = new URL(url); } catch { return resolve(null); }
+    const mod = u.protocol === 'https:' ? https : u.protocol === 'http:' ? http : null;
+    if (!mod) return resolve(null);
+    const go = () => {
+      const req = mod.get(u, { headers: { 'User-Agent': UA(), Accept: '*/*' }, timeout: 15000 }, (r) => {
+        if ([301, 302, 303, 307, 308].includes(r.statusCode) && r.headers.location && hops < 5) { r.resume(); return resolve(tsOpen(new URL(r.headers.location, u).href, hops + 1)); }
+        const ct = String(r.headers['content-type'] || 'audio/mpeg');
+        if (r.statusCode !== 200 || /mpegurl|m3u8/i.test(ct)) { r.resume(); return resolve(null); }
+        const t = { req, ct, chunks: [], base: 0, total: 0, t0: Date.now(), clients: new Set() };
+        ts = t;
+        r.on('data', (b) => {
+          t.chunks.push({ off: t.total, buf: b }); t.total += b.length;
+          while (t.total - t.base > TS_MAX && t.chunks.length > 1) { t.chunks.shift(); t.base = t.chunks[0].off; }
+          t.clients.forEach((c) => tsPump(t, c));
+        });
+        const end = () => { if (ts === t) t.clients.forEach((c) => { try { c.res.end(); } catch { /* ignoruj */ } }); };
+        r.on('end', end); r.on('error', end);
+        resolve({ url: tsLink(0) });
+      });
+      req.on('timeout', () => req.destroy());
+      req.on('error', () => resolve(null));
+    };
+    if (tsSrv) go(); else { tsSrv = http.createServer(tsServe); tsSrv.on('error', () => resolve(null)); tsSrv.listen(0, '127.0.0.1', () => { tsPort = tsSrv.address().port; go(); }); }
+  });
+}
+function tsBack(sec) {
+  const t = ts; if (!t) return null;
+  const rate = tsRate(t), have = (t.total - t.base) / rate;
+  const behind = Math.max(0, Math.min(+sec || 0, have - 2));
+  return { url: tsLink(behind * rate), behind: Math.round(behind), have: Math.round(have) };
+}
+
 Menu.setApplicationMenu(null);
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
@@ -184,6 +255,9 @@ else {
   ipcMain.on('setLang', (e, l) => { curLang = String(l); if (win) win.setTitle(appTitle(curLang)); buildTray(); });
   ipcMain.on('recStart', (e, u, n) => recStart(String(u), String(n || '')));
   ipcMain.on('recStop', () => recStop());
+  ipcMain.handle('tsOpen', (e, u) => tsOpen(String(u)));
+  ipcMain.handle('tsBack', (e, sec) => tsBack(sec));
+  ipcMain.on('tsStop', () => tsStop());
   ipcMain.on('castScan', () => castScan());
   ipcMain.on('castPlay', (e, h, u, n, l, c) => castPlay(String(h), String(u), String(n || ''), String(l || ''), String(c || '')));
   ipcMain.on('castStop', (e, h) => castStop(String(h)));
@@ -219,6 +293,6 @@ else {
     }
   });
   app.on('before-quit', () => { quitting = true; });
-  app.on('will-quit', () => { globalShortcut.unregisterAll(); recStop(); try { if (castClient) castClient.devices.forEach((d) => { try { d.close(); } catch { /* ignoruj */ } }); } catch { /* ignoruj */ } });
+  app.on('will-quit', () => { globalShortcut.unregisterAll(); recStop(); tsStop(); try { if (castClient) castClient.devices.forEach((d) => { try { d.close(); } catch { /* ignoruj */ } }); } catch { /* ignoruj */ } });
   app.on('window-all-closed', () => app.quit());
 }
