@@ -59,6 +59,10 @@ class MainActivity : Activity() {
         @Suppress("DEPRECATION")
         if (!dark && Build.VERSION.SDK_INT >= 26) window.decorView.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
 
+        if (intent?.getBooleanExtra("alarm", false) == true) {
+            if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true) }
+            else @Suppress("DEPRECATION") window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or android.view.WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
+        }
         web = WebView(this)
         web.setBackgroundColor(Color.parseColor(if (dark) "#0D1526" else "#F3F5F9"))
         setContentView(web)
@@ -214,6 +218,15 @@ class MainActivity : Activity() {
                 sleepHandler.removeCallbacksAndMessages(null)
                 if (ms > 0) sleepHandler.postDelayed({ controller?.stop() }, ms)
             }
+        }
+        /** Budzik: systemowy alarm (AlarmManager) uruchamia program o wskazanej porze, nawet gdy telefon śpi. 0 = anuluj. */
+        @JavascriptInterface fun alarm(atMs: Long) {
+            try {
+                val am = getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
+                val i = Intent(this@MainActivity, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("alarm", true)
+                val pi = android.app.PendingIntent.getActivity(this@MainActivity, 42, i, android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)
+                if (atMs <= 0) am.cancel(pi) else am.setAlarmClock(android.app.AlarmManager.AlarmClockInfo(atMs, pi), pi)
+            } catch (e: Exception) { /* brak uprawnień – budzik zadziała tylko przy otwartym programie */ }
         }
         @JavascriptInterface fun openUrl(url: String) { runOnUiThread { openExternal(url) } }
         @JavascriptInterface fun copy(text: String) {

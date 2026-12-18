@@ -69,6 +69,8 @@
     if (o.cc) p.set('countrycode', o.cc);
     if (o.tag) { p.set('tag', o.tag); p.set('tagExact', 'true'); }
     if (o.name) p.set('name', o.name);
+    if (o.lang) { p.set('language', o.lang); p.set('languageExact', 'true'); }
+    if (o.br) p.set('bitrateMin', String(o.br));
     if (o.https) p.set('is_https', 'true');
     return '/json/stations/search?' + p.toString();
   }

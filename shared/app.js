@@ -12,7 +12,7 @@
     get(k, d) { try { const v = localStorage.getItem('paker-radio-' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem('paker-radio-' + k, JSON.stringify(v)); } catch (e) { /* brak miejsca */ } },
   };
-  const VERSION = (D && D.version && D.version()) || (A && A.version && A.version()) || '1.1.0';
+  const VERSION = (D && D.version && D.version()) || (A && A.version && A.version()) || '1.2.0';
   const REPO = 'jkusa87-art/Radio-by-Paker';
   const SITE = 'https://jkusa87-art.github.io/';
   if (android) document.documentElement.classList.add('and');
@@ -37,7 +37,7 @@
   let recent = store.get('recent', []); // [stacja], najnowsze pierwsze
   let volume = store.get('volume', 0.8);
   let view = store.get('view', '') || (favs.length ? 'fav' : 'country');
-  let tag = '';
+  let tag = '', reorder = false;
   let q = '';
   let page = 0;
   let items = []; // stacje bieżącego widoku
@@ -78,9 +78,11 @@
   const FRESH = 60 * 60 * 1000; // godzina
 
   /* ====================== widoki ====================== */
-  function viewKey() { return view === 'search' ? 's:' + q.toLowerCase() + ':' + tag : view === 'world' ? 'w:' + tag : 'c:' + cc + ':' + tag; }
+  let flt = store.get('flt', { lang: '', br: 0 });
+  const fk = () => '|' + flt.lang + flt.br;
+  function viewKey() { return (view === 'search' ? 's:' + q.toLowerCase() + ':' + tag : view === 'world' ? 'w:' + tag : 'c:' + cc + ':' + tag) + fk(); }
   function viewQuery(offset) {
-    const o = { offset, limit: 300, tag, https: web };
+    const o = { offset, limit: 300, tag, https: web, lang: flt.lang, br: flt.br };
     if (view === 'country') o.cc = cc;
     if (view === 'search') { o.name = q; o.limit = 200; }
     return C.query(o);
@@ -411,6 +413,7 @@
     g.innerHTML = slice.map((s) => `<div class="st${cur && cur.id === s.id ? ' cur' : ''}${s.gone ? ' gone' : ''}" data-id="${esc(s.id)}" tabindex="0" role="button" title="${esc(s.name)}">
       ${logo(s)}<span class="tx"><b>${esc(s.name)}</b><small>${esc(s.gone ? T('Stacja zniknęła z katalogu.') : sub(s))}</small></span>
       <span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>
+      ${reorder && view === 'fav' ? `<span class="mv"><button type="button" class="ic" data-mv="-1" title="${esc(T('Przesuń wcześniej'))}">${ICO.left}</button><button type="button" class="ic" data-mv="1" title="${esc(T('Przesuń później'))}">${ICO.right}</button></span>` : ''}
       <button type="button" class="fav${fs.has(s.id) ? ' on' : ''}" title="${esc(fs.has(s.id) ? T('Usuń z ulubionych') : T('Dodaj do ulubionych'))}">${ICO.star}</button></div>`).join('');
     markPlaying();
     if (page >= pc - 2 && more && !loading) loadMore();
@@ -425,6 +428,12 @@
   $('#grid').addEventListener('click', (e) => {
     const st = e.target.closest('.st'); if (!st) return;
     const s = byId(st.dataset.id); if (!s) return;
+    const mv = e.target.closest('[data-mv]');
+    if (mv) {
+      const i = favs.findIndex((x) => x.id === s.id), j = i + (+mv.dataset.mv);
+      if (i >= 0 && j >= 0 && j < favs.length) { const t = favs[i]; favs[i] = favs[j]; favs[j] = t; saveFavs(); items = favs.slice(); page = Math.floor(j / perPage); render(); }
+      return;
+    }
     if (e.target.closest('.fav')) { toggleFav(s); return; }
     if (cur && cur.id === s.id && (playing || buffering)) stop(); else play(s);
   });
@@ -543,7 +552,23 @@
     toast(T('Radio wyłączone przez timer snu.')); renderPlayer();
   }
   if (sleepAt) { if (sleepAt <= Date.now()) { sleepAt = 0; store.set('sleepAt', 0); } else sleepT = setTimeout(sleepDone, sleepAt - Date.now()); }
+  const FLANG = [['pl', 'polish'], ['en', 'english'], ['de', 'german'], ['fr', 'french'], ['es', 'spanish'], ['it', 'italian'], ['pt', 'portuguese'], ['nl', 'dutch'], ['cs', 'czech'], ['sk', 'slovak'], ['uk', 'ukrainian'], ['ru', 'russian'], ['tr', 'turkish'], ['zh', 'chinese']];
   const hhmm = (t) => { const d = new Date(t); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+
+
+  /* ---------- budzik ---------- */
+  let alarm = store.get('alarm', null); // {h, m, st}
+  function nextAlarmMs(a) { const d = new Date(); d.setHours(a.h, a.m, 0, 0); if (d.getTime() <= Date.now() + 1000) d.setDate(d.getDate() + 1); return d.getTime(); }
+  function armAlarm() { if (android && A.alarm) A.alarm(alarm ? nextAlarmMs(alarm) : 0); }
+  function setAlarm(a) { alarm = a; store.set('alarm', a); store.set('alarmDay', ''); armAlarm(); }
+  setInterval(() => {
+    if (!alarm) return;
+    const d = new Date(), day = d.toDateString();
+    if (d.getHours() === alarm.h && d.getMinutes() === alarm.m && store.get('alarmDay', '') !== day) {
+      store.set('alarmDay', day); play(alarm.st); toast(T('Budzik') + ': ' + alarm.st.name); armAlarm();
+    }
+  }, 15000);
+  armAlarm();
 
   function toolsDlg() {
     const left = sleepAt ? Math.max(1, Math.ceil((sleepAt - Date.now()) / 60000)) : 0;
@@ -551,6 +576,13 @@
       <h4>${T('Timer snu')}</h4>
       <div class="row">${[15, 30, 60, 90].map((m) => `<button type="button" class="btn s" data-sl="${m}">${m} ${T('min')}</button>`).join('')}${sleepAt ? `<button type="button" class="btn s off" data-sl="0">${T('Wyłącz timer')}</button>` : ''}</div>
       ${sleepAt ? `<p class="mut">${T('Radio wyłączy się za')} ${left} ${T('min')}</p>` : ''}
+      <h4>${T('Budzik')}</h4>
+      <div class="row"><input id="al" type="time" value="${alarm ? String(alarm.h).padStart(2, '0') + ':' + String(alarm.m).padStart(2, '0') : '07:00'}"><button type="button" class="btn s" id="as">${T('Ustaw budzik')}</button>${alarm ? `<button type="button" class="btn s off" id="ax">${T('Wyłącz budzik')}</button>` : ''}</div>
+      <p class="mut">${alarm ? `${T('Budzik gra stację:')} ${esc(alarm.st.name)}` : T('Budzik włączy aktualną stację codziennie o wybranej godzinie.')}</p>
+      <h4>${T('Filtry')}</h4>
+      <div class="row"><select id="fl"><option value="">${T('Dowolny język')}</option>${FLANG.map((c) => `<option value="${c[1]}"${flt.lang === c[1] ? ' selected' : ''}>${esc(I.NAMES[c[0]])}</option>`).join('')}</select>
+      <select id="fb"><option value="0">${T('Dowolna jakość')}</option>${[64, 128, 192].map((b) => `<option value="${b}"${flt.br === b ? ' selected' : ''}>≥ ${b} kb/s</option>`).join('')}</select></div>
+      <div class="row">${cur && cur.tags && cur.tags[0] ? `<button type="button" class="btn s" id="sm">${T('Podobne stacje')}</button>` : ''}<button type="button" class="btn s" id="ro">${reorder ? T('Zakończ zmianę kolejności') : T('Zmień kolejność ulubionych')}</button></div>
       <h4>${T('Historia utworów')}</h4>
       <div class="hist">${hist.length ? hist.slice(0, 30).map((h, i) => `<div class="hi"><span class="ht">${hhmm(h.t)}</span><span class="hn"><b>${esc(h.title)}</b><i>${esc(h.n)}</i></span><button type="button" class="ic" data-yt="${i}" title="${esc(T('Szukaj w YouTube'))}">${ICO.search}</button><button type="button" class="ic" data-cp="${i}" title="${esc(T('Kopiuj tytuł'))}">${ICO.copy}</button></div>`).join('') : `<p class="mut">${T('Brak historii – utwory pojawią się tu, gdy stacja poda tytuł.')}</p>`}</div>
       <h4>${T('Własny strumień')}</h4>
@@ -562,6 +594,17 @@
     d.querySelectorAll('[data-sl]').forEach((b) => { b.onclick = () => { setSleep(+b.dataset.sl); toolsDlg(); }; });
     d.querySelectorAll('[data-yt]').forEach((b) => { b.onclick = () => openUrl('https://www.youtube.com/results?search_query=' + encodeURIComponent(hist[+b.dataset.yt].title)); });
     d.querySelectorAll('[data-cp]').forEach((b) => { b.onclick = () => copy(hist[+b.dataset.cp].title); });
+    $('#as').onclick = () => {
+      const st = cur || recent[0] || favs[0];
+      if (!st) { toast(T('Najpierw wybierz stację.')); return; }
+      const v = ($('#al').value || '07:00').split(':');
+      setAlarm({ h: +v[0], m: +v[1], st }); toolsDlg();
+    };
+    const ax = $('#ax'); if (ax) ax.onclick = () => { setAlarm(null); toolsDlg(); };
+    const applyF = () => { flt = { lang: $('#fl').value, br: +$('#fb').value }; store.set('flt', flt); page = 0; if (view !== 'fav') load(false); };
+    $('#fl').onchange = applyF; $('#fb').onchange = applyF;
+    const sm = $('#sm'); if (sm) sm.onclick = () => { tag = cur.tags[0]; view = 'world'; page = 0; closeDialog(); renderTabs(); load(false); };
+    $('#ro').onclick = () => { reorder = !reorder; closeDialog(); if (reorder) { view = 'fav'; page = 0; items = favs.slice(); renderTabs(); toast(T('Strzałkami na stacjach zmienisz kolejność ulubionych.')); } render(); };
     $('#ca').onclick = () => {
       const url = $('#cu').value.trim(), name = $('#cn').value.trim();
       if (!/^https?:\/\/\S+$/i.test(url)) { toast(T('Podaj poprawny adres http lub https.')); return; }
