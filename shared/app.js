@@ -12,7 +12,7 @@
     get(k, d) { try { const v = localStorage.getItem('paker-radio-' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem('paker-radio-' + k, JSON.stringify(v)); } catch (e) { /* brak miejsca */ } },
   };
-  const VERSION = (D && D.version && D.version()) || (A && A.version && A.version()) || '1.0.3';
+  const VERSION = (D && D.version && D.version()) || (A && A.version && A.version()) || '1.0.4';
   const REPO = 'jkusa87-art/Radio-by-Paker';
   const SITE = 'https://jkusa87-art.github.io/';
   if (android) document.documentElement.classList.add('and');
@@ -648,8 +648,8 @@
     /* program wznowiony, a radio gra dalej w tle */
     try { const st = JSON.parse(A.current() || 'null'); if (st && st.station) { cur = st.station; playing = !!st.playing; nowTitle = C.tidyTitle(st.title || ''); } } catch (e) { /* brak */ }
   }
-  /* Android (też radio w samochodzie): po uruchomieniu wznów ostatnią stację, jeśli nic jeszcze nie gra */
-  const resumeLast = android && !playing && store.get('welcomed', false) && (cur || recent[0]);
+  /* Android (też radio w samochodzie) i komputer: po uruchomieniu wznów ostatnią stację, jeśli nic jeszcze nie gra */
+  const resumeLast = (desktop || android) && !playing && (desktop || store.get('welcomed', false)) && (cur || recent[0]);
   renderTabs(); renderPlayer();
   if (resumeLast) setTimeout(() => { if (!playing && !buffering) play(cur || recent[0]); }, 900);
   requestAnimationFrame(() => { load(false); });
