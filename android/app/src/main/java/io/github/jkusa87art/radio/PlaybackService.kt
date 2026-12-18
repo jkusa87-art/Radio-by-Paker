@@ -7,6 +7,8 @@ import android.content.Intent
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.common.ForwardingPlayer
+import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
@@ -19,6 +21,8 @@ class PlaybackService : MediaSessionService() {
     companion object {
         /** Ostatnio odtwarzana stacja (JSON ze wspólnego interfejsu) – po ponownym otwarciu programu pasek odtwarzacza ją pokazuje. */
         @Volatile var stationJson: String = ""
+        /** Klawisze „następna/poprzednia” (kierownica, zestaw głośnomówiący) → zmiana stacji w interfejsie. */
+        @Volatile var onStep: ((Int) -> Unit)? = null
     }
 
     override fun onCreate() {
@@ -35,7 +39,19 @@ class PlaybackService : MediaSessionService() {
             .build()
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        session = MediaSession.Builder(this, player).setSessionActivity(open).build()
+        val stepper = object : ForwardingPlayer(player) {
+            override fun getAvailableCommands(): Player.Commands = super.getAvailableCommands().buildUpon()
+                .addAll(Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM).build()
+            override fun isCommandAvailable(command: Int): Boolean =
+                command == Player.COMMAND_SEEK_TO_NEXT || command == Player.COMMAND_SEEK_TO_PREVIOUS ||
+                command == Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM || command == Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM ||
+                super.isCommandAvailable(command)
+            override fun seekToNext() { onStep?.invoke(1) }
+            override fun seekToNextMediaItem() { onStep?.invoke(1) }
+            override fun seekToPrevious() { onStep?.invoke(-1) }
+            override fun seekToPreviousMediaItem() { onStep?.invoke(-1) }
+        }
+        session = MediaSession.Builder(this, stepper).setSessionActivity(open).build()
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session

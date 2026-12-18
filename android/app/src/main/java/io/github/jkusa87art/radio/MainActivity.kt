@@ -72,6 +72,7 @@ class MainActivity : Activity() {
         s.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
         s.userAgentString = s.userAgentString + " RadioByPaker"
 
+        PlaybackService.onStep = { d -> runOnUiThread { web.evaluateJavascript("window.Radio&&Radio.key&&Radio.key('" + (if (d > 0) "next" else "prev") + "')", null) } }
         web.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? = loader.shouldInterceptRequest(request.url)
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
@@ -142,6 +143,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        PlaybackService.onStep = null
         controller?.removeListener(listener)
         future?.let { MediaController.releaseFuture(it) }
         web.removeJavascriptInterface("PakerAndroid"); web.destroy()
@@ -156,6 +158,15 @@ class MainActivity : Activity() {
             }
             return true
         }
+        if (event.action == KeyEvent.ACTION_UP) {
+            val k = when (event.keyCode) {
+                KeyEvent.KEYCODE_MEDIA_NEXT -> "next"
+                KeyEvent.KEYCODE_MEDIA_PREVIOUS -> "prev"
+                else -> null
+            }
+            if (k != null) { web.evaluateJavascript("window.Radio&&Radio.key&&Radio.key('$k')", null); return true }
+        }
+        if (event.keyCode == KeyEvent.KEYCODE_MEDIA_NEXT || event.keyCode == KeyEvent.KEYCODE_MEDIA_PREVIOUS) return true
         return super.dispatchKeyEvent(event)
     }
 
