@@ -227,3 +227,6 @@ button:focus, .st:focus, .ci:focus { outline: 3px solid var(--acc); outline-offs
 .st .mv { position: absolute; right: 40px; bottom: 2px; display: flex; gap: 2px; }
 .st .mv .ic { width: 28px; height: 28px; }
 .st .mv .ic svg { width: 18px; height: 18px; }
+
+.tools .chk { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--tx2); }
+.tools .chk input { flex: none; }

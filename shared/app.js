@@ -12,7 +12,7 @@
     get(k, d) { try { const v = localStorage.getItem('paker-radio-' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem('paker-radio-' + k, JSON.stringify(v)); } catch (e) { /* brak miejsca */ } },
   };
-  const VERSION = (D && D.version && D.version()) || (A && A.version && A.version()) || '1.2.0';
+  const VERSION = (D && D.version && D.version()) || (A && A.version && A.version()) || '1.3.0';
   const REPO = 'jkusa87-art/Radio-by-Paker';
   const SITE = 'https://jkusa87-art.github.io/';
   if (android) document.documentElement.classList.add('and');
@@ -152,6 +152,7 @@
   let hls = null, titleTimer = null, retried = false;
   if (audio) {
     audio.preload = 'none';
+    if (desktop) audio.crossOrigin = 'anonymous';
     audio.volume = volume;
     audio.addEventListener('playing', () => { playing = true; buffering = false; retried = false; renderPlayer(); });
     audio.addEventListener('waiting', () => { buffering = true; renderPlayer(); });
@@ -196,6 +197,7 @@
     }
     watchTitle(url);
     mediaSession();
+    applySound();
   }
   async function onError() {
     if (!cur) return;
@@ -270,6 +272,8 @@
       return 'none';
     },
   };
+
+  if (D && D.onKey) D.onKey((k) => window.Radio.key(k));
 
   function mediaSession() {
     if (android || !('mediaSession' in navigator) || !cur) return;
@@ -570,6 +574,35 @@
   }, 15000);
   armAlarm();
 
+
+  /* ---------- dźwięk: korektor i wyrównanie głośności; nagrywanie (komputer) ---------- */
+  const EQ = { flat: [0, 0, 0], bass: [8, 1, -1], voice: [-3, 5, 2], bright: [-2, 0, 8] }; // dB: niskie, średnie, wysokie
+  let snd = store.get('snd', { eq: 'flat', norm: false });
+  let actx = null, gLow, gMid, gHigh, gComp;
+  function applySound() {
+    if (android && A.sound) { A.sound(snd.eq, !!snd.norm); return; }
+    if (!desktop || !audio) return;
+    if (!actx) {
+      if (snd.eq === 'flat' && !snd.norm) return;
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext; actx = new AC();
+        const src = actx.createMediaElementSource(audio);
+        gLow = actx.createBiquadFilter(); gLow.type = 'lowshelf'; gLow.frequency.value = 150;
+        gMid = actx.createBiquadFilter(); gMid.type = 'peaking'; gMid.frequency.value = 1500; gMid.Q.value = 0.8;
+        gHigh = actx.createBiquadFilter(); gHigh.type = 'highshelf'; gHigh.frequency.value = 5000;
+        gComp = actx.createDynamicsCompressor();
+        src.connect(gLow); gLow.connect(gMid); gMid.connect(gHigh); gHigh.connect(gComp); gComp.connect(actx.destination);
+      } catch (e) { actx = null; return; }
+    }
+    const g = EQ[snd.eq] || EQ.flat;
+    gLow.gain.value = g[0]; gMid.gain.value = g[1]; gHigh.gain.value = g[2];
+    // „normalizacja”: kompresor wyrównuje cichsze i głośniejsze fragmenty; bez niej ustawiony jak przezroczysty
+    gComp.threshold.value = snd.norm ? -30 : 0; gComp.ratio.value = snd.norm ? 6 : 1; gComp.knee.value = snd.norm ? 20 : 0;
+    if (actx.state === 'suspended') actx.resume();
+  }
+  let recSt = { on: false, file: '', bytes: 0 };
+  if (desktop && D.onRec) D.onRec((o) => { recSt = Object.assign({ on: false, file: '', bytes: 0 }, o); if (o && o.error) toast(T(o.error === 2 ? 'Tej stacji (HLS) nie można nagrywać.' : 'Nie udało się rozpocząć nagrywania.')); if (!$('#dlg').hidden && $('#rc')) toolsDlg(); });
+
   function toolsDlg() {
     const left = sleepAt ? Math.max(1, Math.ceil((sleepAt - Date.now()) / 60000)) : 0;
     const d = openDialog(T('Narzędzia'), `<div class="tools">
@@ -579,6 +612,11 @@
       <h4>${T('Budzik')}</h4>
       <div class="row"><input id="al" type="time" value="${alarm ? String(alarm.h).padStart(2, '0') + ':' + String(alarm.m).padStart(2, '0') : '07:00'}"><button type="button" class="btn s" id="as">${T('Ustaw budzik')}</button>${alarm ? `<button type="button" class="btn s off" id="ax">${T('Wyłącz budzik')}</button>` : ''}</div>
       <p class="mut">${alarm ? `${T('Budzik gra stację:')} ${esc(alarm.st.name)}` : T('Budzik włączy aktualną stację codziennie o wybranej godzinie.')}</p>
+      ${desktop || android ? `<h4>${T('Dźwięk')}</h4>
+      <div class="row"><select id="se">${[['flat', 'Płaski'], ['bass', 'Bas'], ['voice', 'Wokal'], ['bright', 'Jasny']].map((e) => `<option value="${e[0]}"${snd.eq === e[0] ? ' selected' : ''}>${T(e[1])}</option>`).join('')}</select><label class="chk"><input type="checkbox" id="sn"${snd.norm ? ' checked' : ''}> ${T('Wyrównaj głośność')}</label></div>` : ''}
+      ${desktop && cur && !cur.hls ? `<h4>${T('Nagrywanie')}</h4>
+      <div class="row"><button type="button" class="btn s${recSt.on ? ' off' : ''}" id="rc">${recSt.on ? T('Zatrzymaj nagrywanie') : T('Nagrywaj stację')}</button>${recSt.file ? `<button type="button" class="btn s off" id="rf">${T('Pokaż plik')}</button>` : ''}</div>
+      <p class="mut">${recSt.file ? esc(recSt.file) : T('Nagranie trafia do folderu Muzyka/Radio by Paker.')}</p>` : ''}
       <h4>${T('Filtry')}</h4>
       <div class="row"><select id="fl"><option value="">${T('Dowolny język')}</option>${FLANG.map((c) => `<option value="${c[1]}"${flt.lang === c[1] ? ' selected' : ''}>${esc(I.NAMES[c[0]])}</option>`).join('')}</select>
       <select id="fb"><option value="0">${T('Dowolna jakość')}</option>${[64, 128, 192].map((b) => `<option value="${b}"${flt.br === b ? ' selected' : ''}>≥ ${b} kb/s</option>`).join('')}</select></div>
@@ -594,6 +632,9 @@
     d.querySelectorAll('[data-sl]').forEach((b) => { b.onclick = () => { setSleep(+b.dataset.sl); toolsDlg(); }; });
     d.querySelectorAll('[data-yt]').forEach((b) => { b.onclick = () => openUrl('https://www.youtube.com/results?search_query=' + encodeURIComponent(hist[+b.dataset.yt].title)); });
     d.querySelectorAll('[data-cp]').forEach((b) => { b.onclick = () => copy(hist[+b.dataset.cp].title); });
+    const se = $('#se'); if (se) { const ap = () => { const was = snd.eq !== 'flat' || snd.norm; snd = { eq: se.value, norm: $('#sn').checked }; store.set('snd', snd); applySound(); }; se.onchange = ap; $('#sn').onchange = ap; }
+    const rc = $('#rc'); if (rc) rc.onclick = () => { if (recSt.on) D.recStop(); else D.recStart(cur.url, cur.name); };
+    const rf = $('#rf'); if (rf) rf.onclick = () => D.showFile(recSt.file);
     $('#as').onclick = () => {
       const st = cur || recent[0] || favs[0];
       if (!st) { toast(T('Najpierw wybierz stację.')); return; }

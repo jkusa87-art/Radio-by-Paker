@@ -23,6 +23,8 @@ class PlaybackService : MediaSessionService() {
         @Volatile var stationJson: String = ""
         /** Klawisze „następna/poprzednia” (kierownica, zestaw głośnomówiący) → zmiana stacji w interfejsie. */
         @Volatile var onStep: ((Int) -> Unit)? = null
+        /** Identyfikator sesji dźwięku (do korektora i wyrównania głośności). */
+        @Volatile var audioSession: Int = 0
     }
 
     override fun onCreate() {
@@ -37,6 +39,10 @@ class PlaybackService : MediaSessionService() {
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
+        audioSession = player.audioSessionId
+        player.addAnalyticsListener(object : androidx.media3.exoplayer.analytics.AnalyticsListener {
+            override fun onAudioSessionIdChanged(eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, audioSessionId: Int) { audioSession = audioSessionId }
+        })
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val stepper = object : ForwardingPlayer(player) {
