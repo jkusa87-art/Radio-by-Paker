@@ -1,0 +1,42 @@
+plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android' }
+android {
+    namespace 'io.github.jkusa87art.radio'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'io.github.jkusa87art.radio'
+        minSdk 24
+        targetSdk 34
+        // wersja z tagu wydania (np. v1.0.1 -> 1.0.1 / 10001)
+        versionName((project.findProperty('verName') ?: '1.0.0') as String)
+        versionCode((project.findProperty('verCode') ?: '10000') as Integer)
+    }
+    // wspólny klucz rodziny Paker (alias „paker”), w GitHub Actions z sekretów
+    signingConfigs {
+        paker {
+            def ks = System.getenv('PAKER_KS_FILE')
+            if (ks) {
+                storeFile file(ks)
+                storePassword System.getenv('PAKER_KS_PASS')
+                keyAlias 'paker'
+                keyPassword System.getenv('PAKER_KS_PASS')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig System.getenv('PAKER_KS_FILE') ? signingConfigs.paker : signingConfigs.debug
+        }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    kotlinOptions { jvmTarget = '17' }
+    lint { checkReleaseBuilds false; abortOnError false }
+}
+dependencies {
+    def media3 = '1.4.1'
+    implementation 'androidx.core:core-ktx:1.13.1'
+    implementation 'androidx.webkit:webkit:1.11.0'
+    implementation "androidx.media3:media3-exoplayer:$media3"
+    implementation "androidx.media3:media3-exoplayer-hls:$media3"
+    implementation "androidx.media3:media3-session:$media3"
+}

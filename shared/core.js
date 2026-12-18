@@ -1,0 +1,110 @@
+/* Radio by Paker — logika bez interfejsu: katalog Radio Browser, stacje, „teraz gra”.
+   GPL-3.0, (C) 2026 jkusa87-art */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.PakerRadio = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  /* Serwery katalogu Radio Browser (społeczna baza radia internetowego, aktualizowana na bieżąco). */
+  const SERVERS = ['all.api.radio-browser.info', 'de1.api.radio-browser.info', 'de2.api.radio-browser.info', 'fi1.api.radio-browser.info'];
+
+  /* Język interfejsu -> domyślny kraj, gdy system nie podaje regionu */
+  const LANG_CC = { pl: 'PL', en: 'US', de: 'DE', fr: 'FR', es: 'ES', it: 'IT', pt: 'PT', nl: 'NL', cs: 'CZ', sk: 'SK', uk: 'UA', ru: 'RU', tr: 'TR', zh: 'CN' };
+
+  function defaultCountry(langs, lang) {
+    for (const t of [].concat(langs || [])) {
+      const m = /^[a-z]{2,3}[-_]([A-Za-z]{2})$/.exec(String(t));
+      if (m) return m[1].toUpperCase();
+    }
+    return LANG_CC[lang] || 'US';
+  }
+
+  const clean = (s) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
+
+  /* Stacja z API -> zwięzły obiekt programu */
+  function station(s) {
+    if (!s || !s.stationuuid) return null;
+    const url = clean(s.url_resolved) || clean(s.url);
+    if (!/^https?:\/\//i.test(url)) return null;
+    const tags = clean(s.tags).split(',').map(clean).filter(Boolean);
+    return {
+      id: s.stationuuid,
+      name: clean(s.name) || '—',
+      url,
+      logo: /^https?:\/\//i.test(clean(s.favicon)) ? clean(s.favicon) : '',
+      home: /^https?:\/\//i.test(clean(s.homepage)) ? clean(s.homepage) : '',
+      cc: clean(s.countrycode).toUpperCase(),
+      country: clean(s.country),
+      tags: tags.slice(0, 6),
+      codec: clean(s.codec).toUpperCase(),
+      br: +s.bitrate || 0,
+      hls: String(s.hls) === '1' || s.hls === true || /\.m3u8(\?|$)/i.test(url),
+      ok: s.lastcheckok === undefined ? true : String(s.lastcheckok) === '1' || s.lastcheckok === true,
+    };
+  }
+
+  /* Usuwa duplikaty (ta sama nazwa i adres) i stacje bez strumienia */
+  function stations(list) {
+    const seen = new Set(), out = [];
+    for (const raw of list || []) {
+      const s = station(raw);
+      if (!s) continue;
+      const k = s.name.toLowerCase() + '|' + s.url.replace(/^https?:\/\//i, '').replace(/\/+$/, '').toLowerCase();
+      if (seen.has(k)) continue;
+      seen.add(k); out.push(s);
+    }
+    return out;
+  }
+
+  const isHttps = (s) => /^https:\/\//i.test(s.url);
+
+  /* Parametry wyszukiwania w katalogu */
+  function query(o) {
+    const p = new URLSearchParams();
+    p.set('hidebroken', 'true');
+    p.set('order', o.order || 'clickcount');
+    p.set('reverse', 'true');
+    p.set('limit', String(o.limit || 300));
+    if (o.offset) p.set('offset', String(o.offset));
+    if (o.cc) p.set('countrycode', o.cc);
+    if (o.tag) { p.set('tag', o.tag); p.set('tagExact', 'true'); }
+    if (o.name) p.set('name', o.name);
+    if (o.https) p.set('is_https', 'true');
+    return '/json/stations/search?' + p.toString();
+  }
+
+  /* „Teraz gra” z metadanych ICY (StreamTitle='…';) */
+  function icyTitle(meta) {
+    const m = /StreamTitle='([\s\S]*?)';/.exec(String(meta || ''));
+    return m ? tidyTitle(m[1]) : '';
+  }
+  function tidyTitle(t) {
+    t = clean(t).replace(/^[-–—\s]+|[-–—\s]+$/g, '');
+    if (/^(unknown|n\/a|-|none|null|undefined|\.+)$/i.test(t)) return '';
+    return t;
+  }
+
+  /* Icecast /status-json.xsl -> tytuł dla danego punktu montowania */
+  function icecastTitle(json, streamUrl) {
+    try {
+      let src = json && json.icestats && json.icestats.source;
+      if (!src) return '';
+      if (!Array.isArray(src)) src = [src];
+      const path = new URL(streamUrl).pathname.replace(/\/+$/, '');
+      let hit = src.find((x) => x && x.listenurl && new URL(x.listenurl).pathname.replace(/\/+$/, '') === path);
+      if (!hit && src.length === 1) hit = src[0];
+      if (!hit) return '';
+      const t = hit.title || (hit.artist && hit.title ? hit.artist + ' - ' + hit.title : '') || hit.yp_currently_playing || '';
+      return tidyTitle(t);
+    } catch (e) { return ''; }
+  }
+
+  /* Porównanie wersji 1.2.3 */
+  function newer(a, b) {
+    const pa = String(a).replace(/^v/, '').split('.').map((x) => +x || 0), pb = String(b).replace(/^v/, '').split('.').map((x) => +x || 0);
+    for (let i = 0; i < 3; i++) { if ((pa[i] || 0) > (pb[i] || 0)) return true; if ((pa[i] || 0) < (pb[i] || 0)) return false; }
+    return false;
+  }
+
+  return { SERVERS, LANG_CC, defaultCountry, station, stations, isHttps, query, icyTitle, tidyTitle, icecastTitle, newer };
+});

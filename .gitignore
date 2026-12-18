@@ -1,0 +1,13 @@
+node_modules/
+desktop/dist/
+desktop/helper/*.exe
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+art/frames/
+*.log
+web/
+desktop/app/
+android/app/src/main/assets/
+desktop/package-lock.json

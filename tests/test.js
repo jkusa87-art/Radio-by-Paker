@@ -1,0 +1,32 @@
+// Testy bez zależności: stacje z katalogu, „teraz gra”, tłumaczenia.
+globalThis.self = globalThis;
+const assert = require('assert');
+const C = require('../shared/core.js');
+const I = require('../shared/i18n.js');
+const raw = [
+  { stationuuid: 'a', name: ' RMF  FM ', url: 'http://x/a', url_resolved: 'https://x/a.mp3', favicon: 'https://x/a.png', tags: 'pop, hits,', countrycode: 'pl', bitrate: 128, hls: 0, lastcheckok: 1 },
+  { stationuuid: 'b', name: 'RMF FM', url: 'https://x/a.mp3', url_resolved: '', tags: '' },
+  { stationuuid: 'c', name: 'Bez adresu', url: 'rtsp://x', url_resolved: '' },
+  { stationuuid: 'd', name: 'HLS', url: 'http://y/live.m3u8', favicon: 'data:x', hls: 0 },
+];
+const s = C.stations(raw);
+assert.strictEqual(s.length, 2);
+assert.strictEqual(s[0].name, 'RMF FM');
+assert.strictEqual(s[0].cc, 'PL');
+assert.deepStrictEqual(s[0].tags, ['pop', 'hits']);
+assert.strictEqual(s[1].hls, true);
+assert.strictEqual(s[1].logo, '');
+assert.ok(C.isHttps(s[0]) && !C.isHttps(s[1]));
+assert.strictEqual(C.icyTitle("StreamTitle='Artysta - Utwór';StreamUrl='';"), 'Artysta - Utwór');
+assert.strictEqual(C.icyTitle("StreamTitle='';"), '');
+assert.strictEqual(C.tidyTitle(' - Unknown - '), '');
+assert.strictEqual(C.icecastTitle({ icestats: { source: [{ listenurl: 'http://h:8000/a', title: 'X' }, { listenurl: 'http://h:8000/b', title: 'Y' }] } }, 'https://h/b'), 'Y');
+assert.strictEqual(C.defaultCountry(['pl-PL'], 'pl'), 'PL');
+assert.strictEqual(C.defaultCountry(['de'], 'de'), 'DE');
+assert.ok(C.newer('1.0.10', '1.0.9') && !C.newer('1.0.0', '1.0.0'));
+assert.ok(/countrycode=PL/.test(C.query({ cc: 'PL' })) && /hidebroken=true/.test(C.query({})));
+assert.strictEqual(I.pick('', ['cs-CZ']), 'cs');
+assert.strictEqual(I.pick('', ['ja-JP']), 'en');
+assert.strictEqual(I.translator('de')('Ulubione'), 'Favoriten');
+assert.strictEqual(I.translator('en')('Strona {a} z {b}', { a: 1, b: 3 }), 'Page 1 of 3');
+console.log('testy OK');

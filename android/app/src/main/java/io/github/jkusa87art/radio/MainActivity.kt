@@ -1,0 +1,204 @@
+package io.github.jkusa87art.radio
+
+import android.Manifest
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.res.Configuration
+import android.graphics.Color
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.view.KeyEvent
+import android.webkit.JavascriptInterface
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.Toast
+import androidx.core.content.ContextCompat
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import androidx.webkit.WebViewAssetLoader
+import com.google.common.util.concurrent.ListenableFuture
+import org.json.JSONObject
+import java.util.Locale
+
+/** Radio by Paker – interfejs to wspólny kod z folderu shared/ (WebView), dźwięk gra PlaybackService (ExoPlayer w tle). */
+class MainActivity : Activity() {
+
+    private lateinit var web: WebView
+    private var texts: Context? = null
+    private var future: ListenableFuture<MediaController>? = null
+    private var controller: MediaController? = null
+    private var pending: (() -> Unit)? = null
+    private var stationName = ""
+
+    private companion object {
+        const val HOST = "appassets.androidplatform.net"
+        val OK_SCHEME = Regex("^(https?|mailto):", RegexOption.IGNORE_CASE)
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val dark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        val bar = Color.parseColor(if (dark) "#13203A" else "#FFFFFF")
+        window.statusBarColor = bar
+        window.navigationBarColor = bar
+        @Suppress("DEPRECATION")
+        if (!dark && Build.VERSION.SDK_INT >= 26) window.decorView.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+
+        web = WebView(this)
+        web.setBackgroundColor(Color.parseColor(if (dark) "#0D1526" else "#F3F5F9"))
+        setContentView(web)
+
+        val loader = WebViewAssetLoader.Builder().addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this)).build()
+        val s = web.settings
+        s.javaScriptEnabled = true
+        s.domStorageEnabled = true
+        s.mediaPlaybackRequiresUserGesture = false
+        s.allowFileAccess = false
+        s.allowContentAccess = false
+        s.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+        s.userAgentString = s.userAgentString + " RadioByPaker"
+
+        web.webViewClient = object : WebViewClient() {
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? = loader.shouldInterceptRequest(request.url)
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                if (request.url.host == HOST) return false
+                openExternal(request.url.toString()); return true
+            }
+        }
+        web.addJavascriptInterface(Bridge(), "PakerAndroid")
+        connect()
+        web.loadUrl("https://$HOST/assets/index.html")
+    }
+
+    /* ---------- połączenie z usługą odtwarzania ---------- */
+    private fun connect() {
+        val token = SessionToken(this, ComponentName(this, PlaybackService::class.java))
+        val f = MediaController.Builder(this, token).buildAsync()
+        future = f
+        f.addListener({
+            try {
+                val c = f.get()
+                controller = c
+                c.addListener(listener)
+                pending?.invoke(); pending = null
+                emitState(c)
+            } catch (e: Exception) { /* usługa niedostępna */ }
+        }, ContextCompat.getMainExecutor(this))
+    }
+
+    private val listener = object : Player.Listener {
+        override fun onEvents(player: Player, events: Player.Events) {
+            if (events.containsAny(Player.EVENT_PLAYBACK_STATE_CHANGED, Player.EVENT_IS_PLAYING_CHANGED, Player.EVENT_PLAY_WHEN_READY_CHANGED)) emitState(player)
+        }
+        override fun onMediaMetadataChanged(md: MediaMetadata) {
+            val t = md.title?.toString() ?: ""
+            emitTitle(if (t == stationName) "" else t)
+        }
+        override fun onPlayerError(error: PlaybackException) { emit("error") }
+    }
+
+    private fun emitState(p: Player) {
+        val st = when {
+            p.isPlaying -> "playing"
+            p.playbackState == Player.STATE_BUFFERING && p.playWhenReady -> "buffering"
+            p.playbackState == Player.STATE_ENDED -> "ended"
+            p.playbackState == Player.STATE_IDLE -> "idle"
+            else -> "paused"
+        }
+        emit(st)
+    }
+    private fun js(code: String) = runOnUiThread { web.evaluateJavascript(code, null) }
+    private fun emit(state: String) = js("window.Radio&&Radio.onPlayer(${JSONObject.quote(state)})")
+    private fun emitTitle(t: String) = js("window.Radio&&Radio.onTitle(${JSONObject.quote(t)})")
+    private fun withController(fn: (MediaController) -> Unit) {
+        runOnUiThread { val c = controller; if (c != null) fn(c) else pending = { controller?.let(fn) } }
+    }
+
+    private fun askNotifications() {
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
+            !getSharedPreferences("radio", Context.MODE_PRIVATE).getBoolean("askedNotif", false)) {
+            getSharedPreferences("radio", Context.MODE_PRIVATE).edit().putBoolean("askedNotif", true).apply()
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 7)
+        }
+    }
+
+    private fun openExternal(url: String) {
+        if (!OK_SCHEME.containsMatchIn(url)) return
+        try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (e: ActivityNotFoundException) { toast(tr(R.string.no_app)) }
+    }
+
+    override fun onDestroy() {
+        controller?.removeListener(listener)
+        future?.let { MediaController.releaseFuture(it) }
+        web.removeJavascriptInterface("PakerAndroid"); web.destroy()
+        super.onDestroy()
+    }
+
+    /* Wstecz: najpierw zamyka okna w programie, potem chowa program – radio gra dalej. */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.keyCode == KeyEvent.KEYCODE_BACK || event.keyCode == KeyEvent.KEYCODE_ESCAPE) {
+            if (event.action == KeyEvent.ACTION_UP) {
+                web.evaluateJavascript("window.Radio&&Radio.key?Radio.key('back'):'none'") { r -> if (r == null || r == "\"none\"" || r == "null") moveTaskToBack(true) }
+            }
+            return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    private fun tr(id: Int): String = (texts ?: this).getString(id)
+    private fun toast(msg: String) = runOnUiThread { Toast.makeText(this, msg, Toast.LENGTH_LONG).show() }
+
+    /** Most JS → Android (window.PakerAndroid). */
+    inner class Bridge {
+        @JavascriptInterface fun version(): String = try { packageManager.getPackageInfo(packageName, 0).versionName ?: "" } catch (e: Exception) { "" }
+        @JavascriptInterface fun setLang(code: String) {
+            val cfg = Configuration(resources.configuration); cfg.setLocale(Locale.forLanguageTag(code)); texts = createConfigurationContext(cfg)
+        }
+        @JavascriptInterface fun play(url: String, name: String, logo: String, json: String) {
+            PlaybackService.stationJson = json
+            stationName = name
+            runOnUiThread { askNotifications() }
+            withController { c ->
+                val md = MediaMetadata.Builder().setTitle(name).setArtist(name).setStation(name)
+                if (logo.isNotBlank()) md.setArtworkUri(Uri.parse(logo))
+                val b = MediaItem.Builder().setUri(url).setMediaId(url).setMediaMetadata(md.build())
+                if (Regex("\\.m3u8?(\\?|$)", RegexOption.IGNORE_CASE).containsMatchIn(url) && !Regex("\\.m3u(\\?|$)", RegexOption.IGNORE_CASE).containsMatchIn(url)) b.setMimeType(MimeTypes.APPLICATION_M3U8)
+                c.setMediaItem(b.build())
+                c.prepare()
+                c.play()
+            }
+        }
+        @JavascriptInterface fun stop() { withController { c -> c.stop(); c.clearMediaItems() } }
+        @JavascriptInterface fun setVolume(v: Float) { withController { c -> c.volume = v.coerceIn(0f, 1f) } }
+        /** Stan po ponownym otwarciu programu: {station, playing, title} */
+        @JavascriptInterface fun current(): String {
+            val o = JSONObject()
+            try { if (PlaybackService.stationJson.isNotBlank()) o.put("station", JSONObject(PlaybackService.stationJson)) } catch (e: Exception) { /* brak */ }
+            val c = controller
+            if (c != null) {
+                o.put("playing", c.isPlaying || (c.playWhenReady && c.mediaItemCount > 0))
+                val t = c.mediaMetadata.title?.toString() ?: ""
+                o.put("title", if (t == stationName) "" else t)
+            }
+            return o.toString()
+        }
+        @JavascriptInterface fun openUrl(url: String) { runOnUiThread { openExternal(url) } }
+        @JavascriptInterface fun copy(text: String) {
+            runOnUiThread { (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Radio by Paker", text)) }
+        }
+    }
+}
