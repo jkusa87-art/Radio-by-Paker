@@ -12,7 +12,7 @@
     get(k, d) { try { const v = localStorage.getItem('paker-radio-' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem('paker-radio-' + k, JSON.stringify(v)); } catch (e) { /* brak miejsca */ } if (k === 'favs' || k === 'recent') { if (A && A.lists) { try { A.lists(k, JSON.stringify(v.slice(0, 60).map((x) => ({ id: x.id, name: x.name, url: x.url, logo: x.logo || '', cc: x.cc || '' })))); } catch (e) { /* ignoruj */ } } if (store.onChange) store.onChange(); } },
   };
-  const VERSION = (D && D.version && D.version()) || (A && A.version && A.version()) || '1.8.1';
+  const VERSION = (D && D.version && D.version()) || (A && A.version && A.version()) || '1.8.2';
   const REPO = 'jkusa87-art/Radio-by-Paker';
   const SITE = 'https://jkusa87-art.github.io/';
   if (android) document.documentElement.classList.add('and');
@@ -883,16 +883,16 @@
   }
 
   async function pickTag() {
-    openDialog(T('Gatunek'), `<div class="tags" id="tl"><div class="empty"><span class="spin"></span></div></div>`, 'wide');
+    openDialog(T('Gatunek'), `<div class="tags" id="tgl"><div class="empty"><span class="spin"></span></div></div>`, 'wide');
     const draw = (data) => {
-      const el = $('#tl'); if (!el) return;
+      const el = $('#tgl'); if (!el) return;
       el.innerHTML = `<button type="button" class="tg${!tag ? ' on' : ''}" data-t="">${T('Wszystkie gatunki')}</button>` +
         data.map((t) => `<button type="button" class="tg${t === tag ? ' on' : ''}" data-t="${esc(t)}">${esc(t)}</button>`).join('');
     };
     const key = 'tags:' + (view === 'country' ? cc : 'all');
     const c = cacheGet(key);
     if (c) draw(c.data);
-    $('#tl').addEventListener('click', (e) => {
+    $('#tgl').addEventListener('click', (e) => {
       const b = e.target.closest('.tg'); if (!b) return;
       tag = b.dataset.t; page = 0; closeDialog(); if (view === 'fav') view = 'country'; load(false);
     });
@@ -909,7 +909,7 @@
         }
         data.sort((a, b) => a.localeCompare(b, LANG));
         cachePut(key, data); if (!$('#dlg').hidden) draw(data);
-      } catch (e) { if (!c && $('#tl')) $('#tl').innerHTML = `<div class="empty"><p>${T('Brak połączenia z katalogiem stacji. Spróbuj ponownie później.')}</p></div>`; }
+      } catch (e) { if (!c && $('#tgl')) $('#tgl').innerHTML = `<div class="empty"><p>${T('Brak połączenia z katalogiem stacji. Spróbuj ponownie później.')}</p></div>`; }
     }
   }
 
