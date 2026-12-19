@@ -8,6 +8,66 @@
   const APP_NAMES = {"pl": "Radio by Paker", "en": "Radio by Paker", "de": "Radio by Paker", "fr": "Radio by Paker", "es": "Radio by Paker", "it": "Radio by Paker", "pt": "Rádio by Paker", "nl": "Radio by Paker", "cs": "Rádio by Paker", "sk": "Rádio by Paker", "uk": "Радіо by Paker", "ru": "Радио by Paker", "tr": "Radyo by Paker", "zh": "电台 by Paker"};
   const CODES = ["en", "de", "fr", "es", "it", "pt", "nl", "cs", "sk", "uk", "ru", "tr", "zh"];
   const D = {
+"Ostatni znany tytuł": [
+"Last known title",
+"Zuletzt bekannter Titel",
+"Dernier titre connu",
+"Último título conocido",
+"Ultimo titolo noto",
+"Último título conhecido",
+"Laatst bekende titel",
+"Poslední známý název",
+"Posledný známy názov",
+"Остання відома назва",
+"Последнее известное название",
+"Son bilinen parça",
+"最后已知曲名"
+],
+"Zezwalaj na nieszyfrowane stacje HTTP": [
+"Allow unencrypted HTTP stations",
+"Unverschlüsselte HTTP-Sender erlauben",
+"Autoriser les stations HTTP non chiffrées",
+"Permitir emisoras HTTP sin cifrar",
+"Consenti stazioni HTTP non cifrate",
+"Permitir estações HTTP sem cifragem",
+"Onversleutelde HTTP-zenders toestaan",
+"Povolit nešifrované HTTP stanice",
+"Povoliť nešifrované HTTP stanice",
+"Дозволити незашифровані HTTP-станції",
+"Разрешить незашифрованные HTTP-станции",
+"Şifrelenmemiş HTTP istasyonlarına izin ver",
+"允许未加密的 HTTP 电台"
+],
+"Katalog z pamięci (dane mogą być nieaktualne)": [
+"Cached directory (data may be outdated)",
+"Gespeicherter Katalog (Daten ggf. veraltet)",
+"Catalogue en cache (données potentiellement obsolètes)",
+"Catálogo en caché (datos posiblemente obsoletos)",
+"Catalogo in cache (dati forse obsoleti)",
+"Catálogo em cache (dados possivelmente desatualizados)",
+"Opgeslagen catalogus (gegevens mogelijk verouderd)",
+"Katalog z mezipaměti (data mohou být zastaralá)",
+"Katalóg z vyrovnávacej pamäte (údaje môžu byť neaktuálne)",
+"Кешований каталог (дані можуть бути застарілими)",
+"Кэшированный каталог (данные могут устареть)",
+"Önbellekteki katalog (veriler eski olabilir)",
+"缓存目录（数据可能已过时）"
+],
+"Nieszyfrowane radio HTTP: połączenie może być podsłuchiwane lub zmieniane. Zezwolić na stacje HTTP?": [
+"Unencrypted HTTP radio: your connection may be intercepted or modified. Allow HTTP stations?",
+"Unverschlüsseltes HTTP-Radio: Die Verbindung kann abgehört oder verändert werden. HTTP-Sender erlauben?",
+"Radio HTTP non chiffrée : la connexion peut être interceptée ou modifiée. Autoriser les stations HTTP ?",
+"Radio HTTP sin cifrar: la conexión puede interceptarse o modificarse. ¿Permitir emisoras HTTP?",
+"Radio HTTP non cifrata: la connessione può essere intercettata o modificata. Consentire stazioni HTTP?",
+"Rádio HTTP sem cifragem: a ligação pode ser intercetada ou modificada. Permitir estações HTTP?",
+"Onversleutelde HTTP-radio: de verbinding kan worden onderschept of gewijzigd. HTTP-zenders toestaan?",
+"Nešifrované HTTP rádio: připojení může být odposloucháváno nebo měněno. Povolit HTTP stanice?",
+"Nešifrované HTTP rádio: pripojenie môže byť odpočúvané alebo menené. Povoliť HTTP stanice?",
+"Незашифроване HTTP-радіо: з’єднання може бути перехоплено або змінено. Дозволити HTTP-станції?",
+"Незашифрованное HTTP-радио: соединение может быть перехвачено или изменено. Разрешить HTTP-станции?",
+"Şifrelenmemiş HTTP radyo: bağlantı dinlenebilir veya değiştirilebilir. HTTP istasyonlarına izin verilsin mi?",
+"未加密的 HTTP 广播：连接可能被窃听或篡改。允许 HTTP 电台吗？"
+],
 "Stacja nie odpowiada. Spróbuj innej.": [
 "The station is not responding. Try another one.",
 "Der Sender antwortet nicht. Versuchen Sie einen anderen.",
