@@ -38,3 +38,6 @@ Wydania (Windows, Linux, macOS, Android, strona) buduje GitHub Actions po wypchn
 ## Licencja
 
 GNU GPL v3 – `LICENSE.txt`. Autor: jkusa87-art.
+
+### Bezpieczeństwo i aktualizacje (1.9.1)
+Stacje HTTP wymagają zgody w aplikacji; można ją cofnąć w Narzędziach. Android Auto korzysta z tej samej zgody i znanych stacji. Logo HTTP nie jest gwarantowane w Android WebView; strumień jest odtwarzany przez natywną usługę. Strumienie HTTPS nie są automatycznie obniżane do HTTP. Nietypowe serwery HLS lub serwery błędnie deklarujące typ audio mogą wymagać poprawnego adresu. Sumy SHA-256 i zgodność podpisu Androida są sprawdzane przed publikacją. Testy: `./sync.sh && node tests/test.js && node tests/security.js`. Testy kodu nie zastępują prób rzeczywistego odtwarzania, Android Auto, słuchawek i długiej sesji.

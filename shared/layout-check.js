@@ -1,0 +1,1 @@
+try{var d=document.createElement("div");d.style.cssText="display:flex;flex-direction:column;row-gap:1px;position:absolute";d.innerHTML="<i></i><i></i>";d.firstChild.style.height=d.lastChild.style.height="1px";document.documentElement.appendChild(d);var ok=d.scrollHeight===3;document.documentElement.removeChild(d);if(!ok)document.documentElement.className+=" nogap"}catch(e){}

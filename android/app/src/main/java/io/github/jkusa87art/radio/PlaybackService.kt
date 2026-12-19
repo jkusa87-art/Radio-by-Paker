@@ -35,14 +35,24 @@ class PlaybackService : MediaLibraryService() {
         @Volatile var onStep: ((Int) -> Unit)? = null
         /** Identyfikator sesji dźwięku (do korektora i wyrównania głośności). */
         @Volatile var audioSession: Int = 0
+        private val timer = android.os.Handler(android.os.Looper.getMainLooper())
+        private var stopPlayback: (() -> Unit)? = null
+        fun sleepTimer(ms: Long) {
+            timer.post {
+                timer.removeCallbacksAndMessages(null)
+                if (ms > 0) timer.postDelayed({ stopPlayback?.invoke() }, ms.coerceAtMost(24 * 60 * 60 * 1000L))
+            }
+        }
     }
+
+    private fun permitted(url: String): Boolean = StreamPolicy.allowed(url, getSharedPreferences("radio", 0).getBoolean("allowHttp", false))
 
     /** Listy stacji (ulubione, ostatnie) przesyłane z interfejsu – z nich korzysta Android Auto i kierownica. */
     private fun stations(k: String): List<JSONObject> {
         val out = ArrayList<JSONObject>()
         try {
             val a = JSONArray(getSharedPreferences("w", 0).getString(k, "[]"))
-            for (i in 0 until a.length()) { val o = a.optJSONObject(i); if (o != null && o.optString("id").isNotBlank() && o.optString("url").isNotBlank()) out.add(o) }
+            for (i in 0 until a.length()) { val o = a.optJSONObject(i); if (o != null && o.optString("id").isNotBlank() && permitted(o.optString("url"))) out.add(o) }
         } catch (e: Exception) { /* pusta lista */ }
         return out
     }
@@ -51,7 +61,7 @@ class PlaybackService : MediaLibraryService() {
         val md = MediaMetadata.Builder().setTitle(name).setArtist(name).setStation(name).setIsPlayable(true).setIsBrowsable(false)
             .setMediaType(MediaMetadata.MEDIA_TYPE_RADIO_STATION)
         val logo = o.optString("logo")
-        if (logo.startsWith("http")) md.setArtworkUri(Uri.parse(logo))
+        if (StreamPolicy.allowed(logo, false)) md.setArtworkUri(Uri.parse(logo))
         val url = o.optString("url")
         val b = MediaItem.Builder().setMediaId(o.optString("id")).setUri(url).setMediaMetadata(md.build())
         if (Regex("\\.m3u8?(\\?|$)", RegexOption.IGNORE_CASE).containsMatchIn(url) && !Regex("\\.m3u(\\?|$)", RegexOption.IGNORE_CASE).containsMatchIn(url)) b.setMimeType(androidx.media3.common.MimeTypes.APPLICATION_M3U8)
@@ -92,11 +102,11 @@ class PlaybackService : MediaLibraryService() {
         }
         override fun onAddMediaItems(mediaSession: MediaSession, controller: MediaSession.ControllerInfo, mediaItems: MutableList<MediaItem>): ListenableFuture<MutableList<MediaItem>> {
             val out = mediaItems.map { m ->
-                if (m.localConfiguration != null) m else {
+                if (controller.packageName == packageName && m.localConfiguration != null && permitted(m.localConfiguration!!.uri.toString())) m else {
                     val o = find(m.mediaId)
-                    if (o != null) { stationJson = o.toString(); getSharedPreferences("w", 0).edit().putString("n", o.optString("name")).apply(); stationItem(o) } else m
+                    if (o != null) { stationJson = o.toString(); getSharedPreferences("w", 0).edit().putString("n", o.optString("name")).apply(); stationItem(o) } else null
                 }
-            }.toMutableList()
+            }.filterNotNull().toMutableList()
             return Futures.immediateFuture(out)
         }
     }
@@ -105,7 +115,7 @@ class PlaybackService : MediaLibraryService() {
         super.onCreate()
         val http = DefaultHttpDataSource.Factory()
             .setUserAgent("RadioByPaker/" + (try { packageManager.getPackageInfo(packageName, 0).versionName } catch (e: Exception) { "1" }))
-            .setAllowCrossProtocolRedirects(true)
+            .setAllowCrossProtocolRedirects(false)
             .setConnectTimeoutMs(15000).setReadTimeoutMs(30000)
         val player = ExoPlayer.Builder(this)
             .setMediaSourceFactory(DefaultMediaSourceFactory(this).setDataSourceFactory(http))
@@ -114,6 +124,7 @@ class PlaybackService : MediaLibraryService() {
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
         basePlayer = player
+        stopPlayback = { player.stop() }
         audioSession = player.audioSessionId
         player.addAnalyticsListener(object : androidx.media3.exoplayer.analytics.AnalyticsListener {
             override fun onAudioSessionIdChanged(eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, audioSessionId: Int) { audioSession = audioSessionId }
@@ -143,7 +154,9 @@ class PlaybackService : MediaLibraryService() {
     }
 
     override fun onDestroy() {
+        timer.removeCallbacksAndMessages(null); stopPlayback = null
         session?.run { player.release(); release() }
+        basePlayer = null; audioSession = 0
         session = null
         super.onDestroy()
     }

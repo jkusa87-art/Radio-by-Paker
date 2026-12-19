@@ -1,0 +1,14 @@
+const assert = require('node:assert/strict');
+const S = require('../desktop/security');
+for (const url of ['file:///tmp/test','https://user:pass@example.org/','https://good.org@evil.org/','http://127.0.0.1:8080/a','http://2130706433/','https://[::1]/','http://169.254.169.254/','https://a.org/\u202e']) assert.equal(S.streamUrl(url, true), null, url);
+assert.equal(S.streamUrl('http://radio.example.org/live'), null);
+assert.equal(S.streamUrl('http://radio.example.org/live', true), 'http://radio.example.org/live');
+assert.equal(S.redirect('https://a.example/x', 'http://b.example/y', true, 0), null);
+assert.equal(S.redirect('https://a.example/x', '/live', false, 5), null);
+assert.equal(S.redirect('https://a.example/x', '/live', false, 2), 'https://a.example/live');
+assert.equal(S.redirect('https://a.example/x', 'http://[', true, 0), null);
+for (const x of ['15x','-1','0','512001','1e3','']) assert.equal(S.icyInterval(x), 0);
+assert.equal(S.icyInterval('16000'), 16000);
+for (const x of ['127.1.2.3','169.254.2.3','::1','::ffff:7f00:1','fe80::1']) assert.ok(S.blockedAddress(x));
+assert.ok(!S.blockedAddress('8.8.8.8'));
+console.log('security tests OK');

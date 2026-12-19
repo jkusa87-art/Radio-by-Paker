@@ -1,6 +1,9 @@
 const { contextBridge, ipcRenderer } = require('electron');
 const sync = (k) => ipcRenderer.sendSync('sync', k);
 contextBridge.exposeInMainWorld('paker', {
+  streamStart: (u, httpOk) => ipcRenderer.sendSync('streamStart', u, httpOk),
+  streamRequest: (u) => ipcRenderer.sendSync('streamRequest', u),
+  streamStop: () => ipcRenderer.send('streamStop'),
   version: () => sync('version'),
   platform: () => sync('platform'),
   setLang: (l) => ipcRenderer.send('setLang', String(l)),
