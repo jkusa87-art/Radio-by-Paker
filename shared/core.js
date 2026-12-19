@@ -21,11 +21,23 @@
 
   const clean = (s) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
 
+  function streamUrl(value, allowHttp = false) {
+    if (typeof value !== 'string' || value.length > 8192 || /[\s\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069\\]/u.test(value)) return null;
+    if (!/^https?:\/\//i.test(value)) return null;
+    try {
+      const u = new URL(value);
+      if (!u.hostname || u.username || u.password || u.hash || (u.protocol !== 'https:' && !(allowHttp && u.protocol === 'http:'))) return null;
+      const h = u.hostname.toLowerCase().replace(/\.$/, '');
+      if (h === 'localhost' || h.endsWith('.localhost') || h === '0.0.0.0' || h.startsWith('127.') || h.startsWith('169.254.') || h === '[::]' || h === '[::1]' || h.startsWith('[::ffff:') || /^\[fe[89ab]/.test(h) || h.startsWith('[ff')) return null;
+      return u.href;
+    } catch { return null; }
+  }
+
   /* Stacja z API -> zwięzły obiekt programu */
   function station(s) {
     if (!s || !s.stationuuid) return null;
-    const url = clean(s.url_resolved) || clean(s.url);
-    if (!/^https?:\/\//i.test(url)) return null;
+    const url = streamUrl(clean(s.url_resolved) || clean(s.url), true);
+    if (!url) return null;
     const tags = clean(s.tags).split(',').map(clean).filter(Boolean);
     return {
       id: s.stationuuid,
@@ -111,5 +123,5 @@
     return false;
   }
 
-  return { SERVERS, LANG_CC, defaultCountry, station, stations, isHttps, query, icyTitle, tidyTitle, icecastTitle, newer };
+  return { streamUrl, SERVERS, LANG_CC, defaultCountry, station, stations, isHttps, query, icyTitle, tidyTitle, icecastTitle, newer };
 });

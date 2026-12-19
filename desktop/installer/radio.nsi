@@ -5,7 +5,7 @@ ManifestDPIAware true
 !define APPNAME "Radio by Paker"
 !define EXE "Radio by Paker.exe"
 !ifndef VERSION
-  !define VERSION "1.9.0"
+  !define VERSION "1.9.1"
 !endif
 !ifndef SRCDIR
   !define SRCDIR "..\dist\win-unpacked"
@@ -334,14 +334,9 @@ Section "Uninstall"
   Delete "$SMPROGRAMS\Радио by Paker.lnk"
   Delete "$SMPROGRAMS\Radyo by Paker.lnk"
   Delete "$SMPROGRAMS\电台 by Paker.lnk"
-  ${un.GetFileName} "$INSTDIR" $0
-  ${If} $0 == "Radio by Paker"
-    RMDir /r "$INSTDIR"
-  ${Else}
-    Delete "$INSTDIR\${EXE}"
-    Delete "$INSTDIR\Odinstaluj.exe"
-    RMDir "$INSTDIR"
-  ${EndIf}
+  !include "uninstall-files.nsh"
+  Delete "$INSTDIR\Odinstaluj.exe"
+  RMDir "$INSTDIR"
   DeleteRegKey HKLM "${UNINSTKEY}"
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
 SectionEnd

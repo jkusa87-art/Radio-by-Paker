@@ -2,6 +2,9 @@ package io.github.jkusa87art.radio
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
+import android.webkit.JsResult
+import android.webkit.WebChromeClient
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -70,12 +73,12 @@ class MainActivity : Activity() {
     private var texts: Context? = null
     private var future: ListenableFuture<MediaController>? = null
     private var controller: MediaController? = null
-    private var pending: (() -> Unit)? = null
+    private val pending = ArrayList<(MediaController) -> Unit>()
     private var stationName = ""
 
     private companion object {
         const val HOST = "appassets.androidplatform.net"
-        val OK_SCHEME = Regex("^(https?|mailto):", RegexOption.IGNORE_CASE)
+        const val APP_URL = "https://$HOST/assets/index.html"
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -102,20 +105,31 @@ class MainActivity : Activity() {
         s.mediaPlaybackRequiresUserGesture = false
         s.allowFileAccess = false
         s.allowContentAccess = false
-        s.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+        s.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
         s.userAgentString = s.userAgentString + " RadioByPaker"
 
         PlaybackService.onStep = { d -> runOnUiThread { web.evaluateJavascript("window.Radio&&Radio.key&&Radio.key('" + (if (d > 0) "next" else "prev") + "')", null) } }
         web.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? = loader.shouldInterceptRequest(request.url)
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                if (request.url.host == HOST) return false
-                openExternal(request.url.toString()); return true
+                if (request.url.toString() == APP_URL && request.isForMainFrame) return false
+                if (request.isForMainFrame && request.hasGesture()) openExternal(request.url.toString())
+                return true
+            }
+        }
+        web.webChromeClient = object : WebChromeClient() {
+            override fun onJsConfirm(view: WebView, url: String, message: String, result: JsResult): Boolean {
+                if (url != APP_URL) { result.cancel(); return true }
+                AlertDialog.Builder(this@MainActivity).setMessage(message)
+                    .setPositiveButton(android.R.string.ok) { _, _ -> result.confirm() }
+                    .setNegativeButton(android.R.string.cancel) { _, _ -> result.cancel() }
+                    .setOnCancelListener { result.cancel() }.show()
+                return true
             }
         }
         web.addJavascriptInterface(Bridge(), "PakerAndroid")
         connect()
-        web.loadUrl("https://$HOST/assets/index.html")
+        web.loadUrl(APP_URL)
     }
 
     /* ---------- połączenie z usługą odtwarzania ---------- */
@@ -128,7 +142,7 @@ class MainActivity : Activity() {
                 val c = f.get()
                 controller = c
                 c.addListener(listener)
-                pending?.invoke(); pending = null
+                val actions = pending.toList(); pending.clear(); actions.forEach { it(c) }
                 emitState(c)
             } catch (e: Exception) { /* usługa niedostępna */ }
         }, ContextCompat.getMainExecutor(this))
@@ -159,7 +173,7 @@ class MainActivity : Activity() {
     private fun emit(state: String) = js("window.Radio&&Radio.onPlayer(${JSONObject.quote(state)})")
     private fun emitTitle(t: String) = js("window.Radio&&Radio.onTitle(${JSONObject.quote(t)})")
     private fun withController(fn: (MediaController) -> Unit) {
-        runOnUiThread { val c = controller; if (c != null) fn(c) else pending = { controller?.let(fn) } }
+        runOnUiThread { val c = controller; if (c != null) fn(c) else { if (pending.size >= 32) pending.removeAt(0); pending.add(fn) } }
     }
 
     private fun askNotifications() {
@@ -171,12 +185,14 @@ class MainActivity : Activity() {
     }
 
     private fun openExternal(url: String) {
-        if (!OK_SCHEME.containsMatchIn(url)) return
+        if (!StreamPolicy.allowed(url, true)) return
         try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (e: ActivityNotFoundException) { toast(tr(R.string.no_app)) }
     }
 
     override fun onDestroy() {
         PlaybackService.onStep = null
+        pending.clear(); sleepHandler.removeCallbacksAndMessages(null)
+        eqFx?.release(); loudFx?.release()
         controller?.removeListener(listener)
         future?.let { MediaController.releaseFuture(it) }
         web.removeJavascriptInterface("PakerAndroid"); web.destroy()
@@ -212,7 +228,11 @@ class MainActivity : Activity() {
         @JavascriptInterface fun setLang(code: String) {
             val cfg = Configuration(resources.configuration); cfg.setLocale(Locale.forLanguageTag(code)); texts = createConfigurationContext(cfg)
         }
+        @JavascriptInterface fun setHttpAllowed(allow: Boolean) {
+            getSharedPreferences("radio", Context.MODE_PRIVATE).edit().putBoolean("allowHttp", allow).apply()
+        }
         @JavascriptInterface fun play(url: String, name: String, logo: String, json: String) {
+            if (!StreamPolicy.allowed(url, getSharedPreferences("radio", Context.MODE_PRIVATE).getBoolean("allowHttp", false)) || json.length > 65536) { emit("error"); return }
             PlaybackService.stationJson = json
             stationName = name
             getSharedPreferences("w", 0).edit().putString("n", name).apply()
@@ -220,7 +240,7 @@ class MainActivity : Activity() {
             runOnUiThread { askNotifications() }
             withController { c ->
                 val md = MediaMetadata.Builder().setTitle(name).setArtist(name).setStation(name)
-                if (logo.isNotBlank()) md.setArtworkUri(Uri.parse(logo))
+                if (StreamPolicy.allowed(logo, false)) md.setArtworkUri(Uri.parse(logo))
                 val b = MediaItem.Builder().setUri(url).setMediaId(url).setMediaMetadata(md.build())
                 if (Regex("\\.m3u8?(\\?|$)", RegexOption.IGNORE_CASE).containsMatchIn(url) && !Regex("\\.m3u(\\?|$)", RegexOption.IGNORE_CASE).containsMatchIn(url)) b.setMimeType(MimeTypes.APPLICATION_M3U8)
                 c.setMediaItem(b.build())
@@ -231,10 +251,10 @@ class MainActivity : Activity() {
         }
         /** Ulubione / ostatnie stacje dla Android Auto i sterowania z kierownicy (k = "favs" lub "recent"). */
         @JavascriptInterface fun lists(k: String, json: String) {
-            if (k == "favs" || k == "recent") getSharedPreferences("w", 0).edit().putString(k, json).apply()
+            if ((k == "favs" || k == "recent") && json.length <= 1024 * 1024) getSharedPreferences("w", 0).edit().putString(k, json).apply()
         }
         @JavascriptInterface fun stop() { withController { c -> c.stop(); c.clearMediaItems() } }
-        @JavascriptInterface fun setVolume(v: Float) { withController { c -> c.volume = v.coerceIn(0f, 1f) } }
+        @JavascriptInterface fun setVolume(v: Float) { withController { c -> if (v.isFinite()) c.volume = v.coerceIn(0f, 1f) } }
         /** Stan po ponownym otwarciu programu: {station, playing, title} */
         @JavascriptInterface fun current(): String {
             val o = JSONObject()
@@ -248,12 +268,7 @@ class MainActivity : Activity() {
             return o.toString()
         }
         /** Timer snu liczony po stronie Androida, żeby działał także przy wygaszonym ekranie. */
-        @JavascriptInterface fun sleepTimer(ms: Long) {
-            runOnUiThread {
-                sleepHandler.removeCallbacksAndMessages(null)
-                if (ms > 0) sleepHandler.postDelayed({ controller?.stop() }, ms)
-            }
-        }
+        @JavascriptInterface fun sleepTimer(ms: Long) { PlaybackService.sleepTimer(ms) }
         /** Budzik: systemowy alarm (AlarmManager) uruchamia program o wskazanej porze, nawet gdy telefon śpi. 0 = anuluj. */
         @JavascriptInterface fun alarm(atMs: Long) {
             try {
