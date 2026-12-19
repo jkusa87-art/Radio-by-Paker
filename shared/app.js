@@ -12,7 +12,7 @@
     get(k, d) { try { const v = localStorage.getItem('paker-radio-' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem('paker-radio-' + k, JSON.stringify(v)); } catch (e) { /* brak miejsca */ } if (k === 'favs' || k === 'recent') { if (A && A.lists) { try { A.lists(k, JSON.stringify(v.slice(0, 60).map((x) => ({ id: x.id, name: x.name, url: x.url, logo: x.logo || '', cc: x.cc || '' })))); } catch (e) { /* ignoruj */ } } if (store.onChange) store.onChange(); } },
   };
-  const VERSION = (D && D.version && D.version()) || (A && A.version && A.version()) || '1.8.2';
+  const VERSION = (D && D.version && D.version()) || (A && A.version && A.version()) || '1.9.0';
   const REPO = 'jkusa87-art/Radio-by-Paker';
   const SITE = 'https://jkusa87-art.github.io/';
   if (android) document.documentElement.classList.add('and');
@@ -82,11 +82,24 @@
   let flt = store.get('flt', { lang: '', br: 0 });
   const fk = () => '|' + flt.lang + flt.br;
   function viewKey() { return (view === 'search' ? 's:' + q.toLowerCase() + ':' + tag : view === 'world' ? 'w:' + tag : 'c:' + cc + ':' + tag) + fk(); }
-  function viewQuery(offset) {
-    const o = { offset, limit: 300, tag, https: web, lang: flt.lang, br: flt.br };
+  const tagLabel = (t) => String(t || '').split('|')[0];
+  function viewQuery(offset, t) {
+    const o = { offset, limit: 300, tag: t === undefined ? tag : t, https: web, lang: flt.lang, br: flt.br };
     if (view === 'country') o.cc = cc;
     if (view === 'search') { o.name = q; o.limit = 200; }
     return C.query(o);
+  }
+  /* Pobranie stacji dla widoku: warianty gatunku (np. hiphop | hip-hop | hip hop) łączone, a w wyszukiwaniu dochodzą stacje z pasującym gatunkiem */
+  async function fetchView(offset) {
+    if (tag.includes('|')) {
+      const parts = await Promise.all(tag.split('|').map((t) => api(viewQuery(offset, t)).catch(() => [])));
+      return C.stations([].concat(...parts)).sort((a, b) => b.clicks - a.clicks);
+    }
+    if (view === 'search' && !tag && !offset && q.length >= 3) {
+      const [a, b] = await Promise.all([api(viewQuery(0)), api(C.query({ limit: 150, https: web, lang: flt.lang, br: flt.br, tag: q, loose: true })).catch(() => [])]);
+      return C.stations([].concat(a, b));
+    }
+    return C.stations(await api(viewQuery(offset)));
   }
   const playable = (list) => (web ? list.filter(C.isHttps) : list);
   let loadSeq = 0;
@@ -95,14 +108,14 @@
     if (view === 'fav') { items = favs.slice(); more = false; failed = false; loading = false; render(); return; }
     const key = viewKey(), seq = ++loadSeq;
     const c = cacheGet(key);
-    if (c) { items = playable(c.data); more = c.data.length >= 200; failed = false; render(); }
+    if (c) { items = playable(c.data); more = !tag.includes('|') && c.data.length >= 200; failed = false; render(); }
     if (c && !force && Date.now() - c.at < FRESH) return;
     if (!c) { items = []; loading = true; failed = false; render(); }
     try {
-      const data = C.stations(await api(viewQuery(0)));
+      const data = await fetchView(0);
       if (seq !== loadSeq) return;
       cachePut(key, data);
-      items = playable(data); more = data.length >= (view === 'search' ? 200 : 300);
+      items = playable(data); more = !tag.includes('|') && data.length >= (view === 'search' ? 200 : 300);
       loading = false; failed = false; render();
     } catch (e) {
       if (seq !== loadSeq) return;
@@ -114,7 +127,7 @@
     loading = true; const seq = loadSeq; const key = viewKey();
     try {
       const c = cacheGet(key); const have = c ? c.data : [];
-      const data = C.stations(await api(viewQuery(have.length)));
+      const data = await fetchView(have.length);
       if (seq !== loadSeq) return;
       const ids = new Set(have.map((s) => s.id));
       const all = have.concat(data.filter((s) => !ids.has(s.id)));
@@ -392,7 +405,7 @@
       t('country', ICO.pin, regionName(cc), '<i class="dd">▾</i>') +
       t('world', ICO.globe, T('Świat')) +
       (window.L ? t('map', ICO.map, T('Mapa')) : '') +
-      `<button type="button" class="tab${tag ? ' on' : ''}" data-v="tag">${ICO.tag}<span>${esc(tag || T('Gatunek'))}</span><i class="dd">▾</i></button>`;
+      `<button type="button" class="tab${tag ? ' on' : ''}" data-v="tag">${ICO.tag}<span>${esc(tagLabel(tag) || T('Gatunek'))}</span><i class="dd">▾</i></button>`;
     $('#tabs [data-v="country"]').title = T('Wybierz kraj');
   }
   $('#tabs').addEventListener('click', (e) => {
@@ -428,7 +441,9 @@
     const b = map.getBounds(), c = b.getCenter(), seq = ++mapSeq;
     const m = Math.min(5000000, Math.max(20000, c.distanceTo(b.getNorthEast())));
     try {
-      const data = C.stations(await api(C.query({ limit: 250, https: web, lang: flt.lang, br: flt.br, tag, geo: { lat: c.lat, lng: c.lng, m } })));
+      const geo = { lat: c.lat, lng: c.lng, m };
+      const parts = await Promise.all((tag ? tag.split('|') : ['']).map((t) => api(C.query({ limit: 250, https: web, lang: flt.lang, br: flt.br, tag: t, geo })).catch(() => [])));
+      const data = C.stations([].concat(...parts));
       if (seq !== mapSeq || view !== 'map') return;
       mapLayer.clearLayers();
       playable(data).forEach((s) => {
@@ -465,7 +480,7 @@
     else if (view === 'world') crumb = T('Najpopularniejsze na świecie');
     else crumb = T('Wyniki wyszukiwania: „{q}”', { q });
     const count = items.length ? `<small>${T('Stacje: {n}', { n: num.format(items.length) + (more ? '+' : '') })}</small>` : '';
-    const tagChip = tag && view !== 'fav' ? `<button type="button" class="chip" id="untag">${ICO.tag}${esc(tag)}${ICO.x}</button>` : '';
+    const tagChip = tag && view !== 'fav' ? `<button type="button" class="chip" id="untag">${ICO.tag}${esc(tagLabel(tag))}${ICO.x}</button>` : '';
     $('#crumbs').innerHTML = `<b>${esc(crumb)}</b>${tagChip}${count}${web && view !== 'fav' ? `<small class="hint" title="${esc(T('W przeglądarce działają tylko stacje z bezpiecznym strumieniem (https). Wszystkie stacje są w programie na komputer i Androida.'))}">https</small>` : ''}`;
     const ut = $('#untag'); if (ut) ut.onclick = () => { tag = ''; page = 0; load(false); };
     $('#pn').textContent = T('Strona {a} z {b}', { a: page + 1, b: pc + (more ? '+' : '') });
@@ -882,36 +897,68 @@
     }
   }
 
+  const normK = (n) => String(n).toLowerCase().replace(/[^a-z0-9\u00c0-\uffff]/g, '');
+  /* Warianty zapisu tego samego gatunku (hiphop, hip-hop, hip hop) łączymy w jeden przycisk */
+  function groupTags(list) {
+    const m = new Map();
+    for (const t of list) {
+      const k = normK(t.name); if (!k) continue;
+      const g = m.get(k) || { names: [], count: 0, top: t.name, topc: -1 };
+      if (!g.names.includes(t.name)) { g.names.push(t.name); g.count += t.count; }
+      if (t.count > g.topc) { g.top = t.name; g.topc = t.count; }
+      m.set(k, g);
+    }
+    return [...m.values()].map((g) => ({ label: g.top, val: g.names.join('|'), count: g.count }));
+  }
   async function pickTag() {
-    openDialog(T('Gatunek'), `<div class="tags" id="tgl"><div class="empty"><span class="spin"></span></div></div>`, 'wide');
-    const draw = (data) => {
+    openDialog(T('Gatunek'), `<div class="tagq"><input id="tgq" type="search" autocomplete="off" placeholder="${esc(T('Szukaj gatunku…'))}"></div><div class="tags" id="tgl"><div class="empty"><span class="spin"></span></div></div>`, 'wide');
+    let base = [], extra = [], loaded = false;
+    const draw = () => {
       const el = $('#tgl'); if (!el) return;
-      el.innerHTML = `<button type="button" class="tg${!tag ? ' on' : ''}" data-t="">${T('Wszystkie gatunki')}</button>` +
-        data.map((t) => `<button type="button" class="tg${t === tag ? ' on' : ''}" data-t="${esc(t)}">${esc(t)}</button>`).join('');
+      const f = normK(($('#tgq') || {}).value || '');
+      let list = groupTags(base.concat(extra));
+      if (f) list = list.filter((g) => normK(g.label).includes(f) || g.val.split('|').some((n) => normK(n).includes(f))).sort((a, b) => b.count - a.count);
+      else list.sort((a, b) => a.label.localeCompare(b.label, LANG));
+      if (!loaded && !list.length) return;
+      el.innerHTML = (f ? '' : `<button type="button" class="tg${!tag ? ' on' : ''}" data-t="">${T('Wszystkie gatunki')}</button>`) +
+        list.map((g) => `<button type="button" class="tg${g.val === tag ? ' on' : ''}" data-t="${esc(g.val)}">${esc(g.label)}</button>`).join('') +
+        (f && !list.length ? `<div class="empty"><p>${T('Brak pasujących gatunków.')}</p></div>` : '');
     };
-    const key = 'tags:' + (view === 'country' ? cc : 'all');
+    const key = 'tags2:' + (view === 'country' ? cc : 'all');
     const c = cacheGet(key);
-    if (c) draw(c.data);
+    if (c) { base = c.data; loaded = true; draw(); }
     $('#tgl').addEventListener('click', (e) => {
       const b = e.target.closest('.tg'); if (!b) return;
       tag = b.dataset.t; page = 0; closeDialog(); if (view === 'fav') view = 'country'; load(false);
+    });
+    let qt2 = 0;
+    $('#tgq').addEventListener('input', () => {
+      draw(); clearTimeout(qt2);
+      const v = $('#tgq').value.trim();
+      if (v.length < 2) { extra = []; return; }
+      qt2 = setTimeout(async () => {
+        try {
+          const r = await api('/json/tags/' + encodeURIComponent(v) + '?order=stationcount&reverse=true&hidebroken=true&limit=60');
+          if ($('#tgq') && $('#tgq').value.trim() === v) { extra = r.map((t) => ({ name: t.name, count: t.stationcount })).filter((t) => t.name && t.name.length < 30); loaded = true; draw(); }
+        } catch (e) { /* zostają gatunki z listy */ }
+      }, 300);
     });
     if (!c || Date.now() - c.at > 24 * 3600e3) {
       try {
         let data;
         if (view === 'country') {
-          /* gatunki z najpopularniejszych stacji kraju */
           const src = (cacheGet('c:' + cc + ':') || {}).data || C.stations(await api(C.query({ cc, limit: 500 })));
           const cnt = new Map(); for (const s of src) for (const t of s.tags) { const k = t.toLowerCase(); if (k.length > 1 && k.length < 24) cnt.set(k, (cnt.get(k) || 0) + 1); }
-          data = [...cnt.entries()].filter((x) => x[1] >= 3).sort((a, b) => b[1] - a[1]).slice(0, 60).map((x) => x[0]);
+          data = [...cnt.entries()].filter((x) => x[1] >= 3).sort((a, b) => b[1] - a[1]).slice(0, 120).map((x) => ({ name: x[0], count: x[1] }));
         } else {
-          data = (await api('/json/tags?order=stationcount&reverse=true&hidebroken=true&limit=80')).map((t) => t.name).filter((t) => t && t.length < 24);
+          data = (await api('/json/tags?order=stationcount&reverse=true&hidebroken=true&limit=250')).map((t) => ({ name: t.name, count: t.stationcount })).filter((t) => t.name && t.name.length < 24);
         }
-        data.sort((a, b) => a.localeCompare(b, LANG));
-        cachePut(key, data); if (!$('#dlg').hidden) draw(data);
+        cachePut(key, data); base = data; loaded = true; if (!$('#dlg').hidden) draw();
       } catch (e) { if (!c && $('#tgl')) $('#tgl').innerHTML = `<div class="empty"><p>${T('Brak połączenia z katalogiem stacji. Spróbuj ponownie później.')}</p></div>`; }
     }
+    if ($('#tgq') && !window.matchMedia('(pointer: coarse)').matches) $('#tgq').focus();
   }
+
 
   function about() {
     const lnk = (u, t) => `<a href="${u}" target="_blank" rel="noopener" data-u="${u}">${esc(t)}</a>`;

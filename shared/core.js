@@ -38,6 +38,7 @@
       tags: tags.slice(0, 6),
       codec: clean(s.codec).toUpperCase(),
       br: +s.bitrate || 0,
+      clicks: +s.clickcount || 0,
       lat: +s.geo_lat || 0, lng: +s.geo_long || 0,
       hls: String(s.hls) === '1' || s.hls === true || /\.m3u8(\?|$)/i.test(url),
       ok: s.lastcheckok === undefined ? true : String(s.lastcheckok) === '1' || s.lastcheckok === true,
@@ -68,7 +69,7 @@
     p.set('limit', String(o.limit || 300));
     if (o.offset) p.set('offset', String(o.offset));
     if (o.cc) p.set('countrycode', o.cc);
-    if (o.tag) { p.set('tag', o.tag); p.set('tagExact', 'true'); }
+    if (o.tag) { p.set('tag', o.tag); if (!o.loose) p.set('tagExact', 'true'); }
     if (o.name) p.set('name', o.name);
     if (o.lang) { p.set('language', o.lang); p.set('languageExact', 'true'); }
     if (o.br) p.set('bitrateMin', String(o.br));

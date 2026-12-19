@@ -1792,6 +1792,36 @@
 "Синхронизация выключена.",
 "Eşitleme kapatıldı.",
 "同步已关闭。"
+],
+"Szukaj gatunku…": [
+"Search genre…",
+"Genre suchen …",
+"Rechercher un genre…",
+"Buscar género…",
+"Cerca genere…",
+"Procurar género…",
+"Genre zoeken…",
+"Hledat žánr…",
+"Hľadať žáner…",
+"Шукати жанр…",
+"Искать жанр…",
+"Tür ara…",
+"搜索流派…"
+],
+"Brak pasujących gatunków.": [
+"No matching genres.",
+"Keine passenden Genres.",
+"Aucun genre correspondant.",
+"No hay géneros coincidentes.",
+"Nessun genere corrispondente.",
+"Nenhum género correspondente.",
+"Geen passende genres.",
+"Žádné odpovídající žánry.",
+"Žiadne zodpovedajúce žánre.",
+"Немає відповідних жанрів.",
+"Подходящих жанров нет.",
+"Eşleşen tür yok.",
+"没有匹配的流派。"
 ]
 };
   function pick(saved, system) {

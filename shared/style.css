@@ -239,3 +239,6 @@ button:focus, .st:focus, .ci:focus { outline: 3px solid var(--acc); outline-offs
 @media (max-width: 600px) { #mapw { margin: 6px 10px 8px; } }
 @media (max-width: 1150px) { .tab { padding: 8px 9px; gap: 4px; } }
 #mapw { isolation: isolate; z-index: 0; }
+
+.tagq { padding: 4px 16px 8px; }
+.tagq input { width: 100%; box-sizing: border-box; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--tx); font: inherit; }
