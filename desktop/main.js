@@ -6,9 +6,24 @@ const fs = require('fs');
 const path = require('path');
 const http = require('http');
 const https = require('https');
+const { pathToFileURL } = require('url');
+const { randomBytes } = require('crypto');
+const S = require('./security');
+const APP_URL = pathToFileURL(path.join(__dirname, 'app', 'index.html')).href;
+const trusted = e => win && !win.isDestroyed() && e.sender === win.webContents && e.senderFrame === win.webContents.mainFrame && e.senderFrame.url === APP_URL;
+let streamRoot = null, streamHttp = false, allowed = new Set();
+const rejectedRedirects = new Set();
+function authorize(u) {
+  const safe = S.streamUrl(u, streamHttp);
+  if (!streamRoot || !safe || (streamRoot.startsWith('https:') && !safe.startsWith('https:')) || allowed.size > 4096) return false;
+  allowed.add(safe); return true;
+}
+function streamRequest(d) {
+  return win && d.webContentsId === win.webContents.id && ['media', 'xhr'].includes(d.resourceType) && allowed.has(d.url);
+}
 
 let win = null, tray = null, quitting = false, curLang = '';
-const OK_URL = /^(https?:|mailto:)/i;
+const openExternal = u => { const safe = S.streamUrl(u, true); if (safe) shell.openExternal(safe).catch(() => {}); };
 const UA = () => 'RadioByPaker/' + app.getVersion();
 function appTitle(l) {
   try { const I = require(path.join(__dirname, 'app', 'i18n.js')); return I.APP_NAMES[l || I.pick('', [app.getLocale()])] || I.APP_NAMES.en; }
@@ -22,8 +37,8 @@ function createWindow() {
   });
   win.once('ready-to-show', () => win.show());
   win.loadFile(path.join(__dirname, 'app', 'index.html'));
-  win.webContents.setWindowOpenHandler(({ url }) => { if (OK_URL.test(url)) shell.openExternal(url); return { action: 'deny' }; });
-  win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('file:')) { e.preventDefault(); if (OK_URL.test(url)) shell.openExternal(url); } });
+  win.webContents.setWindowOpenHandler(({ url }) => { openExternal(url); return { action: 'deny' }; });
+  win.webContents.on('will-navigate', (e, url) => { if (url !== APP_URL) e.preventDefault(); });
   win.on('close', (e) => { if (!quitting && tray) { e.preventDefault(); win.hide(); } });
   win.on('closed', () => { win = null; icyStop(); recStop(); });
 }
@@ -37,21 +52,21 @@ function decode(buf, cc) {
 }
 function icyOnce(url, cc, hops = 0) {
   return new Promise((resolve) => {
-    let done = false, req;
-    const fin = (v) => { if (done) return; done = true; try { req && req.destroy(); } catch { /* ignoruj */ } resolve(v); };
-    let u; try { u = new URL(url); } catch { return fin(null); }
+    let done = false, req; const deadline = setTimeout(() => fin(null), 12000);
+    const fin = (v) => { if (done) return; done = true; clearTimeout(deadline); try { req && req.destroy(); } catch { /* ignoruj */ } resolve(v); };
+    let u; try { const safe = S.streamUrl(url, streamHttp); if (!safe) throw Error('URL'); u = new URL(safe); } catch { return fin(null); }
     const mod = u.protocol === 'https:' ? https : u.protocol === 'http:' ? http : null;
     if (!mod) return fin(null);
-    req = mod.get(u, { headers: { 'Icy-MetaData': '1', 'User-Agent': UA(), Accept: '*/*' }, timeout: 12000 }, (r) => {
+    req = mod.get(u, { headers: { 'Icy-MetaData': '1', 'User-Agent': UA(), Accept: '*/*' }, timeout: 12000, lookup: S.checkedLookup }, (r) => {
       if ([301, 302, 303, 307, 308].includes(r.statusCode) && r.headers.location && hops < 5) {
-        r.resume(); const next = new URL(r.headers.location, u).href; done = true; try { req.destroy(); } catch { /* ignoruj */ }
-        icyOnce(next, cc, hops + 1).then(resolve); return;
+        const next = S.redirect(u.href, r.headers.location, streamHttp, hops); if (!next) return fin(null);
+        done = true; clearTimeout(deadline); req.destroy(); icyOnce(next, cc, hops + 1).then(resolve); return;
       }
-      const mi = parseInt(r.headers['icy-metaint'] || '0', 10);
+      const mi = S.icyInterval(r.headers['icy-metaint']);
       if (r.statusCode !== 200 || !mi || mi > 512000) { r.resume(); return fin(null); }
       let chunks = [], len = 0;
       r.on('data', (c) => {
-        chunks.push(c); len += c.length;
+        c = c.subarray(0, Math.max(0, mi + 4081 - len)); chunks.push(c); len += c.length;
         if (len <= mi) return;
         const buf = Buffer.concat(chunks); chunks = [buf];
         const L = buf[mi] * 16;
@@ -73,13 +88,14 @@ let icyTimer = null, icySeq = 0, icyLast = null;
 function icyStop() { icySeq++; if (icyTimer) clearInterval(icyTimer); icyTimer = null; icyLast = null; }
 function icyWatch(url, cc) {
   icyStop();
-  const seq = icySeq; let fails = 0;
+  const seq = icySeq; let fails = 0, busy = false;
   const tick = async () => {
-    const t = await icyOnce(url, cc);
+    if (busy) return; busy = true;
+    const t = await icyOnce(url, cc); busy = false;
     if (seq !== icySeq) return;
-    if (t === null) { if (++fails >= 3) icyStop(); return; }
+    if (t === null) { if (++fails >= 3) { if (win) win.webContents.send('icy', ''); icyStop(); } return; }
     fails = 0;
-    if (t !== icyLast) { icyLast = t; if (win) win.webContents.send('icy', t); }
+    icyLast = t; if (win) win.webContents.send('icy', t);
   };
   tick(); icyTimer = setInterval(tick, 20000);
 }
@@ -111,42 +127,48 @@ function trayMenu() {
 }
 
 /* ---------- nagrywanie strumienia do pliku (bez HLS) ---------- */
-let rec = null;
+let rec = null, recPending = null, recSeq = 0;
 function safeName(n) { return String(n || 'radio').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'radio'; }
 function recSend(o) { if (win) win.webContents.send('rec', o); }
 function recStop() {
+  recSeq++; if (recPending) { recPending.destroy(); recPending = null; }
   if (!rec) return;
   const r = rec; rec = null;
   try { r.req.destroy(); } catch { /* ignoruj */ }
   try { r.out.end(); } catch { /* ignoruj */ }
   recSend({ on: false, file: r.file, bytes: r.bytes });
 }
-function recStart(url, name, hops = 0) {
-  if (hops === 0) recStop();
-  let u; try { u = new URL(url); } catch { return recSend({ on: false, error: 1 }); }
+function recStart(url, name, hops = 0, seq = 0) {
+  if (hops === 0) { recStop(); seq = recSeq; }
+  let u; try { const safe = S.streamUrl(url, streamHttp); if (!safe) throw Error('URL'); u = new URL(safe); } catch { return recSend({ on: false, error: 1 }); }
   const mod = u.protocol === 'https:' ? https : u.protocol === 'http:' ? http : null;
   if (!mod) return recSend({ on: false, error: 1 });
-  const req = mod.get(u, { headers: { 'User-Agent': UA(), Accept: '*/*' }, timeout: 15000 }, (r) => {
-    if ([301, 302, 303, 307, 308].includes(r.statusCode) && r.headers.location && hops < 5) { r.resume(); return recStart(new URL(r.headers.location, u).href, name, hops + 1); }
-    if (r.statusCode !== 200) { r.resume(); return recSend({ on: false, error: 1 }); }
+  const req = mod.get(u, { headers: { 'User-Agent': UA(), Accept: '*/*' }, timeout: 15000, lookup: S.checkedLookup }, (r) => {
+    if (seq !== recSeq) { r.destroy(); return; }
+    recPending = null;
+    if ([301, 302, 303, 307, 308].includes(r.statusCode)) { const next = S.redirect(u.href, r.headers.location, streamHttp, hops); r.destroy(); if (!next) return recSend({ on: false, error: 1 }); return recStart(next, name, hops + 1, seq); }
+    if (r.statusCode !== 200) { r.destroy(); return recSend({ on: false, error: 1 }); }
     const ct = String(r.headers['content-type'] || '').toLowerCase();
-    if (/mpegurl|m3u8/.test(ct)) { r.resume(); return recSend({ on: false, error: 2 }); }
+    if (/mpegurl|m3u8/.test(ct)) { r.destroy(); return recSend({ on: false, error: 2 }); }
+    if (!/^(audio\/|application\/ogg)/i.test(ct)) { r.destroy(); return recSend({ on: false, error: 1 }); }
     const ext = /aac|mp4|m4a/.test(ct) ? 'aac' : /ogg|opus|vorbis/.test(ct) ? 'ogg' : 'mp3';
     const dir = path.join(app.getPath('music'), 'Radio by Paker');
     try { fs.mkdirSync(dir, { recursive: true }); } catch { /* ignoruj */ }
     const d = new Date(), z = (n) => String(n).padStart(2, '0');
     const file = path.join(dir, safeName(name) + ' ' + d.getFullYear() + z(d.getMonth() + 1) + z(d.getDate()) + '-' + z(d.getHours()) + z(d.getMinutes()) + z(d.getSeconds()) + '.' + ext);
-    const out = fs.createWriteStream(file);
+    const out = fs.createWriteStream(file, { flags: 'wx' });
     rec = { req, out, file, bytes: 0 };
     const mine = rec;
     r.on('data', (c) => { mine.bytes += c.length; });
+    out.on('error', () => { if (rec === mine) { recStop(); recSend({ on: false, error: 1 }); } });
     r.pipe(out);
     r.on('end', () => { if (rec === mine) recStop(); });
     r.on('error', () => { if (rec === mine) recStop(); });
     recSend({ on: true, file, bytes: 0 });
   });
-  req.on('timeout', () => { req.destroy(); });
-  req.on('error', () => { if (!rec) recSend({ on: false, error: 1 }); else recStop(); });
+  recPending = req;
+  req.on('timeout', () => req.destroy(new Error('timeout')));
+  req.on('error', () => { if (seq !== recSeq) return; recPending = null; if (!rec) recSend({ on: false, error: 1 }); else recStop(); });
 }
 
 /* ---------- Chromecast: wyszukiwanie urządzeń w sieci i przesyłanie strumienia ---------- */
@@ -178,8 +200,9 @@ function castVolume(host, v) { const dev = castDev(host); if (dev) { try { dev.s
 
 /* ---------- Cofanie transmisji: lokalny bufor strumienia (do ok. 48 MB) serwowany z 127.0.0.1 ---------- */
 const TS_MAX = 48 * 1024 * 1024;
-let ts = null, tsSrv = null, tsPort = 0;
+let ts = null, tsSrv = null, tsPort = 0, tsToken = randomBytes(24).toString('hex'), tsSeq = 0, tsPending = null;
 function tsStop() {
+  tsSeq++; if (tsPending) { tsPending.destroy(); tsPending = null; }
   if (!ts) return;
   const t = ts; ts = null;
   try { t.req.destroy(); } catch { /* ignoruj */ }
@@ -202,7 +225,7 @@ function tsPump(t, c) {
 }
 function tsServe(req, res) {
   const t = ts;
-  if (!t) { res.writeHead(404); return res.end(); }
+  if (!t || req.method !== 'GET' || !req.url.startsWith('/' + tsToken + '/live?') || t.clients.size >= 8) { res.writeHead(404); return res.end(); }
   const back = Math.max(0, +new URL(req.url, 'http://x').searchParams.get('back') || 0);
   res.writeHead(200, { 'Content-Type': t.ct, 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' });
   const c = { res, pos: Math.max(t.base, t.total - back), busy: false };
@@ -211,18 +234,21 @@ function tsServe(req, res) {
   tsPump(t, c);
 }
 function tsRate(t) { const sec = (Date.now() - t.t0) / 1000; return sec > 12 && t.total > 0 ? t.total / sec : 16000; }
-function tsLink(back) { return 'http://127.0.0.1:' + tsPort + '/live?n=' + Date.now() + '&back=' + Math.max(0, Math.round(back)); }
-function tsOpen(url, hops = 0) {
+function tsLink(back) { return 'http://127.0.0.1:' + tsPort + '/' + tsToken + '/live?n=' + Date.now() + '&back=' + Math.max(0, Math.round(back)); }
+function tsOpen(url, hops = 0, seq = 0) {
   return new Promise((resolve) => {
-    if (hops === 0) tsStop();
-    let u; try { u = new URL(url); } catch { return resolve(null); }
+    if (hops === 0) { tsStop(); seq = tsSeq; }
+    let u; try { const safe = S.streamUrl(url, streamHttp); if (!safe) throw Error('URL'); u = new URL(safe); } catch { return resolve(null); }
     const mod = u.protocol === 'https:' ? https : u.protocol === 'http:' ? http : null;
     if (!mod) return resolve(null);
     const go = () => {
-      const req = mod.get(u, { headers: { 'User-Agent': UA(), Accept: '*/*' }, timeout: 15000 }, (r) => {
-        if ([301, 302, 303, 307, 308].includes(r.statusCode) && r.headers.location && hops < 5) { r.resume(); return resolve(tsOpen(new URL(r.headers.location, u).href, hops + 1)); }
+      if (seq !== tsSeq) return resolve(null);
+      const req = mod.get(u, { headers: { 'User-Agent': UA(), Accept: '*/*' }, timeout: 15000, lookup: S.checkedLookup }, (r) => {
+        if (seq !== tsSeq) { r.destroy(); return resolve(null); }
+        tsPending = null;
+        if ([301, 302, 303, 307, 308].includes(r.statusCode)) { const next = S.redirect(u.href, r.headers.location, streamHttp, hops); r.destroy(); return resolve(next ? tsOpen(next, hops + 1, seq) : null); }
         const ct = String(r.headers['content-type'] || 'audio/mpeg');
-        if (r.statusCode !== 200 || /mpegurl|m3u8/i.test(ct)) { r.resume(); return resolve(null); }
+        if (r.statusCode !== 200 || /mpegurl|m3u8/i.test(ct) || !/^(audio\/|application\/ogg)/i.test(ct)) { r.destroy(); return resolve(null); }
         const t = { req, ct, chunks: [], base: 0, total: 0, t0: Date.now(), clients: new Set() };
         ts = t;
         r.on('data', (b) => {
@@ -234,10 +260,13 @@ function tsOpen(url, hops = 0) {
         r.on('end', end); r.on('error', end);
         resolve({ url: tsLink(0) });
       });
-      req.on('timeout', () => req.destroy());
-      req.on('error', () => resolve(null));
+      tsPending = req;
+      req.on('timeout', () => req.destroy(new Error('timeout')));
+      req.on('error', () => { if (tsPending === req) tsPending = null; resolve(null); });
     };
-    if (tsSrv) go(); else { tsSrv = http.createServer(tsServe); tsSrv.on('error', () => resolve(null)); tsSrv.listen(0, '127.0.0.1', () => { tsPort = tsSrv.address().port; go(); }); }
+    if (tsSrv && tsPort) go();
+    else if (tsSrv) { tsSrv.once('listening', go); tsSrv.once('error', () => resolve(null)); }
+    else { tsSrv = http.createServer(tsServe); tsSrv.once('error', () => { tsSrv = null; tsPort = 0; resolve(null); }); tsSrv.listen(0, '127.0.0.1', () => { tsPort = tsSrv.address().port; go(); }); }
   });
 }
 function tsBack(sec) {
@@ -247,44 +276,53 @@ function tsBack(sec) {
   return { url: tsLink(behind * rate), behind: Math.round(behind), have: Math.round(have) };
 }
 
+const safeOn = (name, fn) => ipcMain.on(name, (e, ...args) => { if (trusted(e)) fn(e, ...args); else if (['sync','streamStart','streamRequest'].includes(name)) e.returnValue = null; });
+const safeHandle = (name, fn) => ipcMain.handle(name, (e, ...args) => trusted(e) ? fn(e, ...args) : null);
 Menu.setApplicationMenu(null);
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
-  ipcMain.on('sync', (e, k) => { e.returnValue = k === 'version' ? app.getVersion() : k === 'platform' ? process.platform : null; });
-  ipcMain.on('setLang', (e, l) => { curLang = String(l); if (win) win.setTitle(appTitle(curLang)); buildTray(); });
-  ipcMain.on('recStart', (e, u, n) => recStart(String(u), String(n || '')));
-  ipcMain.on('recStop', () => recStop());
-  ipcMain.handle('tsOpen', (e, u) => tsOpen(String(u)));
-  ipcMain.handle('tsBack', (e, sec) => tsBack(sec));
-  ipcMain.on('tsStop', () => tsStop());
-  ipcMain.on('castScan', () => castScan());
-  ipcMain.on('castPlay', (e, h, u, n, l, c) => castPlay(String(h), String(u), String(n || ''), String(l || ''), String(c || '')));
-  ipcMain.on('castStop', (e, h) => castStop(String(h)));
-  ipcMain.on('castVolume', (e, h, v) => castVolume(String(h), v));
-  ipcMain.on('showFile', (e, f) => { if (typeof f === 'string' && f.startsWith(app.getPath('music'))) shell.showItemInFolder(f); });
-  ipcMain.on('openUrl', (e, u) => { if (OK_URL.test(String(u))) shell.openExternal(String(u)); });
-  ipcMain.on('icyWatch', (e, u, cc) => icyWatch(String(u), String(cc || '')));
-  ipcMain.on('icyStop', () => icyStop());
+  safeOn('sync', (e, k) => { e.returnValue = k === 'version' ? app.getVersion() : k === 'platform' ? process.platform : null; });
+  safeOn('setLang', (e, l) => { curLang = String(l); if (win) win.setTitle(appTitle(curLang)); buildTray(); });
+  safeOn('streamStart', (e, u, httpOk) => { allowed.clear(); streamHttp = httpOk === true; streamRoot = S.streamUrl(u, streamHttp); e.returnValue = !!streamRoot && authorize(streamRoot); });
+  safeOn('streamRequest', (e, u) => { e.returnValue = authorize(u); });
+  safeOn('streamStop', () => { allowed.clear(); streamRoot = null; });
+  safeOn('recStart', (e, u, n) => { if (authorize(u)) recStart(String(u), String(n || '')); });
+  safeOn('recStop', () => recStop());
+  safeHandle('tsOpen', (e, u) => authorize(u) ? tsOpen(String(u)) : null);
+  safeHandle('tsBack', (e, sec) => tsBack(sec));
+  safeOn('tsStop', () => tsStop());
+  safeOn('castScan', () => castScan());
+  safeOn('castPlay', (e, h, u, n, l, c) => authorize(u) && castPlay(String(h), String(u), String(n || ''), String(l || ''), String(c || '')));
+  safeOn('castStop', (e, h) => castStop(String(h)));
+  safeOn('castVolume', (e, h, v) => castVolume(String(h), v));
+  safeOn('showFile', (e, f) => { if (typeof f === 'string') { const root = path.join(app.getPath('music'), 'Radio by Paker'); const rel = path.relative(root, f); if (rel && !rel.startsWith('..') && !path.isAbsolute(rel)) shell.showItemInFolder(f); } });
+  safeOn('openUrl', (e, u) => { openExternal(String(u)); });
+  safeOn('icyWatch', (e, u, cc) => authorize(u) && icyWatch(String(u), String(cc || '')));
+  safeOn('icyStop', () => icyStop());
 
   app.whenReady().then(() => {
     const ses = session.defaultSession;
-    ses.setPermissionRequestHandler((wc, permission, cb) => cb(permission === 'clipboard-sanitized-write' || permission === 'media'));
+    ses.setPermissionRequestHandler((wc, permission, cb) => cb(!!win && wc === win.webContents && wc.getURL() === APP_URL && permission === 'clipboard-sanitized-write'));
+    ses.setPermissionCheckHandler((wc, permission) => !!win && wc === win.webContents && wc.getURL() === APP_URL && permission === 'clipboard-sanitized-write');
+    ses.webRequest.onBeforeRedirect({ urls: ['http://*/*', 'https://*/*'] }, d => {
+      if (streamRequest(d) && !authorize(S.redirect(d.url, d.redirectURL, streamHttp, 0))) rejectedRedirects.add(d.id);
+    });
+    ses.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*'] }, (d, cb) => cb({ cancel: rejectedRedirects.delete(d.id) }));
     ses.webRequest.onBeforeSendHeaders({ urls: ['http://*/*', 'https://*/*'] }, (d, cb) => {
       const h = d.requestHeaders;
-      if (/\.radio-browser\.info\//.test(d.url)) h['User-Agent'] = UA();
-      else if (!/^https:\/\/(jkusa87-art\.github\.io|api\.github\.com)\//.test(d.url)) { delete h.Origin; delete h.Referer; }
+      const u = new URL(d.url);
+      if (u.protocol === 'https:' && /^(all|de1|de2|fi1)\.api\.radio-browser\.info$/.test(u.hostname)) h['User-Agent'] = UA();
+      if (streamRequest(d)) for (const k of Object.keys(h)) if (/^(cookie|authorization|proxy-authorization|referer)$/i.test(k)) delete h[k];
       cb({ requestHeaders: h });
     });
-    /* Serwery radiowe zwykle nie wysyłają nagłówków CORS – bez nich nie zagrają stacje HLS. */
     ses.webRequest.onHeadersReceived({ urls: ['http://*/*', 'https://*/*'] }, (d, cb) => {
-      const h = {};
-      for (const k of Object.keys(d.responseHeaders || {})) if (!/^access-control-/i.test(k)) h[k] = d.responseHeaders[k];
+      if (!streamRequest(d) || !['GET','HEAD'].includes(d.method)) return cb({});
+      const h = { ...d.responseHeaders };
+      for (const k of Object.keys(h)) if (/^(access-control-|set-cookie)/i.test(k)) delete h[k];
       h['Access-Control-Allow-Origin'] = ['*'];
-      h['Access-Control-Allow-Headers'] = ['*'];
-      h['Access-Control-Allow-Methods'] = ['GET, HEAD, OPTIONS'];
-      h['Access-Control-Expose-Headers'] = ['*'];
-      cb({ responseHeaders: h, statusLine: d.method === 'OPTIONS' ? 'HTTP/1.1 200 OK' : d.statusLine });
+      h['Access-Control-Expose-Headers'] = ['Content-Length, Content-Range, Content-Type, Accept-Ranges'];
+      cb({ responseHeaders: h });
     });
     createWindow();
     try { buildTray(); } catch { tray = null; }
@@ -293,6 +331,6 @@ else {
     }
   });
   app.on('before-quit', () => { quitting = true; });
-  app.on('will-quit', () => { globalShortcut.unregisterAll(); recStop(); tsStop(); try { if (castClient) castClient.devices.forEach((d) => { try { d.close(); } catch { /* ignoruj */ } }); } catch { /* ignoruj */ } });
+  app.on('will-quit', () => { globalShortcut.unregisterAll(); recStop(); tsStop(); if (tsSrv) tsSrv.close(); try { if (castClient) castClient.devices.forEach((d) => { try { d.close(); } catch { /* ignoruj */ } }); } catch { /* ignoruj */ } });
   app.on('window-all-closed', () => app.quit());
 }
