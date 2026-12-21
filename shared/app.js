@@ -491,7 +491,7 @@
     const gs = getComputedStyle(g), px = (value) => parseFloat(value) || 0;
     const w = g.clientWidth - px(gs.paddingLeft) - px(gs.paddingRight);
     const h = g.clientHeight - px(gs.paddingTop) - px(gs.paddingBottom);
-    const cw = innerWidth < 480 ? 300 : innerWidth < 600 ? 170 : 230, ch = 72;
+    const cw = innerWidth < 480 ? 300 : innerWidth < 600 ? 170 : 230, ch = px(gs.getPropertyValue('--station-row')) || 72;
     const gx = px(gs.columnGap), gy = px(gs.rowGap);
     const cols = Math.max(1, Math.floor((w + gx) / (cw + gx)));
     const rows = Math.max(1, Math.floor((h + gy) / (ch + gy)));
@@ -560,13 +560,17 @@
   function go(d) {
     const pc = pages();
     if (d > 0 && page >= pc - 1) { if (more) loadMore(); return; }
-    page = Math.max(0, Math.min(pc - 1, page + d)); render();
+    page = Math.max(0, Math.min(pc - 1, page + d)); render(); $('#grid').scrollTop = 0;
   }
   $('#pp').onclick = () => go(-1);
   $('#pnx').onclick = () => go(1);
   let wheelAt = 0;
   $('#grid').addEventListener('wheel', (e) => {
     if (Math.abs(e.deltaY) < 4 && Math.abs(e.deltaX) < 4) return;
+    const grid = e.currentTarget;
+    if (!grid.querySelector('.st')) return;
+    // On very short screens allow native scrolling of a partially visible row first.
+    if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && ((e.deltaY > 0 && grid.scrollTop + grid.clientHeight < grid.scrollHeight - 1) || (e.deltaY < 0 && grid.scrollTop > 0))) return;
     e.preventDefault(); const t = Date.now(); if (t - wheelAt < 250) return; wheelAt = t;
     go((Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX) > 0 ? 1 : -1);
   }, { passive: false });
@@ -575,6 +579,9 @@
   $('#grid').addEventListener('touchend', (e) => {
     if (!tx0 || !e.changedTouches[0]) return;
     const dx = e.changedTouches[0].clientX - tx0[0], dy = e.changedTouches[0].clientY - tx0[1]; tx0 = null;
+    const grid = e.currentTarget;
+    if (!grid.querySelector('.st')) return;
+    if (Math.abs(dy) > Math.abs(dx) && grid.scrollHeight > grid.clientHeight + 1) return;
     if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) go(dx < 0 ? 1 : -1);
     else if (Math.abs(dy) > 60) go(dy < 0 ? 1 : -1);
   });
