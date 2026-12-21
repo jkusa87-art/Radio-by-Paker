@@ -242,3 +242,7 @@ button:focus, .st:focus, .ci:focus { outline: 3px solid var(--acc); outline-offs
 
 .tagq { padding: 4px 16px 8px; }
 .tagq input { width: 100%; box-sizing: border-box; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--tx); font: inherit; }
+
+/* PakerSoft: kontrast i czytelność sterowania */
+.tab.on, .btn.pri, .seg button.on, .ic.on { color:#110b04; }
+html[data-theme="light"] { --acc2:#9a3412; }
