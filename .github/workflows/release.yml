@@ -165,8 +165,49 @@ jobs:
           mv dist/Radio-macOS-x64.dmg ../Radio-macOS-Intel.dmg
       - uses: actions/upload-artifact@v4
         with: { name: macos, path: "Radio-macOS-*.dmg", if-no-files-found: error }
+  browser-layout:
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Real Chromium layout regression
+        run: |
+          npm install --prefix "$RUNNER_TEMP/radio-browser" --no-save --ignore-scripts playwright@1.51.1
+          export NODE_PATH="$RUNNER_TEMP/radio-browser/node_modules"
+          export CHROME_BIN="$(command -v google-chrome)"
+          test -x "$CHROME_BIN"
+          node tests/banner-layout.js
+  android-layout:
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.11.1' }
+      - name: Android SDK and acceleration
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+          test -e /dev/kvm
+          sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+          ./sync.sh
+      - uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: adb shell svc wifi disable && adb shell svc data disable && cd android && gradle connectedDebugAndroidTest --no-daemon
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: android-layout-results, path: android/app/build/reports/androidTests/connected, if-no-files-found: warn}
   publish:
-    needs: [version, desktop-linux, desktop-windows, desktop-mac, android]
+    needs: [version, desktop-linux, desktop-windows, desktop-mac, android, browser-layout, android-layout]
     if: needs.version.outputs.release == 'true' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:

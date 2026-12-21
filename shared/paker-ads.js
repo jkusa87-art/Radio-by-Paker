@@ -15,6 +15,8 @@
     : window.external && typeof window.external.sendMessage === 'function' ? function (m) { window.external.sendMessage(m); } : null;
   var os = /; wv\)/.test(ua) ? 'android'
     : tauri || hostSend || /Electron/.test(ua) ? (/Windows/.test(ua) ? 'windows' : 'linux') : 'web';
+  var directOpen = window.PakerAndroid && typeof window.PakerAndroid.openUrl === 'function' ? function (u) { window.PakerAndroid.openUrl(u); }
+    : window.paker && typeof window.paker.openUrl === 'function' ? function (u) { window.paker.openUrl(u); } : null;
   var store_ = /PakerPlay/.test(ua); /* wydanie ze Sklepu Google Play: tylko pozycje dostępne w Sklepie */
   /* język strony (14 języków), a gdy go nie ma na liście – angielski */
   var SEE = { pl: 'Zobacz', en: 'Open', de: 'Ansehen', fr: 'Voir', es: 'Ver', it: 'Vedi', pt: 'Ver', nl: 'Bekijken', cs: 'Zobrazit', sk: 'Zobraziť', uk: 'Переглянути', ru: 'Открыть', tr: 'Gör', zh: '查看' };
@@ -83,7 +85,10 @@
     '#paker-ad b,#paker-ad span,#paker-ad em{color:inherit}#paker-ad span{overflow:hidden;text-overflow:ellipsis;opacity:.75}' +
     '#paker-ad em{flex:none;font-style:normal;font-weight:700;border:1.5px solid var(--brand,#f08a24);border-radius:99px;padding:2px 12px}' +
     'html.paker-ad-on{--paker-ad-h:48px}html.paker-ad-on body{box-sizing:border-box;padding-bottom:48px}' +
-    '@media print,(max-height:420px){#paker-ad{display:none}html.paker-ad-on{--paker-ad-h:0px}html.paker-ad-on body{padding-bottom:0}}';
+    '@media print{#paker-ad{display:none}html.paker-ad-on{--paker-ad-h:0px}html.paker-ad-on body{padding-bottom:0}}' +
+    (opt.compact !== undefined
+      ? '@media screen and (max-height:420px){#paker-ad{height:36px;font-size:12px;gap:6px;padding:0 8px}#paker-ad img{width:26px;height:26px}#paker-ad img.wide{width:auto;height:30px}#paker-ad b{min-width:0;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis}#paker-ad em{padding:1px 9px}html.paker-ad-on{--paker-ad-h:36px}html.paker-ad-on body{padding-bottom:36px}}'
+      : '@media screen and (max-height:420px){#paker-ad{display:none}html.paker-ad-on{--paker-ad-h:0px}html.paker-ad-on body{padding-bottom:0}}');
   document.head.appendChild(css);
 
   var bar = document.createElement('a');
@@ -93,10 +98,11 @@
   document.body.appendChild(bar);
   /* w oknie programu link otwiera przeglądarka systemowa, nie samo okno */
   bar.addEventListener('click', function (e) {
-    if ((!tauri && !hostSend) || e.defaultPrevented) return; /* strona sama przekazuje linki */
+    if ((!tauri && !hostSend && !directOpen) || e.defaultPrevented) return; /* strona sama przekazuje linki */
     e.preventDefault();
     e.stopPropagation();
     if (tauri) tauri.core.invoke('open_url', { url: bar.href });
+    else if (directOpen) directOpen(bar.href);
     else hostSend(JSON.stringify({ cmd: 'link', url: bar.href }));
   });
 
