@@ -24,7 +24,7 @@ Latest version: **[Releases](https://github.com/jkusa87-art/Radio-by-Paker/relea
 | Linux | `Radio-Linux.AppImage` |
 | macOS | `Radio-macOS-AppleSilicon.dmg`, `Radio-macOS-Intel.dmg` |
 
-In the browser only stations with a secure (https) stream play; all stations are available in the desktop and Android programs.
+In the browser only stations with a secure (https) stream play. On desktop, selecting an HTTP station does not open a confirmation dialog; HTTP is unencrypted and can be disabled in Tools. Android retains its consent setting. Minimizing the desktop window keeps playback running; closing it with X stops playback and exits.
 
 ## Licence
 
