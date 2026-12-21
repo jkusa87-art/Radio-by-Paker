@@ -77,7 +77,7 @@ async function verify(page,width,height,active) {
     for(const platform of ['android','desktop','web']){
       const {context,page,errors}=await fixture(browser,platform,false);
       try {
-        for(const [w,h] of [[720,360],[960,400],[390,800],[1280,720],[720,360]]) await verify(page,w,h,platform==='android');
+        for(const [w,h] of [[720,360],[640,296],[960,400],[390,800],[1280,720],[640,296],[720,360]]) await verify(page,w,h,platform==='android');
         if (platform==='android') {
           const first=await page.locator('#grid .st').first().getAttribute('data-id');
           await page.locator('#pnx').click();
@@ -101,6 +101,7 @@ async function verify(page,width,height,active) {
     const {context,page,errors}=await fixture(browser,'android',true);
     try {
       await verify(page,720,360,true);
+      await verify(page,640,296,true);
       assert.notEqual(new URL(await page.locator('#paker-ad').getAttribute('href')).searchParams.get('app'),'radio');
       assert.ok(await page.locator('#paker-ad b').textContent());
       assert.deepEqual(errors,[]);
