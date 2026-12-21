@@ -22,7 +22,7 @@ function streamRequest(d) {
   return win && d.webContentsId === win.webContents.id && ['media', 'xhr'].includes(d.resourceType) && allowed.has(d.url);
 }
 
-let win = null, tray = null, quitting = false, curLang = '';
+let win = null, tray = null, curLang = '';
 const openExternal = u => { const safe = S.streamUrl(u, true); if (safe) shell.openExternal(safe).catch(() => {}); };
 const UA = () => 'RadioByPaker/' + app.getVersion();
 function appTitle(l) {
@@ -39,8 +39,14 @@ function createWindow() {
   win.loadFile(path.join(__dirname, 'app', 'index.html'));
   win.webContents.setWindowOpenHandler(({ url }) => { openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e, url) => { if (url !== APP_URL) e.preventDefault(); });
-  win.on('close', (e) => { if (!quitting && tray) { e.preventDefault(); win.hide(); } });
-  win.on('closed', () => { win = null; icyStop(); recStop(); });
+  // Minimize uses the native taskbar behavior, with playback unchanged.
+  // Closing destroys the renderer (including its audio/HLS player) and quits Electron.
+  win.on('close', () => {
+    win.webContents.setAudioMuted(true);
+    icyStop(); recStop(); tsStop();
+    allowed.clear(); streamRoot = null;
+  });
+  win.on('closed', () => { win = null; });
 }
 
 /* ---------- „teraz gra”: krótko łączymy się ze strumieniem i czytamy pierwszy blok metadanych ICY ---------- */
@@ -100,7 +106,7 @@ function icyWatch(url, cc) {
   tick(); icyTimer = setInterval(tick, 20000);
 }
 
-/* ---------- zasobnik systemowy: radio gra dalej po zamknięciu okna ---------- */
+/* ---------- zasobnik systemowy: sterowanie podczas minimalizacji ---------- */
 function tr(k) {
   try { const I = require(path.join(__dirname, 'app', 'i18n.js')); return I.translator(curLang || I.pick('', [app.getLocale()]))(k); } catch { return k; }
 }
@@ -122,7 +128,7 @@ function trayMenu() {
     { label: tr('Odtwórz') + ' / ' + tr('Zatrzymaj'), click: () => sendKey('toggle') },
     { label: tr('Następna stacja'), click: () => sendKey('next') },
     { type: 'separator' },
-    { label: tr('Zakończ program'), click: () => { quitting = true; app.quit(); } },
+    { label: tr('Zakończ program'), click: () => app.quit() },
   ];
 }
 
@@ -330,7 +336,6 @@ else {
       try { globalShortcut.register(key, () => sendKey(k)); } catch { /* klawisz zajęty */ }
     }
   });
-  app.on('before-quit', () => { quitting = true; });
   app.on('will-quit', () => { globalShortcut.unregisterAll(); recStop(); tsStop(); if (tsSrv) tsSrv.close(); try { if (castClient) castClient.devices.forEach((d) => { try { d.close(); } catch { /* ignoruj */ } }); } catch { /* ignoruj */ } });
   app.on('window-all-closed', () => app.quit());
 }

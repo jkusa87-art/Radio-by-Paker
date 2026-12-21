@@ -19,6 +19,9 @@
     return LANG_CC[lang] || 'US';
   }
 
+  // Desktop radio accepts explicitly selected public HTTP streams by default; keep an explicit opt-out.
+  const httpEnabled = (desktop, android, saved) => (desktop || android) && (saved === undefined ? desktop : saved === true);
+
   const clean = (s) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
 
   function streamUrl(value, allowHttp = false) {
@@ -123,5 +126,5 @@
     return false;
   }
 
-  return { streamUrl, SERVERS, LANG_CC, defaultCountry, station, stations, isHttps, query, icyTitle, tidyTitle, icecastTitle, newer };
+  return { streamUrl, httpEnabled, SERVERS, LANG_CC, defaultCountry, station, stations, isHttps, query, icyTitle, tidyTitle, icecastTitle, newer };
 });
