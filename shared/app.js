@@ -12,7 +12,7 @@
     get(k, d) { try { const v = localStorage.getItem('paker-radio-' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem('paker-radio-' + k, JSON.stringify(v)); } catch (e) { /* brak miejsca */ } if (k === 'favs' || k === 'recent') { if (A && A.lists) { try { A.lists(k, JSON.stringify(v.slice(0, 60).map((x) => ({ id: x.id, name: x.name, url: x.url, logo: x.logo || '', cc: x.cc || '' })))); } catch (e) { /* ignoruj */ } } if (store.onChange) store.onChange(); } },
   };
-  const VERSION = (D && D.version && D.version()) || (A && A.version && A.version()) || '1.9.1';
+  const VERSION = (D && D.version && D.version()) || (A && A.version && A.version()) || '1.9.3';
   const REPO = 'jkusa87-art/Radio-by-Paker';
   const SITE = 'https://jkusa87-art.github.io/';
   if (android) document.documentElement.classList.add('and');
@@ -166,7 +166,7 @@
   /* ====================== odtwarzacz ====================== */
   const audio = android ? null : new Audio();
   let hls = null, titleTimer = null, retried = false, playSeq = 0, titleSeq = 0, active = false;
-  let allowHttp = !web && store.get('allowHttpStreams', false) === true;
+  let allowHttp = C.httpEnabled(desktop, android, store.get('allowHttpStreams', undefined));
   if (A && A.setHttpAllowed) A.setHttpAllowed(allowHttp);
   if (audio) {
     audio.preload = 'none';
@@ -219,6 +219,7 @@
     const candidate = C.streamUrl(url, !web);
     if (!candidate) { stop(); toast(T('Podaj poprawny adres http lub https.')); return; }
     if (candidate.startsWith('http:') && !allowHttp) {
+      if (desktop) { stop(); toast(T('Zezwalaj na nieszyfrowane stacje HTTP')); return; }
       if (!window.confirm(T('Nieszyfrowane radio HTTP: połączenie może być podsłuchiwane lub zmieniane. Zezwolić na stacje HTTP?'))) { stop(); return; }
       allowHttp = true; store.set('allowHttpStreams', true);
       if (A && A.setHttpAllowed) A.setHttpAllowed(true);
@@ -856,7 +857,7 @@
       ah.parentElement.hidden = web; ah.checked = allowHttp;
       ah.parentElement.lastChild.textContent = ' ' + T('Zezwalaj na nieszyfrowane stacje HTTP');
       ah.onchange = () => {
-        if (ah.checked && !window.confirm(T('Nieszyfrowane radio HTTP: połączenie może być podsłuchiwane lub zmieniane. Zezwolić na stacje HTTP?'))) { ah.checked = false; return; }
+        if (android && ah.checked && !window.confirm(T('Nieszyfrowane radio HTTP: połączenie może być podsłuchiwane lub zmieniane. Zezwolić na stacje HTTP?'))) { ah.checked = false; return; }
         allowHttp = ah.checked; store.set('allowHttpStreams', allowHttp); if (A && A.setHttpAllowed) A.setHttpAllowed(allowHttp);
         if (!allowHttp) { if (D && D.recStop) D.recStop(); if (cur && /^http:/i.test(cur.url)) stop(); }
       };

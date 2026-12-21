@@ -36,6 +36,7 @@ jobs:
           for d in web desktop/app android/app/src/main/assets; do diff -qr shared "$d"; done
           node tests/test.js
           node tests/security.js
+          node tests/desktop-lifecycle.js
           for f in shared/*.js web/*.js desktop/*.js; do node --check "$f"; done
   desktop-linux:
     needs: version
