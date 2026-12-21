@@ -4,11 +4,12 @@ android {
     compileSdk 35
     defaultConfig {
         applicationId 'io.github.jkusa87art.radio'
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         minSdk 21
         targetSdk 34
         // wersja z tagu wydania (np. v1.0.1 -> 1.0.1 / 10001)
-        versionName((project.findProperty('verName') ?: '1.9.3') as String)
-        versionCode((project.findProperty('verCode') ?: '10903') as Integer)
+        versionName((project.findProperty('verName') ?: '1.9.4') as String)
+        versionCode((project.findProperty('verCode') ?: '10904') as Integer)
     }
     // wspólny klucz rodziny Paker (alias „paker”), w GitHub Actions z sekretów
     signingConfigs {
@@ -33,6 +34,9 @@ android {
     lint { checkReleaseBuilds false; abortOnError false }
 }
 dependencies {
+    androidTestImplementation 'androidx.test:runner:1.6.2'
+    androidTestImplementation 'androidx.test.ext:junit:1.2.1'
+    androidTestImplementation 'androidx.test:core:1.6.1'
     def media3 = '1.4.1'
     implementation 'androidx.core:core-ktx:1.13.1'
     implementation 'androidx.webkit:webkit:1.11.0'

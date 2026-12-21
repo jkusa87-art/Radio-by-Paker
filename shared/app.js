@@ -12,7 +12,7 @@
     get(k, d) { try { const v = localStorage.getItem('paker-radio-' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem('paker-radio-' + k, JSON.stringify(v)); } catch (e) { /* brak miejsca */ } if (k === 'favs' || k === 'recent') { if (A && A.lists) { try { A.lists(k, JSON.stringify(v.slice(0, 60).map((x) => ({ id: x.id, name: x.name, url: x.url, logo: x.logo || '', cc: x.cc || '' })))); } catch (e) { /* ignoruj */ } } if (store.onChange) store.onChange(); } },
   };
-  const VERSION = (D && D.version && D.version()) || (A && A.version && A.version()) || '1.9.3';
+  const VERSION = (D && D.version && D.version()) || (A && A.version && A.version()) || '1.9.4';
   const REPO = 'jkusa87-art/Radio-by-Paker';
   const SITE = 'https://jkusa87-art.github.io/';
   if (android) document.documentElement.classList.add('and');
@@ -488,10 +488,13 @@
   let perPage = 12;
   function measure() {
     const g = $('#grid'); if (!g) return;
-    const w = g.clientWidth, h = g.clientHeight;
-    const cw = innerWidth < 480 ? 300 : innerWidth < 600 ? 170 : 230, ch = 72, gap = 10;
-    const cols = Math.max(1, Math.floor((w + gap) / (cw + gap)));
-    const rows = Math.max(1, Math.floor((h + gap) / (ch + gap)));
+    const gs = getComputedStyle(g), px = (value) => parseFloat(value) || 0;
+    const w = g.clientWidth - px(gs.paddingLeft) - px(gs.paddingRight);
+    const h = g.clientHeight - px(gs.paddingTop) - px(gs.paddingBottom);
+    const cw = innerWidth < 480 ? 300 : innerWidth < 600 ? 170 : 230, ch = px(gs.getPropertyValue('--station-row')) || 72;
+    const gx = px(gs.columnGap), gy = px(gs.rowGap);
+    const cols = Math.max(1, Math.floor((w + gx) / (cw + gx)));
+    const rows = Math.max(1, Math.floor((h + gy) / (ch + gy)));
     g.style.setProperty('--cols', cols); g.style.setProperty('--rows', rows);
     perPage = cols * rows;
   }
@@ -557,13 +560,17 @@
   function go(d) {
     const pc = pages();
     if (d > 0 && page >= pc - 1) { if (more) loadMore(); return; }
-    page = Math.max(0, Math.min(pc - 1, page + d)); render();
+    page = Math.max(0, Math.min(pc - 1, page + d)); render(); $('#grid').scrollTop = 0;
   }
   $('#pp').onclick = () => go(-1);
   $('#pnx').onclick = () => go(1);
   let wheelAt = 0;
   $('#grid').addEventListener('wheel', (e) => {
     if (Math.abs(e.deltaY) < 4 && Math.abs(e.deltaX) < 4) return;
+    const grid = e.currentTarget;
+    if (!grid.querySelector('.st')) return;
+    // On very short screens allow native scrolling of a partially visible row first.
+    if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && ((e.deltaY > 0 && grid.scrollTop + grid.clientHeight < grid.scrollHeight - 1) || (e.deltaY < 0 && grid.scrollTop > 0))) return;
     e.preventDefault(); const t = Date.now(); if (t - wheelAt < 250) return; wheelAt = t;
     go((Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX) > 0 ? 1 : -1);
   }, { passive: false });
@@ -572,10 +579,26 @@
   $('#grid').addEventListener('touchend', (e) => {
     if (!tx0 || !e.changedTouches[0]) return;
     const dx = e.changedTouches[0].clientX - tx0[0], dy = e.changedTouches[0].clientY - tx0[1]; tx0 = null;
+    const grid = e.currentTarget;
+    if (!grid.querySelector('.st')) return;
+    if (Math.abs(dy) > Math.abs(dx) && grid.scrollHeight > grid.clientHeight + 1) return;
     if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) go(dx < 0 ? 1 : -1);
     else if (Math.abs(dy) > 60) go(dy < 0 ? 1 : -1);
   });
-  let rsz = 0; addEventListener('resize', () => { clearTimeout(rsz); rsz = setTimeout(() => { const first = page * perPage; measure(); page = Math.floor(first / perPage); render(); }, 80); });
+  let rsz = 0;
+  function relayout() {
+    clearTimeout(rsz);
+    rsz = setTimeout(() => { const first = page * perPage; measure(); page = Math.floor(first / perPage); render(); }, 80);
+  }
+  addEventListener('resize', relayout);
+  // Banner feed/cache and UI reflow can change the grid without a window resize.
+  if (typeof ResizeObserver === 'function') {
+    const grid = $('#grid'); let width = grid.clientWidth, height = grid.clientHeight;
+    new ResizeObserver(() => {
+      if (grid.hidden || (width === grid.clientWidth && height === grid.clientHeight)) return;
+      width = grid.clientWidth; height = grid.clientHeight; relayout();
+    }).observe(grid);
+  }
 
   /* ---------- ostatnio słuchane: 3 pozycje, reszta pod „Pokaż więcej” ---------- */
   function renderRecent() {
