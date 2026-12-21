@@ -1,5 +1,5 @@
 /* Radio by Paker — logika bez interfejsu: katalog Radio Browser, stacje, „teraz gra”.
-   GPL-3.0, (C) 2026 jkusa87-art */
+   GPL-3.0, (C) 2026 PakerSoft (pakersoft.com) */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.PakerRadio = factory();

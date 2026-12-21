@@ -1,5 +1,5 @@
 /* Radio by Paker — interfejs (komputer: Electron, Android: WebView + odtwarzacz w tle, przeglądarka)
-   GPL-3.0, (C) 2026 jkusa87-art */
+   GPL-3.0, (C) 2026 PakerSoft (pakersoft.com) */
 (function () {
   'use strict';
   const C = window.PakerRadio, I = window.PakerI18n;
@@ -1025,7 +1025,7 @@
   function about() {
     const lnk = (u, t) => `<a href="${u}" target="_blank" rel="noopener" data-u="${u}">${esc(t)}</a>`;
     const d = openDialog(T('O programie'), `<div class="about"><img class="anim big" src="icon-anim.webp" alt=""><h2>${esc(NAME)}</h2>
-      <p>${T('Wersja {v}', { v: esc(VERSION) })}</p><p>${T('Autor: {a}', { a: 'jkusa87-art' })}</p><p>${T('Licencja: GNU GPL v3')}</p>
+      <p>${T('Wersja {v}', { v: esc(VERSION) })}</p><p>${T('Autor: {a}', { a: 'pakersoft.com' })}</p><p>${T('Licencja: GNU GPL v3')}</p>
       <p class="src">${T('Katalog stacji: Radio Browser (radio-browser.info) – społeczna baza radia internetowego, aktualizowana na bieżąco.')}</p>
       <p class="links">${lnk(SITE, T('Strona programu'))} · ${lnk('https://github.com/' + REPO, T('Kod źródłowy'))}</p>
       ${web ? `<p class="links">${lnk('https://github.com/' + REPO + '/releases/latest', T('Pobierz program'))}</p>` : ''}</div>`);

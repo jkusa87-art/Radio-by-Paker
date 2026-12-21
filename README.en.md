@@ -28,4 +28,4 @@ In the browser only stations with a secure (https) stream play. On desktop, sele
 
 ## Licence
 
-GNU GPL v3 – `LICENSE.txt`. Author: jkusa87-art.
+GNU GPL v3 – `LICENSE.txt`. Author: pakersoft.com.
