@@ -1,5 +1,5 @@
-# Radio by Paker 1.9.5
+# Radio by Paker 1.9.6
 
-Nowy przycisk „Prześlij uwagi” na dolnym pasku. Otwiera Centrum zgłoszeń PakerSoft, a wiadomość trafia na pakersoft@gmail.com.
+Dezinstalator usuwa skróty programu z pulpitu i menu Start, a obce zostawia. Linki i dolny pasek prowadzą na pakersoft.com.
 
-New “Send feedback” button in the bottom bar. It opens the PakerSoft Feedback Center, and the message goes to pakersoft@gmail.com.
+The uninstaller removes the program’s shortcuts from the desktop and Start menu and leaves others alone. Links and the bottom bar point to pakersoft.com.
