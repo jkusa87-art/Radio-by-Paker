@@ -272,3 +272,15 @@ html[data-theme="light"] { --acc2:#9a3412; }
   #grid .empty { justify-content: flex-start; padding: 2px; gap: 4px; }
   #grid .empty img.anim.big { width: 40px; height: 40px; }
 }
+
+/* telefon w pionie: nazwa i ikony w jednym poziomie, pod nimi wyszukiwarka i zakładki na całą szerokość */
+@media (max-width: 600px) {
+  html.paker-bar body #app > header { padding: 0 0 6px !important; row-gap: 4px; }
+  .brand { order: 0; flex: 0 1 auto; min-height: 52px; padding-left: 12px; max-width: calc(100% - var(--paker-bar-w, 124px) - 22px); margin-right: auto; }
+  .brand span { display: block; white-space: normal; line-height: 1.15; text-align: left; font-size: 16px; }
+  .brand img { width: 34px; height: 34px; flex: none; }
+  header .search { order: 1; flex: 1 1 100%; margin: 0 10px; }
+  #tabs { order: 2; flex: 1 1 100%; padding: 0 6px; gap: 2px; }
+  .tab { flex: 1 1 auto; justify-content: center; flex-direction: column; gap: 2px; padding: 5px 3px; font-size: 11px; min-width: 0; position: relative; }
+  .tab svg { width: 20px; height: 20px; } .tab span { max-width: 74px; } .tab .dd { position: absolute; right: 4px; top: 4px; }
+}
