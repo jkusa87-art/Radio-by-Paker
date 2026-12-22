@@ -1,5 +1,5 @@
-## radio 1.9.7
+## radio 1.9.8
 
-Telefon w pionie: ikony języka, trybu i ustawień są w jednym poziomie z nazwą programu, a wyszukiwarka i wszystkie zakładki mieszczą się na całej szerokości ekranu.
+Okno ustawień wygląda tak samo we wszystkich programach Paker: „System”, „Jasny”, „Ciemny”, a pod nimi „Język systemu” (domyślnie) i 14 języków z flagami. Napisy nie są ucinane.
 
-Phone in portrait: the language, theme and settings icons are level with the program name; the search box and all tabs use the full width.
+The settings window now looks the same in all Paker programs: “System”, “Light”, “Dark”, then “System language” (default) and 14 languages with flags. Labels are no longer cut off.
