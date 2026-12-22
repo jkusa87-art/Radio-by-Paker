@@ -58,7 +58,8 @@ async function fixture(browser, platform, offline) {
 }
 async function verify(page,width,height,active) {
   await page.setViewportSize({width,height});
-  await page.waitForFunction(({height, active})=>{
+  // własne powtarzanie zamiast waitForFunction: przy ponownej próbie Playwright używa eval, którego strona (CSP) nie dopuszcza
+  const ready=({height, active})=>{
     const ad=document.querySelector('#paker-ad'), grid=document.querySelector('#grid'), player=document.querySelector('#player');
     const ar=ad.getBoundingClientRect(), gr=grid.getBoundingClientRect(), pr=player.getBoundingClientRect();
     const st=Array.from(grid.querySelectorAll('.st'));
@@ -68,7 +69,9 @@ async function verify(page,width,height,active) {
       && pr.height>0 && pr.bottom<=ar.top+1 && gr.bottom<=pr.top+1
       && st.length>0 && st.every(e=>e.getBoundingClientRect().bottom<=gr.bottom+1)
       && (!active || (cr && cr.height>=44 && cr.bottom<=ar.top+1));
-  },{height,active},{timeout:10000});
+  };
+  const until=Date.now()+10000;
+  while (!await page.evaluate(ready,{height,active})) { assert.ok(Date.now()<until,'layout '+width+'×'+height); await page.waitForTimeout(100); }
   console.log('Verified layout',width,height,await page.locator('#paker-ad').getAttribute('href'));
 }
 (async()=>{
