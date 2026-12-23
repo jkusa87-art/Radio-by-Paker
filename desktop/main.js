@@ -4,6 +4,7 @@
 const { app, BrowserWindow, ipcMain, Menu, shell, session, Tray, nativeImage, globalShortcut } = require('electron');
 const fs = require('fs');
 const path = require('path');
+const saveDir = require('./paker-folder')('Radio', 'Radio'); // Pobrane/Paker/<nazwa>, do zmiany w ustawieniach
 const http = require('http');
 const https = require('https');
 const { pathToFileURL } = require('url');
@@ -158,8 +159,7 @@ function recStart(url, name, hops = 0, seq = 0) {
     if (/mpegurl|m3u8/.test(ct)) { r.destroy(); return recSend({ on: false, error: 2 }); }
     if (!/^(audio\/|application\/ogg)/i.test(ct)) { r.destroy(); return recSend({ on: false, error: 1 }); }
     const ext = /aac|mp4|m4a/.test(ct) ? 'aac' : /ogg|opus|vorbis/.test(ct) ? 'ogg' : 'mp3';
-    const dir = path.join(app.getPath('music'), 'Radio by Paker');
-    try { fs.mkdirSync(dir, { recursive: true }); } catch { /* ignoruj */ }
+    const dir = saveDir();
     const d = new Date(), z = (n) => String(n).padStart(2, '0');
     const file = path.join(dir, safeName(name) + ' ' + d.getFullYear() + z(d.getMonth() + 1) + z(d.getDate()) + '-' + z(d.getHours()) + z(d.getMinutes()) + z(d.getSeconds()) + '.' + ext);
     const out = fs.createWriteStream(file, { flags: 'wx' });
@@ -302,7 +302,7 @@ else {
   safeOn('castPlay', (e, h, u, n, l, c) => authorize(u) && castPlay(String(h), String(u), String(n || ''), String(l || ''), String(c || '')));
   safeOn('castStop', (e, h) => castStop(String(h)));
   safeOn('castVolume', (e, h, v) => castVolume(String(h), v));
-  safeOn('showFile', (e, f) => { if (typeof f === 'string') { const root = path.join(app.getPath('music'), 'Radio by Paker'); const rel = path.relative(root, f); if (rel && !rel.startsWith('..') && !path.isAbsolute(rel)) shell.showItemInFolder(f); } });
+  safeOn('showFile', (e, f) => { if (typeof f === 'string') { if (/\.(mp3|aac|ogg)$/i.test(f) && path.isAbsolute(f) && fs.existsSync(f)) shell.showItemInFolder(f); } });
   safeOn('openUrl', (e, u) => { openExternal(String(u)); });
   safeOn('icyWatch', (e, u, cc) => authorize(u) && icyWatch(String(u), String(cc || '')));
   safeOn('icyStop', () => icyStop());

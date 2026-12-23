@@ -25,3 +25,4 @@ contextBridge.exposeInMainWorld('paker', {
   onCast: (cb) => { ipcRenderer.on('cast', (e, o) => cb(o || {})); },
   onIcy: (cb) => { ipcRenderer.on('icy', (e, t) => cb(String(t || ''))); },
 });
+contextBridge.exposeInMainWorld('pakerFolder', (a) => ipcRenderer.invoke('paker-folder', a));
