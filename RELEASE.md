@@ -1,9 +1,5 @@
-## radio 1.9.11
+## radio 1.9.12
 
-**Słaby zasięg w samochodzie i w podróży:**
-- Po zerwaniu połączenia radio gra z zapasu i łączy się ponownie w tle
-- Po dłuższej przerwie ta sama stacja wraca sama, bez klikania
-- Stacja włączona bez zasięgu ruszy, gdy zasięg wróci
-- Nowe ustawienie na Androidzie: „Większy zapas dźwięku” (Narzędzia → Słaby zasięg)
+Na telefonie trzymanym bokiem ekran startowy mieści się w całości i nic nie jest ucięte. Pasek na dole ma pełny napis „Zobacz na PakerSoft.com” w języku programu, a w wąskim oknie „PakerSoft.com”. Widać go także na telefonie trzymanym bokiem.
 
-**Weak signal in the car and on the move:** the radio plays from its buffer and reconnects in the background, the same station comes back by itself after a longer break, a station started without signal begins when the signal returns, and Android has a new “Larger sound buffer” setting (Tools → Weak signal).
+On a phone held sideways the start screen fits completely and nothing is cut off. The bar at the bottom now says “See on PakerSoft.com” in the program’s language, or “PakerSoft.com” in a narrow window. It also stays visible on a phone held sideways.

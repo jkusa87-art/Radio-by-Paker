@@ -284,3 +284,8 @@ html[data-theme="light"] { --acc2:#9a3412; }
   .tab { flex: 1 1 auto; justify-content: center; flex-direction: column; gap: 2px; padding: 5px 3px; font-size: 11px; min-width: 0; position: relative; }
   .tab svg { width: 20px; height: 20px; } .tab span { max-width: 74px; } .tab .dd { position: absolute; right: 4px; top: 4px; }
 }
+
+@media screen and (max-height:420px) and (orientation:landscape) {
+  #grid .empty { justify-content: safe center; padding: 6px; gap: 6px; }
+  #grid .empty img.anim.big { width: 56px; height: 56px; }
+}
