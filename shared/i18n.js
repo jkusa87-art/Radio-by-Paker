@@ -53,21 +53,6 @@
 "Önbellekteki katalog (veriler eski olabilir)",
 "缓存目录（数据可能已过时）"
 ],
-"Nieszyfrowane radio HTTP: połączenie może być podsłuchiwane lub zmieniane. Zezwolić na stacje HTTP?": [
-"Unencrypted HTTP radio: your connection may be intercepted or modified. Allow HTTP stations?",
-"Unverschlüsseltes HTTP-Radio: Die Verbindung kann abgehört oder verändert werden. HTTP-Sender erlauben?",
-"Radio HTTP non chiffrée : la connexion peut être interceptée ou modifiée. Autoriser les stations HTTP ?",
-"Radio HTTP sin cifrar: la conexión puede interceptarse o modificarse. ¿Permitir emisoras HTTP?",
-"Radio HTTP non cifrata: la connessione può essere intercettata o modificata. Consentire stazioni HTTP?",
-"Rádio HTTP sem cifragem: a ligação pode ser intercetada ou modificada. Permitir estações HTTP?",
-"Onversleutelde HTTP-radio: de verbinding kan worden onderschept of gewijzigd. HTTP-zenders toestaan?",
-"Nešifrované HTTP rádio: připojení může být odposloucháváno nebo měněno. Povolit HTTP stanice?",
-"Nešifrované HTTP rádio: pripojenie môže byť odpočúvané alebo menené. Povoliť HTTP stanice?",
-"Незашифроване HTTP-радіо: з’єднання може бути перехоплено або змінено. Дозволити HTTP-станції?",
-"Незашифрованное HTTP-радио: соединение может быть перехвачено или изменено. Разрешить HTTP-станции?",
-"Şifrelenmemiş HTTP radyo: bağlantı dinlenebilir veya değiştirilebilir. HTTP istasyonlarına izin verilsin mi?",
-"未加密的 HTTP 广播：连接可能被窃听或篡改。允许 HTTP 电台吗？"
-],
 "Stacja nie odpowiada. Spróbuj innej.": [
 "The station is not responding. Try another one.",
 "Der Sender antwortet nicht. Versuchen Sie einen anderen.",

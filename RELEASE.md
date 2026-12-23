@@ -1,5 +1,5 @@
-## radio 1.9.9
+## radio 1.9.10
 
-**Jeden folder na pliki.** Program domyślnie zapisuje w `Pulpit\Paker\Radio` (na telefonie `Pobrane/Paker/Radio`). Inny folder wybierzesz w ustawieniach. Pliki zapisane wcześniej zostają tam, gdzie są.
+**Bez pytania o HTTP.** Na telefonie i na ekranie w samochodzie stacje bez szyfrowania grają od razu, tak jak na komputerze. Możesz je wyłączyć w ustawieniach.
 
-**One folder for your files.** The program saves to `Desktop\Paker\Radio` (on a phone `Downloads/Paker/Radio`) by default. You can choose another folder in the settings. Files saved earlier stay where they are.
+**No more HTTP question.** On phones and car screens, unencrypted stations play straight away, as on the computer. You can turn them off in the settings.

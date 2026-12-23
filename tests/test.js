@@ -32,7 +32,8 @@ assert.strictEqual(I.translator('en')('Strona {a} z {b}', { a: 1, b: 3 }), 'Page
 assert.equal(C.httpEnabled(true, false, undefined), true);
 assert.equal(C.httpEnabled(true, false, false), false);
 assert.equal(C.httpEnabled(true, false, true), true);
-assert.equal(C.httpEnabled(false, true, undefined), false);
+assert.equal(C.httpEnabled(false, true, undefined), true);
+assert.equal(C.httpEnabled(false, true, false), false);
 assert.equal(C.httpEnabled(false, true, true), true);
 assert.equal(C.httpEnabled(false, false, true), false);
 console.log('testy OK');

@@ -20,7 +20,7 @@
   }
 
   // Desktop radio accepts explicitly selected public HTTP streams by default; keep an explicit opt-out.
-  const httpEnabled = (desktop, android, saved) => (desktop || android) && (saved === undefined ? desktop : saved === true);
+  const httpEnabled = (desktop, android, saved) => (desktop || android) && saved !== false;
 
   const clean = (s) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
 
