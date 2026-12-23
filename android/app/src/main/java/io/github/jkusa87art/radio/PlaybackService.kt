@@ -37,6 +37,24 @@ class PlaybackService : MediaLibraryService() {
         @Volatile var audioSession: Int = 0
         private val timer = android.os.Handler(android.os.Looper.getMainLooper())
         private var stopPlayback: (() -> Unit)? = null
+        /** Trwa ponowne łączenie: program pokazuje to zamiast błędu. */
+        val reconnecting: Boolean get() = recovery?.active == true
+        private var recovery: Recovery? = null
+
+        /** Odtwarzacz odporny na słaby zasięg: gra z zapasu, a strumień w tle łączy się ponownie. */
+        internal fun buildPlayer(ctx: android.content.Context, reserveMs: () -> Int): ExoPlayer {
+            val http = DefaultHttpDataSource.Factory()
+                .setUserAgent("RadioByPaker/" + (try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName } catch (e: Exception) { "1" }))
+                .setAllowCrossProtocolRedirects(false)
+                .setConnectTimeoutMs(10_000).setReadTimeoutMs(10_000)
+            return ExoPlayer.Builder(ctx)
+                .setMediaSourceFactory(DefaultMediaSourceFactory(ctx).setDataSourceFactory(LiveDataSource.Factory(http, reserveMs)))
+                .setLoadControl(androidx.media3.exoplayer.DefaultLoadControl.Builder().setBufferDurationsMs(120_000, 240_000, 2_500, 6_000).build())
+                .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true)
+                .setHandleAudioBecomingNoisy(true)
+                .setWakeMode(C.WAKE_MODE_NETWORK)
+                .build()
+        }
         fun sleepTimer(ms: Long) {
             timer.post {
                 timer.removeCallbacksAndMessages(null)
@@ -113,17 +131,9 @@ class PlaybackService : MediaLibraryService() {
 
     override fun onCreate() {
         super.onCreate()
-        val http = DefaultHttpDataSource.Factory()
-            .setUserAgent("RadioByPaker/" + (try { packageManager.getPackageInfo(packageName, 0).versionName } catch (e: Exception) { "1" }))
-            .setAllowCrossProtocolRedirects(false)
-            .setConnectTimeoutMs(15000).setReadTimeoutMs(30000)
-        val player = ExoPlayer.Builder(this)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(this).setDataSourceFactory(http))
-            .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true)
-            .setHandleAudioBecomingNoisy(true)
-            .setWakeMode(C.WAKE_MODE_NETWORK)
-            .build()
+        val player = buildPlayer(this) { getSharedPreferences("radio", 0).getInt("reserve", 0) }
         basePlayer = player
+        recovery = Recovery(player) { online() }.also { player.addListener(it) }
         stopPlayback = { player.stop() }
         audioSession = player.audioSessionId
         player.addAnalyticsListener(object : androidx.media3.exoplayer.analytics.AnalyticsListener {
@@ -146,6 +156,9 @@ class PlaybackService : MediaLibraryService() {
         session = MediaLibrarySession.Builder(this, stepper, libCallback).setSessionActivity(open).build()
     }
 
+    @Suppress("DEPRECATION")
+    private fun online(): Boolean = try { (getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager).activeNetworkInfo?.isConnected == true } catch (e: Exception) { true }
+
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session
 
     override fun onTaskRemoved(rootIntent: Intent?) {
@@ -155,6 +168,7 @@ class PlaybackService : MediaLibraryService() {
 
     override fun onDestroy() {
         timer.removeCallbacksAndMessages(null); stopPlayback = null
+        recovery?.release(); recovery = null
         session?.run { player.release(); release() }
         basePlayer = null; audioSession = 0
         session = null

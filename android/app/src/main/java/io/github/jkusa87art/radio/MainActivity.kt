@@ -156,12 +156,13 @@ class MainActivity : Activity() {
             val t = md.title?.toString() ?: ""
             emitTitle(if (t == stationName) "" else t)
         }
-        override fun onPlayerError(error: PlaybackException) { emit("error") }
+        override fun onPlayerError(error: PlaybackException) { emit(if (PlaybackService.reconnecting) "reconnect" else "error") }
     }
 
     private fun emitState(p: Player) {
         val st = when {
             p.isPlaying -> "playing"
+            PlaybackService.reconnecting && p.playWhenReady -> "reconnect"
             p.playbackState == Player.STATE_BUFFERING && p.playWhenReady -> "buffering"
             p.playbackState == Player.STATE_ENDED -> "ended"
             p.playbackState == Player.STATE_IDLE -> "idle"
@@ -231,6 +232,8 @@ class MainActivity : Activity() {
         @JavascriptInterface fun setHttpAllowed(allow: Boolean) {
             getSharedPreferences("radio", Context.MODE_PRIVATE).edit().putBoolean("allowHttp", allow).apply()
         }
+        /** Większy zapas dźwięku na słaby zasięg, w milisekundach; działa od następnego włączenia stacji. */
+        @JavascriptInterface fun setReserve(ms: Int) { getSharedPreferences("radio", Context.MODE_PRIVATE).edit().putInt("reserve", ms.coerceIn(0, 60_000)).apply() }
         @JavascriptInterface fun play(url: String, name: String, logo: String, json: String) {
             if (!StreamPolicy.allowed(url, getSharedPreferences("radio", Context.MODE_PRIVATE).getBoolean("allowHttp", false)) || json.length > 65536) { emit("error"); return }
             PlaybackService.stationJson = json

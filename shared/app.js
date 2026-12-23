@@ -12,7 +12,7 @@
     get(k, d) { try { const v = localStorage.getItem('paker-radio-' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem('paker-radio-' + k, JSON.stringify(v)); } catch (e) { /* brak miejsca */ } if (k === 'favs' || k === 'recent') { if (A && A.lists) { try { A.lists(k, JSON.stringify(v.slice(0, 60).map((x) => ({ id: x.id, name: x.name, url: x.url, logo: x.logo || '', cc: x.cc || '' })))); } catch (e) { /* ignoruj */ } } if (store.onChange) store.onChange(); } },
   };
-  const VERSION = (D && D.version && D.version()) || (A && A.version && A.version()) || '1.9.10';
+  const VERSION = (D && D.version && D.version()) || (A && A.version && A.version()) || '1.9.11';
   const REPO = 'jkusa87-art/Radio-by-Paker';
   const SITE = 'https://jkusa87-art.github.io/';
   if (android) document.documentElement.classList.add('and');
@@ -165,18 +165,29 @@
 
   /* ====================== odtwarzacz ====================== */
   const audio = android ? null : new Audio();
-  let hls = null, titleTimer = null, retried = false, playSeq = 0, titleSeq = 0, active = false;
+  let hls = null, titleTimer = null, retried = false, weak = false, heard = false, tries = 0, sinceLost = 0, againT = 0, stallT = 0, playSeq = 0, titleSeq = 0, active = false;
   let allowHttp = C.httpEnabled(desktop, android, store.get('allowHttpStreams', undefined));
   if (A && A.setHttpAllowed) A.setHttpAllowed(allowHttp);
   if (audio) {
     audio.preload = 'none';
     if (desktop) audio.crossOrigin = 'anonymous';
     audio.volume = volume;
-    audio.addEventListener('playing', () => { playing = true; buffering = false; retried = false; renderPlayer(); });
-    audio.addEventListener('waiting', () => { buffering = true; renderPlayer(); });
+    audio.addEventListener('playing', () => { okNow(); renderPlayer(); });
+    audio.addEventListener('waiting', () => { if (heard) { playing = false; weak = true; } buffering = true; renderPlayer(); clearTimeout(stallT); stallT = setTimeout(() => { if (active && heard && buffering) reconnect(); }, 15000); });
+    audio.addEventListener('ended', () => { if (active && heard) reconnect(); });
     audio.addEventListener('pause', () => { if (!audio.ended) { playing = false; buffering = false; renderPlayer(); } });
     audio.addEventListener('error', () => onError());
   }
+  /* Słaby zasięg: stacja, która już grała, wraca sama. Na Androidzie robi to usługa odtwarzania, tu komputer i przeglądarka. */
+  function okNow() { playing = true; buffering = false; retried = false; weak = false; heard = true; tries = 0; sinceLost = 0; clearTimeout(againT); clearTimeout(stallT); }
+  function calm() { weak = false; heard = false; tries = 0; sinceLost = 0; clearTimeout(againT); clearTimeout(stallT); }
+  function reconnect() {
+    clearTimeout(stallT); clearTimeout(againT); if (!cur || !active) return; if (!sinceLost) sinceLost = Date.now();
+    if (Date.now() - sinceLost > 30 * 60000) { stop(); toast(T('Stacja nie odpowiada. Spróbuj innej.')); return; }
+    playing = false; buffering = true; weak = true; renderPlayer(); const seq = playSeq;
+    againT = setTimeout(() => { if (seq === playSeq && active && cur) { start(cur.url); stallT = setTimeout(() => { if (active && buffering) reconnect(); }, 15000); } }, Math.min(10000, 1000 + 1500 * tries++));
+  }
+  window.addEventListener('online', () => { if (weak && !android && active) { tries = 0; reconnect(); } });
   function stopAudio() {
     if (hls) { try { hls.destroy(); } catch (e) { /* ignoruj */ } hls = null; }
     if (audio) { audio.pause(); audio.removeAttribute('src'); try { audio.load(); } catch (e) { /* ignoruj */ } }
@@ -195,7 +206,7 @@
     stopTitle(); if (desktop && D.tsStop) D.tsStop();
     if (android) A.stop(); else stopAudio();
     cur = Object.assign({}, s); store.set('current', cur);
-    nowTitle = ''; playing = false; buffering = true; retried = false;
+    calm(); nowTitle = ''; playing = false; buffering = true; retried = false;
     recent = [cur].concat(recent.filter((x) => x.id !== cur.id)).slice(0, 12); store.set('recent', recent);
     renderPlayer(); markPlaying();
     const url = await freshUrl(cur);
@@ -247,6 +258,7 @@
   }
   async function onError() {
     if (!cur || !active) return;
+    if (!android && !castTo && heard) { reconnect(); return; }
     const seq = playSeq;
     if (!retried && !cur.custom) {
       retried = true;
@@ -260,7 +272,7 @@
     toast(T('Stacja nie odpowiada. Spróbuj innej.'));
   }
   function stop() {
-    active = false; playSeq++;
+    active = false; playSeq++; calm();
     if (desktop && D.streamStop) D.streamStop();
     tsSeq++; tsPaused = 0; tsBehind = 0; if (desktop && D.tsStop) D.tsStop();
     if (castTo) D.castStop(castTo.host);
@@ -320,8 +332,9 @@
   /* zdarzenia z Androida */
   window.Radio = {
     onPlayer(state) {
-      if (state === 'playing') { active = true; playing = true; buffering = false; retried = false; }
-      else if (state === 'buffering') { buffering = true; }
+      if (state === 'playing') { active = true; okNow(); }
+      else if (state === 'buffering') { if (heard) { weak = true; playing = false; } buffering = true; }
+      else if (state === 'reconnect') { active = true; weak = true; playing = false; buffering = true; }
       else if (state === 'paused' || state === 'idle' || state === 'ended') { playing = false; buffering = false; }
       else if (state === 'error') { onError(); return; }
       renderPlayer(); markPlaying();
@@ -629,7 +642,7 @@
     const p = $('#player');
     if (!cur) { p.innerHTML = `<div class="idle">${ICO.play}<span>${T('Wybierz stację, aby słuchać.')}</span></div><div class="side"><button type="button" id="tl" class="ic" title="${esc(T('Narzędzia'))}">${ICO.tune}</button></div>`; $('#tl').onclick = toolsDlg; return; }
     const fav = favSet().has(cur.id);
-    const state = buffering && !playing ? T('Łączenie…') : playing ? (nowTitle ? (titleAt && Date.now() - titleAt > 90000 ? T('Ostatni znany tytuł') : T('Teraz gra')) : T('Na żywo')) : '';
+    const state = buffering && !playing ? T(weak ? 'Słaby zasięg, łączę ponownie…' : 'Łączenie…') : playing ? (nowTitle ? (titleAt && Date.now() - titleAt > 90000 ? T('Ostatni znany tytuł') : T('Teraz gra')) : T('Na żywo')) : '';
     p.innerHTML = `
       ${logo(cur, 'big')}
       <div class="now"><b>${esc(cur.name)}</b><span class="np${nowTitle ? ' t' : ''}">${state ? `<i class="st8${playing ? ' on' : ''}">${esc(state)}</i>` : ''}${esc(nowTitle || sub(cur))}</span></div>
@@ -840,6 +853,7 @@
       <div class="row">${cur && cur.tags && cur.tags[0] ? `<button type="button" class="btn s" id="sm">${T('Podobne stacje')}</button>` : ''}<button type="button" class="btn s" id="ro">${reorder ? T('Zakończ zmianę kolejności') : T('Zmień kolejność ulubionych')}</button></div>
       <h4>${T('Historia utworów')}</h4>
       <div class="hist">${hist.length ? hist.slice(0, 30).map((h, i) => `<div class="hi"><span class="ht">${hhmm(h.t)}</span><span class="hn"><b>${esc(h.title)}</b><i>${esc(h.n)}</i></span><button type="button" class="ic" data-yt="${i}" title="${esc(T('Szukaj w YouTube'))}">${ICO.search}</button><button type="button" class="ic" data-cp="${i}" title="${esc(T('Kopiuj tytuł'))}">${ICO.copy}</button></div>`).join('') : `<p class="mut">${T('Brak historii – utwory pojawią się tu, gdy stacja poda tytuł.')}</p>`}</div>
+      ${android && A.setReserve ? `<h4>${T('Słaby zasięg')}</h4><label class="row"><input type="checkbox" id="rsv"${store.get('reserve', false) ? ' checked' : ''}> ${T('Większy zapas dźwięku (stacja włącza się kilka sekund dłużej)')}</label>` : ''}
       <h4>${T('Własny strumień')}</h4>
       <label class="row"><input type="checkbox" id="allow-http"> Zezwalaj na nieszyfrowane stacje HTTP</label><div class="row"><input id="cn" placeholder="${esc(T('Nazwa stacji'))}"><input id="cu" placeholder="https://…"><button type="button" class="btn s" id="ca">${T('Dodaj do ulubionych')}</button></div>
       <h4>${T('Synchronizacja')}</h4>
@@ -873,6 +887,7 @@
     $('#fl').onchange = applyF; $('#fb').onchange = applyF;
     const sm = $('#sm'); if (sm) sm.onclick = () => { tag = cur.tags[0]; view = 'world'; page = 0; closeDialog(); renderTabs(); load(false); };
     $('#ro').onclick = () => { reorder = !reorder; closeDialog(); if (reorder) { view = 'fav'; page = 0; items = favs.slice(); renderTabs(); toast(T('Strzałkami na stacjach zmienisz kolejność ulubionych.')); } render(); };
+    const rv = $('#rsv'); if (rv) rv.onchange = () => { store.set('reserve', rv.checked); A.setReserve(rv.checked ? 20000 : 0); if (cur && (playing || buffering)) play(cur); };
     const ah = $('#allow-http'); if (ah) {
       ah.parentElement.hidden = web; ah.checked = allowHttp;
       ah.parentElement.lastChild.textContent = ' ' + T('Zezwalaj na nieszyfrowane stacje HTTP');

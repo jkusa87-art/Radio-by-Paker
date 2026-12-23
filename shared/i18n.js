@@ -473,21 +473,6 @@
 "Dinlemek için bir istasyon seçin.",
 "选择一个电台开始收听。"
 ],
-"Łączenie…": [
-"Connecting…",
-"Verbinde…",
-"Connexion…",
-"Conectando…",
-"Connessione…",
-"A ligar…",
-"Verbinden…",
-"Připojování…",
-"Pripája sa…",
-"З’єднання…",
-"Подключение…",
-"Bağlanıyor…",
-"正在连接…"
-],
 "Teraz gra": [
 "Now playing",
 "Läuft gerade",
@@ -1867,6 +1852,36 @@
 "Подходящих жанров нет.",
 "Eşleşen tür yok.",
 "没有匹配的流派。"
+],
+"Słaby zasięg": [
+"Weak signal",
+"Schwaches Netz",
+"Signal faible",
+"Señal débil",
+"Segnale debole",
+"Sinal fraco",
+"Zwak signaal",
+"Slabý signál",
+"Slabý signál",
+"Слабкий сигнал",
+"Слабый сигнал",
+"Zayıf sinyal",
+"信号弱"
+],
+"Większy zapas dźwięku (stacja włącza się kilka sekund dłużej)": [
+"Larger sound buffer (the station takes a few seconds longer to start)",
+"Größerer Tonpuffer (der Sender startet einige Sekunden später)",
+"Tampon audio plus grand (la station démarre quelques secondes plus tard)",
+"Mayor reserva de audio (la emisora tarda unos segundos más en empezar)",
+"Riserva audio più ampia (la stazione parte qualche secondo dopo)",
+"Maior reserva de áudio (a estação demora mais alguns segundos a começar)",
+"Grotere geluidsbuffer (de zender start enkele seconden later)",
+"Větší zásoba zvuku (stanice se spustí o několik sekund později)",
+"Väčšia zásoba zvuku (stanica sa spustí o niekoľko sekúnd neskôr)",
+"Більший запас звуку (станція вмикається на кілька секунд довше)",
+"Больший запас звука (станция включается на несколько секунд дольше)",
+"Daha büyük ses arabelleği (istasyon birkaç saniye geç başlar)",
+"更大的声音缓冲（电台启动会晚几秒）"
 ]
 };
   function pick(saved, system) {
