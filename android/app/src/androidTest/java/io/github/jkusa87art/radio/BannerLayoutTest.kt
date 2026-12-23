@@ -40,7 +40,7 @@ class BannerLayoutTest {
             for (landscape in listOf(false,true,false)) {
                 scenario.onActivity { it.requestedOrientation = if (landscape) ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }
                 expect(scenario,if(landscape) "innerWidth>innerHeight" else "innerHeight>innerWidth","Orientation changed")
-                expect(scenario,"""(()=>{const a=document.querySelector('#paker-ad'),p=document.querySelector('#player'),g=document.querySelector('#grid'); if(!a||!p||!g||a.hidden||getComputedStyle(a).display==='none')return false; const ar=a.getBoundingClientRect(),pr=p.getBoundingClientRect(),gr=g.getBoundingClientRect();return Math.abs(ar.height-(innerHeight<=420?36:48))<1 && ar.bottom<=innerHeight+1 && pr.height>0 && pr.bottom<=ar.top+1 && gr.bottom<=pr.top+1 && a.href.includes('?app=')&&!a.href.endsWith('app=radio');})()""","Visible banner and no overlap")
+                expect(scenario,"""(()=>{const a=document.querySelector('#paker-ad'),p=document.querySelector('#player'),g=document.querySelector('#grid'); if(!a||!p||!g||a.hidden||getComputedStyle(a).display==='none')return false; const ar=a.getBoundingClientRect(),pr=p.getBoundingClientRect(),gr=g.getBoundingClientRect();return Math.abs(ar.height-(innerHeight<=420&&innerWidth>=560?32:48))<1 && ar.bottom<=innerHeight+1 && pr.height>0 && pr.bottom<=ar.top+1 && gr.bottom<=pr.top+1 && a.href.includes('?app=')&&!a.href.endsWith('app=radio');})()""","Visible banner and no overlap")
             }
         }
     }

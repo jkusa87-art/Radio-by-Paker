@@ -65,7 +65,7 @@ async function verify(page,width,height,active) {
     const st=Array.from(grid.querySelectorAll('.st'));
     const control=player.querySelector('#pl');
     const cr=control?.getBoundingClientRect();
-    return Math.abs(ar.height-(height<=420?36:48))<1 && ar.bottom<=innerHeight+1
+    return Math.abs(ar.height-(height<=420?32:48))<1 && ar.bottom<=innerHeight+1
       && pr.height>0 && pr.bottom<=ar.top+1 && gr.bottom<=pr.top+1
       && st.length>0 && st.every(e=>e.getBoundingClientRect().bottom<=gr.bottom+1)
       && (!active || (cr && cr.height>=44 && cr.bottom<=ar.top+1));
