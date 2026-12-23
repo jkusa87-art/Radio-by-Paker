@@ -208,7 +208,12 @@ jobs:
         with: {name: android-layout-results, path: android/app/build/reports/androidTests/connected, if-no-files-found: warn}
   publish:
     needs: [version, desktop-linux, desktop-windows, desktop-mac, android, browser-layout, android-layout]
-    if: needs.version.outputs.release == 'true' && github.event_name != 'pull_request'
+    # Gdy GitHub nie przydzieli komputera Mac (zadanie anulowane), wydanie nie czeka: dla macOS zostają pliki z poprzedniej wersji.
+    if: >-
+      always() && needs.version.outputs.release == 'true' && github.event_name != 'pull_request' &&
+      needs.desktop-linux.result == 'success' && needs.desktop-windows.result == 'success' && needs.android.result == 'success' &&
+      needs.browser-layout.result == 'success' && needs.android-layout.result == 'success' &&
+      (needs.desktop-mac.result == 'success' || needs.desktop-mac.result == 'cancelled')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -221,6 +226,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: android, path: dist }
       - uses: actions/download-artifact@v4
+        if: needs.desktop-mac.result == 'success'
         with: { name: macos, path: dist }
       - name: Publish complete release
         env:
@@ -237,6 +243,10 @@ jobs:
           existing=$(git ls-remote origin "refs/tags/$tag^{}" | cut -f1)
           if [[ -z "$existing" ]]; then existing=$(git ls-remote origin "refs/tags/$tag" | cut -f1); fi
           [[ -z "$existing" || "$existing" == "$GITHUB_SHA" ]]
+          if [[ ! -f dist/Radio-macOS-AppleSilicon.dmg ]]; then
+            gh release download "$previous" --dir dist --pattern 'Radio-macOS-*.dmg'
+            printf '\nmacOS: w tym wydaniu są pliki z wersji %s. / macOS: this release carries the files from version %s.\n' "${previous#v}" "${previous#v}" >> RELEASE.md
+          fi
           (cd dist && sha256sum Radio-Windows.exe Radio-Setup-"$VERSION".exe Radio-Android.apk Radio-Linux.AppImage Radio-macOS-AppleSilicon.dmg Radio-macOS-Intel.dmg > SHA256SUMS.txt)
           gh release create "$tag" --target "$GITHUB_SHA" --draft --title "Radio by Paker $tag" --notes-file RELEASE.md dist/*
           gh release edit "$tag" --draft=false --latest

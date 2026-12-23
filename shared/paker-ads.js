@@ -22,6 +22,8 @@
   var store_ = /PakerPlay/.test(ua); /* wydanie ze Sklepu Google Play: tylko pozycje dostępne w Sklepie */
   /* język strony (14 języków), a gdy go nie ma na liście – angielski */
   var SEE = { pl: 'Zobacz', en: 'Open', de: 'Ansehen', fr: 'Voir', es: 'Ver', it: 'Vedi', pt: 'Ver', nl: 'Bekijken', cs: 'Zobrazit', sk: 'Zobraziť', uk: 'Переглянути', ru: 'Открыть', tr: 'Gör', zh: '查看' };
+  /* szeroki pasek: „Zobacz na PakerSoft.com”; na wąskim zostaje samo „Zobacz” */
+  var SEE_AT = { pl: 'Zobacz na PakerSoft.com', en: 'See on PakerSoft.com', de: 'Auf PakerSoft.com ansehen', fr: 'Voir sur PakerSoft.com', es: 'Ver en PakerSoft.com', it: 'Vedi su PakerSoft.com', pt: 'Ver em PakerSoft.com', nl: 'Bekijk op PakerSoft.com', cs: 'Zobrazit na PakerSoft.com', sk: 'Zobraziť na PakerSoft.com', uk: 'Переглянути на PakerSoft.com', ru: 'Открыть на PakerSoft.com', tr: 'PakerSoft.com’da gör', zh: '在 PakerSoft.com 查看' };
   var lang = function () { var l = (document.documentElement.lang || 'en').toLowerCase().split(/[-_]/)[0]; return SEE[l] ? l : 'en'; };
   var tx = function (v) { return !v ? '' : typeof v === 'string' ? v : v[lang()] || v.en || v.pl || ''; };
   var https = function (u) { return /^https:\/\//.test(u || '') ? u : ''; };
@@ -184,9 +186,15 @@
     pic.src = wide;
     bar.appendChild(pic);
   }
-  function update() { render(); feedback(); }
+  /* dłuższy napis tylko wtedy, gdy nic się przez niego nie skraca */
+  function fit() {
+    var em = bar.querySelector('em'); if (!em) return; em.textContent = SEE_AT[lang()];
+    var cut = innerWidth <= 640 || bar.scrollWidth > bar.clientWidth + 1; bar.querySelectorAll('b,span').forEach(function (e) { if (e.offsetWidth && e.scrollWidth > e.clientWidth + 1) cut = true; });
+    if (cut) em.textContent = SEE[lang()];
+  }
+  function update() { render(); feedback(); fit(); }
   update();
-  window.addEventListener('resize', feedback);
+  window.addEventListener('resize', function () { feedback(); fit(); });
   css.addEventListener('load', feedback); /* arkusz może dojść później */
   var watch = new MutationObserver(update);
   watch.observe(document.documentElement, { attributes: true, attributeFilter: ['lang', 'data-theme', 'class'] });
