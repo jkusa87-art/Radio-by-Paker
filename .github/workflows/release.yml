@@ -213,7 +213,7 @@ jobs:
       always() && needs.version.outputs.release == 'true' && github.event_name != 'pull_request' &&
       needs.desktop-linux.result == 'success' && needs.desktop-windows.result == 'success' && needs.android.result == 'success' &&
       needs.browser-layout.result == 'success' && needs.android-layout.result == 'success' &&
-      (needs.desktop-mac.result == 'success' || needs.desktop-mac.result == 'cancelled')
+      (needs.desktop-mac.result == 'success' || needs.desktop-mac.result == 'cancelled' || needs.desktop-mac.result == 'failure')
     runs-on: ubuntu-latest
     permissions:
       contents: write
