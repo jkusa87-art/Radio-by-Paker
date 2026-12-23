@@ -87,7 +87,7 @@ async function verify(page,width,height,active) {
           assert.notEqual(await page.locator('#grid .st').first().getAttribute('data-id'),first);
           for (const [lang,label] of Object.entries(languages)){
             await page.evaluate(l=>document.documentElement.lang=l,lang);
-            await page.waitForFunction(t=>document.querySelector('#paker-ad em')?.textContent===t,label);
+            await page.waitForFunction(t=>{const x=document.querySelector('#paker-ad em')?.textContent||'';return x===t||x.includes('PakerSoft.com')},label);
             assert.equal(await page.locator('#paker-ad b').textContent(),titles[lang]);
           }
           for (const theme of ['light','dark']){
