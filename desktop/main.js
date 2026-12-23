@@ -4,7 +4,7 @@
 const { app, BrowserWindow, ipcMain, Menu, shell, session, Tray, nativeImage, globalShortcut } = require('electron');
 const fs = require('fs');
 const path = require('path');
-const saveDir = require('./paker-folder')('Radio', 'Radio'); // Pobrane/Paker/<nazwa>, do zmiany w ustawieniach
+const saveDir = require('./paker-folder')('Radio', 'Radio'); // Pulpit/Paker/<nazwa>, do zmiany w ustawieniach
 const http = require('http');
 const https = require('https');
 const { pathToFileURL } = require('url');
