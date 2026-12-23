@@ -37,7 +37,7 @@ const electron = { app, BrowserWindow: Window, Tray, ipcMain: { on() {}, handle(
   session: { defaultSession: session }, nativeImage: { createFromPath: () => ({ isEmpty: () => true }) },
   globalShortcut: { register() {}, unregisterAll() { unregistered = true; } },
 };
-const context = { require: n => n === 'electron' ? electron : realRequire(n), __dirname: path.dirname(entry), process, console, setTimeout, clearTimeout, setInterval, clearInterval, URL, Buffer };
+const context = { require: n => n === 'electron' ? electron : n === './paker-folder' ? () => () => '/tmp' : realRequire(n), __dirname: path.dirname(entry), process, console, setTimeout, clearTimeout, setInterval, clearInterval, URL, Buffer };
 vm.runInNewContext(fs.readFileSync(entry, 'utf8'), context, { filename: entry });
 (async () => {
   await Promise.resolve();
