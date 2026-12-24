@@ -19,7 +19,7 @@ class BannerLayoutTest {
         var result = ""
         scenario.onActivity { activity ->
             val root = activity.findViewById<ViewGroup>(android.R.id.content)
-            val web = root.getChildAt(0) as WebView
+            val web = findWeb(root)
             web.evaluateJavascript(script) { result = it; latch.countDown() }
         }
         assertTrue("JS callback timeout", latch.await(10, TimeUnit.SECONDS))
@@ -43,5 +43,12 @@ class BannerLayoutTest {
                 expect(scenario,"""(()=>{const a=document.querySelector('#paker-ad'),p=document.querySelector('#player'),g=document.querySelector('#grid'); if(!a||!p||!g||a.hidden||getComputedStyle(a).display==='none')return false; const ar=a.getBoundingClientRect(),pr=p.getBoundingClientRect(),gr=g.getBoundingClientRect();return Math.abs(ar.height-(innerHeight<=420&&innerWidth>=560?32:48))<1 && ar.bottom<=innerHeight+1 && pr.height>0 && pr.bottom<=ar.top+1 && gr.bottom<=pr.top+1 && a.href.includes('?app=')&&!a.href.endsWith('app=radio');})()""","Visible banner and no overlap")
             }
         }
+    }
+
+    /** Strona jest w dodatkowej warstwie, która rysuje tło pod wycięciem aparatu. */
+    private fun findWeb(v: android.view.View): WebView {
+        if (v is WebView) return v
+        for (i in 0 until (v as android.view.ViewGroup).childCount) { val c = v.getChildAt(i); if (c is WebView) return c; if (c is android.view.ViewGroup) return findWeb(c) }
+        error("Brak WebView")
     }
 }

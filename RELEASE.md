@@ -1,5 +1,5 @@
-## radio 1.9.13
+## radio 1.9.14
 
-Na telefonie trzymanym bokiem u góry jest jedna cienka belka z logo, nazwą i ustawieniami, a pod nią ekran w dwóch kolumnach.
+Jedna górna i dolna belka we wszystkich programach: logo, nazwa z „by Paker” i ustawienia; menu jest pod belką, a dolna belka zawsze ma ikonę programu.
 
-On a phone held sideways there is one slim bar with the logo, name and settings at the top, and the screen below it is split into two columns.
+One top and bottom bar in all programs: logo, name with "by Paker" and settings; the menu is below the bar, and the bottom bar always shows the program icon.
