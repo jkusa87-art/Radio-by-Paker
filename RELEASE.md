@@ -1,4 +1,4 @@
-## radio 1.9.16
+## radio 1.9.17
 
 Android: pas przy aparacie, pasek stanu i przyciski systemu zawsze mają kolor programu, także po zmianie trybu jasny / ciemny.
 
