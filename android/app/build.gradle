@@ -6,7 +6,7 @@ android {
         applicationId 'io.github.jkusa87art.radio'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         minSdk 21
-        targetSdk 34
+        targetSdk 35
         // wersja z tagu wydania (np. v1.0.1 -> 1.0.1 / 10001)
         versionName((project.findProperty('verName') ?: '1.9.14') as String)
         versionCode((project.findProperty('verCode') ?: '10914') as Integer)
