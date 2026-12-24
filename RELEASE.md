@@ -1,5 +1,5 @@
-## radio 1.9.12
+## radio 1.9.13
 
-Na telefonie trzymanym bokiem ekran startowy mieści się w całości i nic nie jest ucięte. Pasek na dole ma pełny napis „Zobacz na PakerSoft.com” w języku programu, a w wąskim oknie „PakerSoft.com”. Widać go także na telefonie trzymanym bokiem.
+Na telefonie trzymanym bokiem u góry jest jedna cienka belka z logo, nazwą i ustawieniami, a pod nią ekran w dwóch kolumnach.
 
-On a phone held sideways the start screen fits completely and nothing is cut off. The bar at the bottom now says “See on PakerSoft.com” in the program’s language, or “PakerSoft.com” in a narrow window. It also stays visible on a phone held sideways.
+On a phone held sideways there is one slim bar with the logo, name and settings at the top, and the screen below it is split into two columns.

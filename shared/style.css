@@ -289,3 +289,19 @@ html[data-theme="light"] { --acc2:#9a3412; }
   #grid .empty { justify-content: safe center; padding: 6px; gap: 6px; }
   #grid .empty img.anim.big { width: 56px; height: 56px; }
 }
+/* >>> telefon trzymany bokiem – standard Paker, wspolne/poziom.py */
+@media (orientation: landscape) and (max-height: 480px) and (min-width: 560px) {
+  header { height: 44px !important; min-height: 0 !important; padding-top: 0 !important; padding-bottom: 0 !important; padding-left: 10px !important; flex-wrap: nowrap !important; gap: 9px; align-items: center; }
+  header img.logo { width: 30px !important; height: 30px !important; flex: none; }
+  header h1 { font-size: 15px !important; line-height: 1.2 !important; margin: 0 !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  header small, header .brand p { font-size: 11px !important; line-height: 1.2 !important; margin: 0 !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  header > div:not(.sp):not(#paker-bar) { min-width: 0; }
+  .foot { display: none !important; }
+
+  #splash:not([hidden]):has(.langs) { display: grid !important; grid-template-columns: 220px minmax(0, 1fr); grid-template-rows: 1fr 1fr; column-gap: 24px; row-gap: 4px; padding: 10px 24px !important; overflow-y: auto; }
+  #splash:has(.langs) img { grid-row: 1; width: 96px !important; height: 96px !important; align-self: end; justify-self: center; } #splash:has(.langs) h2 { grid-row: 2; align-self: start; margin: 0; font-size: 19px; text-align: center; }
+  #splash .langs { grid-column: 2; grid-row: 1 / 3; align-self: center; width: 100% !important; margin: 0; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 8px; } #splash .langs .lb { min-width: 0; padding-left: 6px; padding-right: 6px; }
+  header .brand { flex: none !important; min-height: 0 !important; padding: 0 !important; margin: 0 !important; order: 0; } header .brand span { display: block; font-size: 15px; white-space: nowrap !important; } header .brand img { width: 30px; height: 30px; }
+  header #tabs { order: 1; flex: 0 1 auto !important; width: auto !important; min-width: 0; margin: 0 !important; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } header #tabs .tab { padding: 7px 8px; } header .search { order: 2; flex: 1 1 110px !important; min-width: 90px; width: auto !important; margin: 0 !important; height: 34px; }
+}
+/* <<< telefon trzymany bokiem */
