@@ -96,7 +96,7 @@ class MainActivity : Activity() {
         }
         web = WebView(this)
         web.setBackgroundColor(Color.parseColor(if (dark) "#0D1526" else "#F3F5F9"))
-        setContentView(web)
+        setContentView(PakerEdge.wrap(this, web))
 
         val loader = WebViewAssetLoader.Builder().addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this)).build()
         val s = web.settings
