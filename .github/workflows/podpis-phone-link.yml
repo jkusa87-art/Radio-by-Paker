@@ -39,8 +39,9 @@ jobs:
         env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
         run: |
           set -euo pipefail
-          bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1); cert(){ "$bt/apksigner" verify --print-certs "$1" | grep 'certificate SHA-256 digest:' | sort -u; }
+          bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1); cert(){ "$bt/apksigner" verify --print-certs "$1" | grep 'certificate SHA-256 digest:' | sed 's/.*digest: //' | sort -u; }
           gh release download -p Radio-Android.apk -D prev
+          echo "podpis: $(cert out/Phone-Link-Android.apk) / Radio: $(cert prev/Radio-Android.apk)"
           [ "$(cert out/Phone-Link-Android.apk)" = "$(cert prev/Radio-Android.apk)" ]
           "$bt/aapt2" dump badging out/Phone-Link-Android.apk | grep "^package: name='io.github.jkusa87art.phonelink'"
           chmod -R a+r out; cd out; git init -q -b podpisane-phone-link; git add .
