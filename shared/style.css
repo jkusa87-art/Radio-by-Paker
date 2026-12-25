@@ -321,3 +321,17 @@ html[data-theme="light"] { --acc2:#9a3412; }
   html body header :is(small, .brand p), html body header [data-tag]::after { content: attr(data-tag); display: block !important; font-size: 12px !important; font-weight: 400 !important; line-height: 1.25 !important; margin: 0 !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: .75; }
 }
 /* <<< telefon trzymany bokiem */
+
+/* instrukcja „Jak to działa” (na telefonie przycisk jest w Narzędziach) */
+#dlg .box.guide { width: min(960px, 100%); height: min(700px, 100%); max-height: 100%; }
+#dlg .guide iframe { flex: 1; min-height: 0; width: 100%; border: 0; }
+@media (max-width: 1000px) { #howTo { display: none; } #dlg:has(.guide) { padding: 6px; } }
+/* okno Narzędzia: odstęp między wierszami i pole wyboru obok swojego opisu */
+.tools .row + .row { margin-top: 8px; }
+.tools input[type=checkbox] { flex: none; width: 16px; height: 16px; margin: 0; }
+/* węższe okno: sama ikona zamiast uciętego napisu */
+@media (min-width: 1001px) and (max-width: 1280px) { #howTo span { display: none; } }
+/* okna i komunikaty nad górną belką (1500) i ikonami w rogu (2000): na telefonie belka zasłaniała tytuł i krzyżyk */
+#dlg { z-index: 2100; }
+#toast { z-index: 2200; }
+#splash { z-index: 2050; }

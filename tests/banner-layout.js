@@ -27,12 +27,12 @@ async function fixture(browser, platform, offline) {
     localStorage.setItem('paker-radio-updAt',JSON.stringify(Date.now()));
     if (platform === 'android') {
       window.PakerAndroid = {
-        version:()=> '1.9.18', setLang(){}, setHttpAllowed(){},
+        version:()=> '1.9.19', setLang(){}, setHttpAllowed(){},
         current:()=>JSON.stringify({station:{id:'test-0',name:'Test station 0',url:'https://stream.invalid/0',logo:'',tags:['pop'],cc:'PL',br:128},playing:true}),
         openUrl:u=>{window.openedBanner=u;}
       };
     } else if (platform === 'desktop') {
-      window.paker = {version:()=> '1.9.18',platform:()=> 'win32',openUrl:u=>{window.openedBanner=u;}};
+      window.paker = {version:()=> '1.9.19',platform:()=> 'win32',openUrl:u=>{window.openedBanner=u;}};
     }
   },{platform});
   await context.route('**/*',async r=>{

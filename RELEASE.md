@@ -1,5 +1,9 @@
-## radio 1.9.18
+## radio 1.9.19
 
-Android: pas przy aparacie, pasek stanu i przyciski systemu zawsze mają kolor programu, także na ekranie wyboru języka i po zmianie trybu jasny / ciemny.
+Nowy przycisk „Jak to działa”: krótkie instrukcje do obejrzenia lub przeczytania, na prawdziwych ekranach programu, w 14 językach. Pokazują szukanie stacji, timer snu i budzik, cofanie i nagrywanie oraz przenoszenie ulubionych. Na telefonie jest w Narzędziach.
 
-Android: the strip beside the camera, the status bar and the system buttons always match the app's colour, also on the language screen and after switching light / dark mode.
+New “How it works” button: short guides to watch or read, made with the app’s real screens, in 14 languages. On a phone it is in Tools.
+
+Poprawione: na telefonie górna belka nie zasłania już okien (tytuł i krzyżyk były niewidoczne), a kilkanaście napisów, które w innych językach zostawały po polsku, jest przetłumaczonych.
+
+Fixed: on phones the top bar no longer covers windows and their close button; several texts that stayed in Polish are now translated.

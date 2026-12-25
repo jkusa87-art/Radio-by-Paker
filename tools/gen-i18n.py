@@ -49,6 +49,6 @@ out = """/* Tłumaczenia interfejsu (plik generowany: tools/gen-i18n.py z i18n/*
   }
   return { NAMES, CODES, D, APP_NAMES, pick, translator };
 });
-""" % (json.dumps(NAMES, ensure_ascii=False), json.dumps(APP, ensure_ascii=False), json.dumps(CODES), json.dumps({k: D[k] for k in D if k in keys}, ensure_ascii=False, indent=0))
+""" % (json.dumps(NAMES, ensure_ascii=False), json.dumps(APP, ensure_ascii=False), json.dumps(CODES), json.dumps(D, ensure_ascii=False, indent=0))
 open(os.path.join(ROOT, "shared", "i18n.js"), "w", encoding="utf-8").write(out)
-print(f"i18n.js: {len(keys)} tekstów × 14 języków")
+print(f"i18n.js: {len(D)} tekstów × 14 języków")

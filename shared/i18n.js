@@ -473,6 +473,21 @@
 "Dinlemek için bir istasyon seçin.",
 "选择一个电台开始收听。"
 ],
+"Łączenie…": [
+"Connecting…",
+"Verbinde…",
+"Connexion…",
+"Conectando…",
+"Connessione…",
+"A ligar…",
+"Verbinden…",
+"Připojování…",
+"Pripája sa…",
+"З’єднання…",
+"Подключение…",
+"Bağlanıyor…",
+"正在连接…"
+],
 "Teraz gra": [
 "Now playing",
 "Läuft gerade",
@@ -1328,6 +1343,36 @@
 "Geriye al",
 "后移"
 ],
+"Pokaż okno": [
+"Show window",
+"Fenster anzeigen",
+"Afficher la fenêtre",
+"Mostrar ventana",
+"Mostra finestra",
+"Mostrar janela",
+"Venster tonen",
+"Zobrazit okno",
+"Zobraziť okno",
+"Показати вікно",
+"Показать окно",
+"Pencereyi göster",
+"显示窗口"
+],
+"Zakończ program": [
+"Quit",
+"Programm beenden",
+"Quitter",
+"Salir",
+"Esci",
+"Sair",
+"Afsluiten",
+"Ukončit program",
+"Ukončiť program",
+"Вийти з програми",
+"Выйти из программы",
+"Programdan çık",
+"退出程序"
+],
 "Dźwięk": [
 "Sound",
 "Klang",
@@ -1342,6 +1387,66 @@
 "Звук",
 "Ses",
 "声音"
+],
+"Płaski": [
+"Flat",
+"Neutral",
+"Neutre",
+"Plano",
+"Neutro",
+"Neutro",
+"Neutraal",
+"Neutrální",
+"Neutrálny",
+"Рівний",
+"Ровный",
+"Düz",
+"平衡"
+],
+"Bas": [
+"Bass",
+"Bass",
+"Basses",
+"Graves",
+"Bassi",
+"Graves",
+"Bas",
+"Basy",
+"Basy",
+"Бас",
+"Бас",
+"Bas",
+"低音"
+],
+"Wokal": [
+"Vocal",
+"Stimme",
+"Voix",
+"Voz",
+"Voce",
+"Voz",
+"Stem",
+"Hlas",
+"Hlas",
+"Вокал",
+"Вокал",
+"Vokal",
+"人声"
+],
+"Jasny": [
+"Bright",
+"Hell",
+"Clair",
+"Brillante",
+"Brillante",
+"Brilhante",
+"Helder",
+"Jasný",
+"Jasný",
+"Яскравий",
+"Яркий",
+"Parlak",
+"明亮"
 ],
 "Wyrównaj głośność": [
 "Even out loudness",
@@ -1432,6 +1537,36 @@
 "Записи сохраняются в Музыка/Radio by Paker.",
 "Kayıtlar Müzik/Radio by Paker klasörüne gider.",
 "录音保存在“音乐/Radio by Paker”文件夹。"
+],
+"Tej stacji (HLS) nie można nagrywać.": [
+"This (HLS) station cannot be recorded.",
+"Dieser (HLS-)Sender kann nicht aufgenommen werden.",
+"Cette station (HLS) ne peut pas être enregistrée.",
+"Esta emisora (HLS) no se puede grabar.",
+"Questa stazione (HLS) non può essere registrata.",
+"Esta estação (HLS) não pode ser gravada.",
+"Deze (HLS-)zender kan niet worden opgenomen.",
+"Tuto stanici (HLS) nelze nahrávat.",
+"Túto stanicu (HLS) nemožno nahrávať.",
+"Цю станцію (HLS) не можна записати.",
+"Эту станцию (HLS) нельзя записать.",
+"Bu (HLS) istasyon kaydedilemez.",
+"无法录制此（HLS）电台。"
+],
+"Nie udało się rozpocząć nagrywania.": [
+"Could not start recording.",
+"Aufnahme konnte nicht gestartet werden.",
+"Impossible de démarrer l’enregistrement.",
+"No se pudo iniciar la grabación.",
+"Impossibile avviare la registrazione.",
+"Não foi possível iniciar a gravação.",
+"Opname kon niet starten.",
+"Nahrávání se nepodařilo spustit.",
+"Nahrávanie sa nepodarilo spustiť.",
+"Не вдалося почати запис.",
+"Не удалось начать запись.",
+"Kayıt başlatılamadı.",
+"无法开始录音。"
 ],
 "Przesyłanie": [
 "Casting",
@@ -1853,6 +1988,21 @@
 "Eşleşen tür yok.",
 "没有匹配的流派。"
 ],
+"Słaby zasięg, łączę ponownie…": [
+"Weak signal, reconnecting…",
+"Schwaches Netz, verbinde neu…",
+"Signal faible, reconnexion…",
+"Señal débil, reconectando…",
+"Segnale debole, riconnessione…",
+"Sinal fraco, a religar…",
+"Zwak signaal, opnieuw verbinden…",
+"Slabý signál, znovu připojuji…",
+"Slabý signál, znova pripájam…",
+"Слабкий сигнал, з'єдную знову…",
+"Слабый сигнал, переподключаюсь…",
+"Zayıf sinyal, yeniden bağlanıyor…",
+"信号弱，正在重新连接…"
+],
 "Słaby zasięg": [
 "Weak signal",
 "Schwaches Netz",
@@ -1882,6 +2032,36 @@
 "Больший запас звука (станция включается на несколько секунд дольше)",
 "Daha büyük ses arabelleği (istasyon birkaç saniye geç başlar)",
 "更大的声音缓冲（电台启动会晚几秒）"
+],
+"Jak to działa": [
+"How it works",
+"So funktioniert es",
+"Comment ça marche",
+"Cómo funciona",
+"Come funziona",
+"Como funciona",
+"Zo werkt het",
+"Jak to funguje",
+"Ako to funguje",
+"Як це працює",
+"Как это работает",
+"Nasıl çalışır",
+"使用方法"
+],
+"Do obejrzenia instrukcji potrzebny jest internet.": [
+"You need an internet connection to view the guide.",
+"Für die Anleitung wird eine Internetverbindung benötigt.",
+"Une connexion Internet est nécessaire pour voir le guide.",
+"Necesitas conexión a Internet para ver la guía.",
+"Per vedere la guida serve una connessione a Internet.",
+"É preciso internet para ver o guia.",
+"Voor de uitleg is een internetverbinding nodig.",
+"K zobrazení návodu je potřeba internet.",
+"Na zobrazenie návodu je potrebný internet.",
+"Для перегляду інструкції потрібен інтернет.",
+"Для просмотра инструкции нужен интернет.",
+"Kılavuzu görmek için internet gerekir.",
+"查看指南需要联网。"
 ]
 };
   function pick(saved, system) {

@@ -12,7 +12,7 @@
     get(k, d) { try { const v = localStorage.getItem('paker-radio-' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem('paker-radio-' + k, JSON.stringify(v)); } catch (e) { /* brak miejsca */ } if (k === 'favs' || k === 'recent') { if (A && A.lists) { try { A.lists(k, JSON.stringify(v.slice(0, 60).map((x) => ({ id: x.id, name: x.name, url: x.url, logo: x.logo || '', cc: x.cc || '' })))); } catch (e) { /* ignoruj */ } } if (store.onChange) store.onChange(); } },
   };
-  const VERSION = (D && D.version && D.version()) || (A && A.version && A.version()) || '1.9.18';
+  const VERSION = (D && D.version && D.version()) || (A && A.version && A.version()) || '1.9.19';
   const REPO = 'jkusa87-art/Radio-by-Paker';
   const SITE = 'https://jkusa87-art.github.io/';
   if (android) document.documentElement.classList.add('and');
@@ -391,6 +391,7 @@
     search: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>',
     x: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
     left: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
+    help: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.2a2.6 2.6 0 1 1 3.6 2.5c-.8.4-1.1.9-1.1 1.8M12 17v.2"/></svg>',
     tune: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>',
     right: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>',
   };
@@ -444,12 +445,14 @@
       t('country', ICO.pin, regionName(cc), '<i class="dd">▾</i>') +
       t('world', ICO.globe, T('Świat')) +
       (window.L ? t('map', ICO.map, T('Mapa')) : '') +
-      `<button type="button" class="tab${tag ? ' on' : ''}" data-v="tag">${ICO.tag}<span>${esc(tagLabel(tag) || T('Gatunek'))}</span><i class="dd">▾</i></button>`;
+      `<button type="button" class="tab${tag ? ' on' : ''}" data-v="tag">${ICO.tag}<span>${esc(tagLabel(tag) || T('Gatunek'))}</span><i class="dd">▾</i></button>` +
+      `<button type="button" class="tab" id="howTo" data-v="help" title="${esc(T('Jak to działa'))}">${ICO.help}<span>${T('Jak to działa')}</span></button>`;
     $('#tabs [data-v="country"]').title = T('Wybierz kraj');
   }
   $('#tabs').addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
     const v = b.dataset.v;
+    if (v === 'help') return howTo(0);
     if (v === 'tag') return pickTag();
     if (v === 'country' && view === 'country') return pickCountry();
     setView(v); renderTabs();
@@ -828,6 +831,7 @@
   function toolsDlg() {
     const left = sleepAt ? Math.max(1, Math.ceil((sleepAt - Date.now()) / 60000)) : 0;
     const d = openDialog(T('Narzędzia'), `<div class="tools">
+      <div class="row"><button type="button" class="btn s" id="hw">${T('Jak to działa')}</button></div>
       <h4>${T('Timer snu')}</h4>
       <div class="row">${[15, 30, 60, 90].map((m) => `<button type="button" class="btn s" data-sl="${m}">${m} ${T('min')}</button>`).join('')}${sleepAt ? `<button type="button" class="btn s off" data-sl="0">${T('Wyłącz timer')}</button>` : ''}</div>
       ${sleepAt ? `<p class="mut">${T('Radio wyłączy się za')} ${left} ${T('min')}</p>` : ''}
@@ -886,6 +890,7 @@
     const applyF = () => { flt = { lang: $('#fl').value, br: +$('#fb').value }; store.set('flt', flt); page = 0; if (view !== 'fav') load(false); };
     $('#fl').onchange = applyF; $('#fb').onchange = applyF;
     const sm = $('#sm'); if (sm) sm.onclick = () => { tag = cur.tags[0]; view = 'world'; page = 0; closeDialog(); renderTabs(); load(false); };
+    $('#hw').onclick = () => howTo(1);
     $('#ro').onclick = () => { reorder = !reorder; closeDialog(); if (reorder) { view = 'fav'; page = 0; items = favs.slice(); renderTabs(); toast(T('Strzałkami na stacjach zmienisz kolejność ulubionych.')); } render(); };
     const rv = $('#rsv'); if (rv) rv.onchange = () => { store.set('reserve', rv.checked); A.setReserve(rv.checked ? 20000 : 0); if (cur && (playing || buffering)) play(cur); };
     const ah = $('#allow-http'); if (ah) {
@@ -929,6 +934,12 @@
     $('#dx').onclick = closeDialog;
     d.onmousedown = (e) => { if (e.target === d) closeDialog(); };
     return d;
+  }
+  /* instrukcja „Jak to działa”: wspólna dla strony i programu (pakersoft.com/pomoc) */
+  function howTo(g) {
+    if (!navigator.onLine) { toast(T('Do obejrzenia instrukcji potrzebny jest internet.')); return; }
+    const u = `https://pakersoft.com/pomoc/?app=radio&embed=1&g=${g}&lang=${LANG}&theme=${document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'}`;
+    openDialog(T('Jak to działa'), `<iframe src="${esc(u)}" title="${esc(T('Jak to działa'))}"></iframe>`, 'guide');
   }
   function closeDialog() { const d = $('#dlg'); if (d.hidden) return false; d.hidden = true; d.innerHTML = ''; return true; }
   document.addEventListener('keydown', (e) => {
