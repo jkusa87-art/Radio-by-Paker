@@ -1,5 +1,5 @@
-## radio 1.9.25
+## radio 1.9.26
 
-Telewizor: klawiatura ekranowa wygląda teraz jak w telefonie. Nad literami jest pasek z polskimi literami, a na dole 123, emoji, przecinek, długa spacja, kropka i Enter. Jest przezroczysta i przeniesiesz ją w dowolne miejsce: palcem albo myszą za pasek z tekstem, a pilotem przyciskiem ✥ w opcjach (strzałka na pasku). Przytrzymany OK na literze pokazuje jej odmiany.
+Samochód: przyciski na kierownicy oraz „następna” i „poprzednia” przechodzą po kolei po liście, z której wybrano stację, a nie tylko między dwiema ostatnimi. Po utracie zasięgu radio samo wraca do tej samej stacji: łączy się od razu, gdy pojawi się internet, a gdy cisza trwa zbyt długo, zaczyna stację od nowa.
 
-TV: the on-screen keyboard now looks like a phone keyboard, with national letters above the keys and 123, emoji, comma, a long space bar, full stop and Enter below. It is see-through and can be moved anywhere: drag the text bar, or use the ✥ button in the options (the arrow on the strip) with the remote. Hold OK on a letter to see its variants.
+Car: the steering wheel buttons and next/previous now go through the list you picked the station from, one by one, instead of switching between the last two. After losing signal the radio returns to the same station by itself: it reconnects as soon as the internet is back and restarts the station if the silence lasts too long.

@@ -1,0 +1,20 @@
+// Następna i poprzednia stacja (przyciski, kierownica): po kolei po liście, z której wybrano stację. NODE_PATH=…/playwright CHROME_BIN=…
+const assert = require('assert'), http = require('http'), fs = require('fs'), path = require('path'), { chromium } = require('playwright');
+const root = path.join(__dirname, '../shared');
+const st = (n) => ({ stationuuid: 's' + n, name: 'Stacja ' + n, url: `https://x.invalid/${n}.mp3`, url_resolved: `https://x.invalid/${n}.mp3`, countrycode: 'PL', bitrate: 128, hls: 0, lastcheckok: 1, clickcount: 1000 - n, tags: 'pop' });
+(async () => {
+  const srv = http.createServer((q, r) => { try { const f = path.join(root, q.url.split('?')[0] === '/' ? 'index.html' : q.url.split('?')[0]); r.setHeader('content-type', { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }[path.extname(f)] || 'application/octet-stream'); r.end(fs.readFileSync(f)); } catch (e) { r.statusCode = 404; r.end(); } });
+  await new Promise((ok) => srv.listen(0, 'localhost', ok)); const b = await chromium.launch({ executablePath: process.env.CHROME_BIN || undefined }), errors = [];
+  const p = await (await b.newContext({ viewport: { width: 1280, height: 520 }, locale: 'pl-PL' })).newPage(); p.on('pageerror', (e) => errors.push(e.message));
+  await p.route((u) => u.hostname !== 'localhost', (r) => { const u = r.request().url(); if (/\/json\/stations/.test(u)) return r.fulfill({ json: Array.from({ length: 40 }, (_, i) => st(i + 1)), headers: { 'access-control-allow-origin': '*' } }); if (/\/json\/url\//.test(u)) return r.abort(); return r.abort(); });
+  await p.addInitScript(() => { window.__plays = []; window.__lists = {}; const no = () => {}; localStorage.setItem('paker-lang', 'pl'); localStorage.setItem('paker-radio-welcomed', 'true'); localStorage.setItem('paker-radio-view', '"country"'); window.PakerAndroid = new Proxy({ play: (u) => { window.__plays.push(u); setTimeout(() => window.Radio.onPlayer('playing'), 20); }, lists: (k, j) => { window.__lists[k] = JSON.parse(j); }, stop: () => window.__plays.push('stop'), current: () => '', version: () => '1.0.0', setReserve: no }, { get: (t, k) => (k in t ? t[k] : no) }); });
+  await p.goto(`http://localhost:${srv.address().port}/`); await p.waitForTimeout(500); await p.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => d.close())); await p.keyboard.press('Escape');
+  await p.locator('#grid .st').nth(2).waitFor({ timeout: 15000 }); await p.evaluate(() => document.querySelectorAll('#grid .st')[2].click()); await p.waitForTimeout(100);
+  const now = () => p.evaluate(() => +(window.__plays[window.__plays.length - 1].match(/(\d+)\.mp3/) || [0, 0])[1]), key = async (k) => { await p.evaluate((x) => window.Radio.key(x), k); await p.waitForTimeout(60); return now(); };
+  const a = await now(), seen = []; for (let i = 0; i < 20; i++) seen.push(await key('next')); assert.deepStrictEqual(seen, Array.from({ length: 20 }, (_, i) => a + 1 + i));
+  assert.ok(await p.locator('#grid .st.cur').count(), 'lista idzie za stacją'); assert.strictEqual(await key('prev'), a + 19); assert.ok(!(await p.evaluate(() => window.__plays.includes('stop'))), 'bez zatrzymywania między stacjami');
+  assert.strictEqual(await p.evaluate(() => window.__lists.line.length), 40);
+  // długa cisza: stacja wraca sama, a błąd po graniu nie wyłącza jej na stałe
+  const n = await p.evaluate(() => window.__plays.length); await p.evaluate(() => window.Radio.onPlayer('error')); await p.waitForTimeout(2500); assert.ok(await p.evaluate((x) => window.__plays.length > x && !window.__plays.includes('stop'), n), 'ponowna próba');
+  assert.deepStrictEqual(errors, []); await b.close(); srv.close(); console.log('PASS stacje po kolei i powrót po błędzie');
+})().catch((e) => { console.error(e); process.exit(1); });

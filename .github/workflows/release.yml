@@ -180,6 +180,7 @@ jobs:
           export CHROME_BIN="$(command -v google-chrome)"
           test -x "$CHROME_BIN"
           node tests/banner-layout.js
+          node tests/step.js
   android-layout:
     needs: version
     runs-on: ubuntu-latest

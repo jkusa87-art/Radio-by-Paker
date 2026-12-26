@@ -170,7 +170,7 @@ internal class LiveDataSource(private val factory: DataSource.Factory, private v
 }
 
 /** Gdy odtwarzacz mimo to się podda (np. start bez zasięgu, stacje HLS), uruchamia tę samą stację ponownie, aż zagra albo użytkownik ją zatrzyma. */
-internal class Recovery(private val player: Player, private val online: () -> Boolean) : Player.Listener {
+internal class Recovery(private val player: Player, private val reserveMs: () -> Int = { 0 }, private val stuckMs: Long = 15_000L, private val online: () -> Boolean) : Player.Listener {
     @Volatile var active = false
         private set
     private val main = Handler(Looper.getMainLooper())
@@ -180,8 +180,26 @@ internal class Recovery(private val player: Player, private val online: () -> Bo
     private val again = Runnable {
         if (player.playWhenReady && player.mediaItemCount > 0) { player.seekToDefaultPosition(); player.prepare() } else reset()
     }
+    /** Strażnik: stacja, która już grała, stoi za długo w ciszy (np. próba połączenia utknęła w martwej sieci) – zaczynamy ją od nowa. */
+    private var quiet = 0L
+    private val guard = object : Runnable { override fun run() {
+        val t = SystemClock.elapsedRealtime(); val waits = player.playWhenReady && player.mediaItemCount > 0 && played && player.playbackState == Player.STATE_BUFFERING
+        if (!waits) quiet = 0L else if (quiet == 0L) quiet = t else if (t - quiet > stuckMs + reserveMs() * 3L / 2) restart()
+        main.postDelayed(this, 1000)
+    } }
+    init { main.postDelayed(guard, 1000) }
+    private fun restart() {
+        val t = SystemClock.elapsedRealtime(); if (since == 0L) since = t
+        if (t - since > 60 * 60_000L) return
+        android.util.Log.i("RadioPaker", "station restarted"); quiet = 0L; active = true
+        player.stop(); main.removeCallbacks(again); main.post(again)
+    }
+    fun networkBack() {
+        if (!player.playWhenReady || player.mediaItemCount == 0 || player.isPlaying) return
+        if (active || played && player.playbackState == Player.STATE_BUFFERING) { tries = 0; restart() }
+    }
     fun reset() { main.removeCallbacks(again); active = false; tries = 0; since = 0 }
-    fun release() { reset(); player.removeListener(this) }
+    fun release() { reset(); main.removeCallbacks(guard); player.removeListener(this) }
 
     override fun onMediaItemTransition(item: MediaItem?, reason: Int) { reset(); played = false }
     override fun onPlayWhenReadyChanged(on: Boolean, reason: Int) { if (!on) reset() }
@@ -194,7 +212,8 @@ internal class Recovery(private val player: Player, private val online: () -> Bo
     override fun onPlayerError(e: PlaybackException) {
         if (!player.playWhenReady || player.mediaItemCount == 0) return reset()
         val net = e.errorCode in listOf(PlaybackException.ERROR_CODE_IO_UNSPECIFIED, PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED, PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT)
-        val ok = if (played) net || e.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW || tries < 8 else net && (!online() || since == 0L || SystemClock.elapsedRealtime() - since < 30_000)
+        // stacja już grała: sieć w trasie potrafi zwracać różne błędy, więc próbujemy długo, zamiast ją wyłączać
+        val ok = if (played) net || e.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW || tries < 8 || SystemClock.elapsedRealtime() - since < 10 * 60_000L else net && (!online() || since == 0L || SystemClock.elapsedRealtime() - since < 30_000)
         if (!ok || !retry(minOf(3000L, 500L + 500L * tries))) reset()
     }
     private fun retry(delay: Long): Boolean {

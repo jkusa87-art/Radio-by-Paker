@@ -10,9 +10,9 @@
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const store = {
     get(k, d) { try { const v = localStorage.getItem('paker-radio-' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
-    set(k, v) { try { localStorage.setItem('paker-radio-' + k, JSON.stringify(v)); } catch (e) { /* brak miejsca */ } if (k === 'favs' || k === 'recent') { if (A && A.lists) { try { A.lists(k, JSON.stringify(v.slice(0, 60).map((x) => ({ id: x.id, name: x.name, url: x.url, logo: x.logo || '', cc: x.cc || '' })))); } catch (e) { /* ignoruj */ } } if (store.onChange) store.onChange(); } },
+    set(k, v) { try { localStorage.setItem('paker-radio-' + k, JSON.stringify(v)); } catch (e) { /* brak miejsca */ } if (k === 'favs' || k === 'recent' || k === 'line') { if (A && A.lists) { try { A.lists(k, JSON.stringify(v.slice(0, k === 'line' ? 300 : 60).map((x) => ({ id: x.id, name: x.name, url: x.url, logo: x.logo || '', cc: x.cc || '' })))); } catch (e) { /* ignoruj */ } } if (store.onChange && k !== 'line') store.onChange(); } },
   };
-  const VERSION = (D && D.version && D.version()) || (A && A.version && A.version()) || '1.9.25';
+  const VERSION = (D && D.version && D.version()) || (A && A.version && A.version()) || '1.9.26';
   const REPO = 'jkusa87-art/Radio-by-Paker';
   const SITE = 'https://jkusa87-art.github.io/';
   if (android) document.documentElement.classList.add('and');
@@ -179,8 +179,14 @@
     audio.addEventListener('error', () => onError());
   }
   /* Słaby zasięg: stacja, która już grała, wraca sama. Na Androidzie robi to usługa odtwarzania, tu komputer i przeglądarka. */
-  function okNow() { playing = true; buffering = false; retried = false; weak = false; heard = true; tries = 0; sinceLost = 0; clearTimeout(againT); clearTimeout(stallT); }
-  function calm() { weak = false; heard = false; tries = 0; sinceLost = 0; clearTimeout(againT); clearTimeout(stallT); }
+  let lostT = 0;
+  /* Android: usługa łączy się sama; po pół minuty ciszy sprawdzamy jeszcze, czy stacja nie zmieniła adresu. */
+  function lost() {
+    if (lostT || !heard || !cur) return; const seq = playSeq;
+    lostT = setTimeout(async () => { lostT = 0; if (seq !== playSeq || !active || !weak || !cur) return; const u = await freshUrl(cur); if (seq !== playSeq || !active || !weak || !cur) return; if (u !== cur.url) { cur.url = u; store.set('current', cur); start(u); } else lost(); }, 30000);
+  }
+  function okNow() { clearTimeout(lostT); lostT = 0; playing = true; buffering = false; retried = false; weak = false; heard = true; tries = 0; sinceLost = 0; clearTimeout(againT); clearTimeout(stallT); }
+  function calm() { clearTimeout(lostT); lostT = 0; weak = false; heard = false; tries = 0; sinceLost = 0; clearTimeout(againT); clearTimeout(stallT); }
   function reconnect() {
     clearTimeout(stallT); clearTimeout(againT); if (!cur || !active) return; if (!sinceLost) sinceLost = Date.now();
     if (Date.now() - sinceLost > 30 * 60000) { stop(); toast(T('Stacja nie odpowiada. Spróbuj innej.')); return; }
@@ -204,11 +210,16 @@
   async function play(s) {
     const seq = ++playSeq; active = true; tsSeq++;
     stopTitle(); if (desktop && D.tsStop) D.tsStop();
-    if (android) A.stop(); else stopAudio();
+    if (!android) stopAudio(); // Android: usługa sama podmienia stację, bez przerwy na „stop” (z kierownicy bywa w tle)
     cur = Object.assign({}, s); store.set('current', cur);
     calm(); nowTitle = ''; playing = false; buffering = true; retried = false;
     recent = [cur].concat(recent.filter((x) => x.id !== cur.id)).slice(0, 12); store.set('recent', recent);
     renderPlayer(); markPlaying();
+    if (android) { // od razu znany adres, a aktualny z katalogu dopiero, gdy stacja jeszcze nie gra
+      start(cur.url); const u = await freshUrl(cur);
+      if (seq === playSeq && active && cur && cur.id === s.id && u !== cur.url) { cur.url = u; store.set('current', cur); if (!heard) start(u); }
+      return;
+    }
     const url = await freshUrl(cur);
     if (seq !== playSeq || !cur || cur.id !== s.id || !active) return;
     if (url !== cur.url) { cur.url = url; store.set('current', cur); }
@@ -258,7 +269,7 @@
   }
   async function onError() {
     if (!cur || !active) return;
-    if (!android && !castTo && heard) { reconnect(); return; }
+    if (!castTo && heard) { reconnect(); return; }
     const seq = playSeq;
     if (!retried && !cur.custom) {
       retried = true;
@@ -290,11 +301,21 @@
     if (android) A.setVolume(volume); else if (audio) audio.volume = volume;
   }
   function step(d) {
-    const list = favs.length ? favs : recent;
+    const has = (l) => !!cur && l.some((x) => x.id === cur.id);
+    if (!has(line)) setLine(view !== 'map' && has(items) ? items : has(favs) || favs.length ? favs : view !== 'map' && items.length ? items : recent);
+    const list = line.filter((x) => !x.gone);
     if (!list.length) return;
-    let i = cur ? list.findIndex((x) => x.id === cur.id) : -1;
-    i = (i + d + list.length) % list.length;
-    play(list[i]);
+    const i = cur ? list.findIndex((x) => x.id === cur.id) : -1;
+    const s = list[i < 0 ? (d > 0 ? 0 : list.length - 1) : (i + d + list.length) % list.length];
+    play(s);
+    const at = view === 'map' ? -1 : items.findIndex((x) => x.id === s.id), p = Math.floor(at / perPage); if (at >= 0 && p !== page) { page = p; render(); } // lista na ekranie idzie za stacją
+  }
+  /* Lista, po której chodzą przyciski „następna” i „poprzednia” (też na kierownicy): ta, z której wybrano stację.
+     Osobna kopia, bo „ostatnio słuchane” zmieniają kolejność przy każdej stacji i skakałoby się między dwiema. */
+  let line = store.get('line', []);
+  function setLine(l, s) {
+    const at = s ? l.findIndex((x) => x.id === s.id) : 0, from = Math.max(0, Math.min(at - 150, l.length - 300));
+    line = l.slice(from, from + 300); store.set('line', line);
   }
 
   /* „Teraz gra”: komputer i Android czytają metadane strumienia (ICY), przeglądarka – status serwera Icecast. */
@@ -333,8 +354,8 @@
   window.Radio = {
     onPlayer(state) {
       if (state === 'playing') { active = true; okNow(); }
-      else if (state === 'buffering') { if (heard) { weak = true; playing = false; } buffering = true; }
-      else if (state === 'reconnect') { active = true; weak = true; playing = false; buffering = true; }
+      else if (state === 'buffering') { if (heard) { weak = true; playing = false; lost(); } buffering = true; }
+      else if (state === 'reconnect') { active = true; weak = true; playing = false; buffering = true; lost(); }
       else if (state === 'paused' || state === 'idle' || state === 'ended') { playing = false; buffering = false; }
       else if (state === 'error') { onError(); return; }
       renderPlayer(); markPlaying();
@@ -567,7 +588,7 @@
       return;
     }
     if (e.target.closest('.fav')) { toggleFav(s); return; }
-    if (cur && cur.id === s.id && (playing || buffering)) stop(); else play(s);
+    if (cur && cur.id === s.id && (playing || buffering)) stop(); else { setLine(items, s); play(s); }
   });
   $('#grid').addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('st')) { e.preventDefault(); e.target.click(); } });
   function go(d) {
@@ -624,7 +645,7 @@
   $('#recent').addEventListener('click', (e) => {
     if (e.target.closest('#rmore')) { recentOpen = !recentOpen; render(); return; }
     const b = e.target.closest('.rc'); if (!b) return;
-    const s = recent.find((x) => x.id === b.dataset.id); if (s) play(s);
+    const s = recent.find((x) => x.id === b.dataset.id); if (s) { setLine(recent.slice(), s); play(s); }
   });
 
   /* ---------- wyszukiwanie ---------- */

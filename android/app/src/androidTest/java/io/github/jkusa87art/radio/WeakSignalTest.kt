@@ -61,7 +61,7 @@ class WeakSignalTest {
 
     private fun run(port: Int, reserve: Int, online: () -> Boolean, body: (ExoPlayer, Watch, Recovery) -> Unit) {
         val w = Watch(); lateinit var r: Recovery
-        val p = main { PlaybackService.buildPlayer(inst.targetContext) { reserve }.also { r = Recovery(it, online); it.addListener(r); it.addListener(w); it.volume = 0f; it.setMediaItem(MediaItem.fromUri("http://127.0.0.1:$port/radio")); it.prepare(); it.play() } }
+        val p = main { PlaybackService.buildPlayer(inst.targetContext) { reserve }.also { r = Recovery(it, { reserve }, online = online); it.addListener(r); it.addListener(w); it.volume = 0f; it.setMediaItem(MediaItem.fromUri("http://127.0.0.1:$port/radio")); it.prepare(); it.play() } }
         try { body(p, w, r) } finally { main { r.release(); p.release() } }
     }
 
@@ -86,6 +86,19 @@ class WeakSignalTest {
             waitFor(15_000, "start") { p.isPlaying }
             s.frozen = true; Thread.sleep(20_000); s.frozen = false; s.cut()
             waitFor(20_000, "powrót po zawieszeniu: ${w.errors}") { p.isPlaying }
+        }; s.close()
+    }
+    @Test fun stuckStationIsRestarted() { // próba połączenia utknęła: strażnik zaczyna stację od nowa
+        val s = Station(sound()); run(s.port, 0, { true }) { p, w, _ ->
+            waitFor(15_000, "start") { p.isPlaying }; s.frozen = true; s.cut(); waitFor(40_000, "cisza") { !p.isPlaying }; val n = s.opened.get()
+            waitFor(60_000, "nowe próby mimo zawieszonego serwera") { s.opened.get() >= n + 2 }; s.frozen = false
+            waitFor(25_000, "powrót: ${w.errors}") { p.isPlaying }
+        }; s.close()
+    }
+    @Test fun networkBackReconnectsAtOnce() {
+        val s = Station(sound()); run(s.port, 0, { true }) { p, _, r ->
+            waitFor(15_000, "start") { p.isPlaying }; s.up = false; s.cut(); waitFor(40_000, "cisza") { !p.isPlaying }; Thread.sleep(6000); s.up = true; main { r.networkBack() }
+            waitFor(5_000, "powrót zaraz po zasięgu") { p.isPlaying }
         }; s.close()
     }
     @Test fun startsWhenSignalComesBack() { // włączone bez zasięgu

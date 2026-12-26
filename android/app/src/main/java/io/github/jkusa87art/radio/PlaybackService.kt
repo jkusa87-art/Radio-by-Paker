@@ -46,7 +46,7 @@ class PlaybackService : MediaLibraryService() {
             val http = DefaultHttpDataSource.Factory()
                 .setUserAgent("RadioByPaker/" + (try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName } catch (e: Exception) { "1" }))
                 .setAllowCrossProtocolRedirects(false)
-                .setConnectTimeoutMs(10_000).setReadTimeoutMs(10_000)
+                .setConnectTimeoutMs(8_000).setReadTimeoutMs(6_000)
             return ExoPlayer.Builder(ctx)
                 .setMediaSourceFactory(DefaultMediaSourceFactory(ctx).setDataSourceFactory(LiveDataSource.Factory(http, reserveMs)))
                 .setLoadControl(androidx.media3.exoplayer.DefaultLoadControl.Builder().setBufferDurationsMs(120_000, 240_000, 2_500, 6_000).build())
@@ -96,9 +96,9 @@ class PlaybackService : MediaLibraryService() {
     }
     /** Następna/poprzednia stacja, gdy interfejs programu nie jest uruchomiony (np. start z Android Auto). */
     private fun stepNative(d: Int) {
-        val list = stations("favs").ifEmpty { stations("recent") }
-        if (list.isEmpty()) return
         val now = try { JSONObject(stationJson).optString("id") } catch (e: Exception) { "" }
+        val list = stations("line").takeIf { l -> l.any { it.optString("id") == now } } ?: stations("favs").ifEmpty { stations("recent") }
+        if (list.isEmpty()) return
         val i = list.indexOfFirst { it.optString("id") == now }
         playNative(list[((if (i < 0) 0 else i + d) % list.size + list.size) % list.size])
     }
@@ -133,7 +133,8 @@ class PlaybackService : MediaLibraryService() {
         super.onCreate()
         val player = buildPlayer(this) { getSharedPreferences("radio", 0).getInt("reserve", 0) }
         basePlayer = player
-        recovery = Recovery(player) { online() }.also { player.addListener(it) }
+        recovery = Recovery(player, { getSharedPreferences("radio", 0).getInt("reserve", 0) }) { online() }.also { player.addListener(it) }
+        try { (getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager).registerDefaultNetworkCallback(network) } catch (e: Exception) { /* bez powiadomień o sieci */ }
         stopPlayback = { player.stop() }
         audioSession = player.audioSessionId
         player.addAnalyticsListener(object : androidx.media3.exoplayer.analytics.AnalyticsListener {
@@ -156,6 +157,16 @@ class PlaybackService : MediaLibraryService() {
         session = MediaLibrarySession.Builder(this, stepper, libCallback).setSessionActivity(open).build()
     }
 
+    /** Zasięg wrócił: łączymy się od razu, nie czekając na kolejną próbę. */
+    private val network = object : android.net.ConnectivityManager.NetworkCallback() {
+        private var valid = false
+        override fun onLost(n: android.net.Network) { valid = false }
+        override fun onCapabilitiesChanged(n: android.net.Network, c: android.net.NetworkCapabilities) {
+            val v = c.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED); val back = v && !valid; valid = v
+            if (back) timer.post { recovery?.networkBack() }
+        }
+    }
+
     @Suppress("DEPRECATION")
     private fun online(): Boolean = try { (getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager).activeNetworkInfo?.isConnected == true } catch (e: Exception) { true }
 
@@ -168,6 +179,7 @@ class PlaybackService : MediaLibraryService() {
 
     override fun onDestroy() {
         timer.removeCallbacksAndMessages(null); stopPlayback = null
+        try { (getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager).unregisterNetworkCallback(network) } catch (e: Exception) { /* nie było zgłoszone */ }
         recovery?.release(); recovery = null
         session?.run { player.release(); release() }
         basePlayer = null; audioSession = 0

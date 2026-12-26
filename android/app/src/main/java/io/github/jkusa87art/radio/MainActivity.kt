@@ -257,7 +257,7 @@ class MainActivity : Activity() {
         }
         /** Ulubione / ostatnie stacje dla Android Auto i sterowania z kierownicy (k = "favs" lub "recent"). */
         @JavascriptInterface fun lists(k: String, json: String) {
-            if ((k == "favs" || k == "recent") && json.length <= 1024 * 1024) getSharedPreferences("w", 0).edit().putString(k, json).apply()
+            if ((k == "favs" || k == "recent" || k == "line") && json.length <= 1024 * 1024) getSharedPreferences("w", 0).edit().putString(k, json).apply()
         }
         @JavascriptInterface fun stop() { withController { c -> c.stop(); c.clearMediaItems() } }
         @JavascriptInterface fun setVolume(v: Float) { withController { c -> if (v.isFinite()) c.volume = v.coerceIn(0f, 1f) } }
