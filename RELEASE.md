@@ -1,5 +1,5 @@
-## radio 1.9.21
+## radio 1.9.22
 
-Na telewizorze klawiatura ekranowa otwiera się dopiero po naciśnięciu OK na polu tekstowym, a zaznaczenie zaczyna się od treści, nie od górnej belki.
+Telewizor: pola tekstowe mają klawiaturę z literami od a do z, wygodną z pilota. Otwiera ją przycisk OK, a zamyka Wstecz. Są też cyfry, znaki, duże i polskie litery.
 
-On a TV the on-screen keyboard opens only after pressing OK on a text field, and the selection starts with the content instead of the top bar.
+TV: text fields get an a to z keyboard made for the remote. OK opens it and Back closes it. Digits, symbols, capitals and accented letters are included.
