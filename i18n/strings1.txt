@@ -35,7 +35,6 @@ Zatrzymaj|Stop|Stopp|Arrêter|Detener|Ferma|Parar|Stoppen|Zastavit|Zastaviť|З�
 Odtwórz|Play|Abspielen|Lire|Reproducir|Riproduci|Reproduzir|Afspelen|Přehrát|Prehrať|Відтворити|Воспроизвести|Oynat|播放
 Następna stacja|Next station|Nächster Sender|Station suivante|Emisora siguiente|Stazione successiva|Estação seguinte|Volgende zender|Další stanice|Ďalšia stanica|Наступна станція|Следующая станция|Sonraki istasyon|下一个电台
 Kopiuj tytuł|Copy title|Titel kopieren|Copier le titre|Copiar título|Copia titolo|Copiar título|Titel kopiëren|Kopírovat název|Kopírovať názov|Копіювати назву|Копировать название|Başlığı kopyala|复制曲名
-Strona stacji|Station website|Website des Senders|Site de la station|Web de la emisora|Sito della stazione|Site da estação|Website van de zender|Web stanice|Web stanice|Сайт станції|Сайт станции|İstasyonun sitesi|电台网站
 Głośność|Volume|Lautstärke|Volume|Volumen|Volume|Volume|Volume|Hlasitost|Hlasitosť|Гучність|Громкость|Ses düzeyi|音量
 Skopiowano.|Copied.|Kopiert.|Copié.|Copiado.|Copiato.|Copiado.|Gekopieerd.|Zkopírováno.|Skopírované.|Скопійовано.|Скопировано.|Kopyalandı.|已复制。
 Zamknij|Close|Schließen|Fermer|Cerrar|Chiudi|Fechar|Sluiten|Zavřít|Zavrieť|Закрити|Закрыть|Kapat|关闭

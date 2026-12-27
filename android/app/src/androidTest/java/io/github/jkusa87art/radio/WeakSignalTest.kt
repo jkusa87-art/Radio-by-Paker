@@ -29,7 +29,7 @@ class WeakSignalTest {
     private val inst = InstrumentationRegistry.getInstrumentation()
 
     /** Stacja próbna: na początku wysyła kilka sekund od razu, potem gra w czasie rzeczywistym. */
-    private class Station(val sound: ByteArray, port: Int = 0) {
+    internal class Station(val sound: ByteArray, port: Int = 0) {
         @Volatile var up = true
         @Volatile var frozen = false
         val opened = AtomicInteger()

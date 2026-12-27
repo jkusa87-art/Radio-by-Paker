@@ -1,5 +1,5 @@
-## radio 1.9.26
+## radio 1.9.27
 
-Samochód: przyciski na kierownicy oraz „następna” i „poprzednia” przechodzą po kolei po liście, z której wybrano stację, a nie tylko między dwiema ostatnimi. Po utracie zasięgu radio samo wraca do tej samej stacji: łączy się od razu, gdy pojawi się internet, a gdy cisza trwa zbyt długo, zaczyna stację od nowa.
+Telewizor: po wyjściu z programu radio się wyłącza. Na telefonie i w samochodzie gra w tle jak dotąd. Zaznaczona zakładka u góry ma pełną ramkę, a z paska odtwarzacza zniknął przycisk otwierania strony stacji w innej aplikacji.
 
-Car: the steering wheel buttons and next/previous now go through the list you picked the station from, one by one, instead of switching between the last two. After losing signal the radio returns to the same station by itself: it reconnects as soon as the internet is back and restarts the station if the silence lasts too long.
+TV: the radio now stops when you leave the app. On phones and in cars it keeps playing in the background as before. The highlighted tab at the top has a complete frame, and the button that opened the station website in another app is gone.

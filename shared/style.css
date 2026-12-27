@@ -186,6 +186,9 @@ html.and .vol { display: none; }
 
 /* ---------- sterowanie pokrętłem / klawiszami (radio w samochodzie) ---------- */
 button:focus, .st:focus, .ci:focus { outline: 3px solid var(--acc); outline-offset: 2px; }
+/* pasek zakładek i ostatnich stacji przewija się i przycina to, co wystaje: ramka w środku przycisku jest widoczna z każdej strony */
+#tabs .tab:focus, #recent button:focus { outline-offset: -3px; }
+#tabs .tab.on:focus { outline-color: var(--tx); }
 
 /* ---------- radia samochodowe z Androidem: szeroki, niski ekran, duże przyciski ---------- */
 @media (min-width: 900px) and (max-height: 760px), (pointer: coarse) and (min-width: 900px) {

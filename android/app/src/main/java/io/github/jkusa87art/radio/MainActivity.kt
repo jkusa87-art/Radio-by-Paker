@@ -76,9 +76,11 @@ class MainActivity : Activity() {
     private val pending = ArrayList<(MediaController) -> Unit>()
     private var stationName = ""
 
-    private companion object {
-        const val HOST = "appassets.androidplatform.net"
-        const val APP_URL = "https://$HOST/assets/index.html"
+    companion object {
+        /** Test na emulatorze telefonu: zachowuj się jak telewizor. */
+        @JvmField var likeTv = false
+        private const val HOST = "appassets.androidplatform.net"
+        private const val APP_URL = "https://$HOST/assets/index.html"
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -193,6 +195,22 @@ class MainActivity : Activity() {
         try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (e: ActivityNotFoundException) { toast(tr(R.string.no_app)) }
     }
 
+    /* Telewizor: wyjście z programu (Wstecz, przycisk domu, inna aplikacja, wyłączenie ekranu) wyłącza radio.
+       Na telefonie i w samochodzie gra dalej w tle. Wygaszacz ekranu nie jest wyjściem. */
+    private val isTv: Boolean by lazy {
+        likeTv || (getSystemService(Context.UI_MODE_SERVICE) as android.app.UiModeManager).currentModeType == Configuration.UI_MODE_TYPE_TELEVISION ||
+            packageManager.hasSystemFeature("android.software.leanback")
+    }
+    private var leaving = false
+    override fun onUserLeaveHint() { super.onUserLeaveHint(); leaving = true }
+    override fun onResume() { super.onResume(); leaving = false }
+    override fun onStop() {
+        super.onStop()
+        val dark = !(getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isInteractive
+        if (isTv && (leaving || isFinishing || dark)) silence()
+    }
+    private fun silence() = withController { c -> c.stop(); c.clearMediaItems() }
+
     override fun onDestroy() {
         PlaybackService.onStep = null
         pending.clear(); sleepHandler.removeCallbacksAndMessages(null)
@@ -203,11 +221,11 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
-    /* Wstecz: najpierw zamyka okna w programie, potem chowa program – radio gra dalej. */
+    /* Wstecz: najpierw zamyka okna w programie, potem chowa program – radio gra dalej, a na telewizorze się wyłącza. */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.keyCode == KeyEvent.KEYCODE_BACK || event.keyCode == KeyEvent.KEYCODE_ESCAPE) {
             if (event.action == KeyEvent.ACTION_UP) {
-                web.evaluateJavascript("window.Radio&&Radio.key?Radio.key('back'):'none'") { r -> if (r == null || r == "\"none\"" || r == "null") moveTaskToBack(true) }
+                web.evaluateJavascript("window.Radio&&Radio.key?Radio.key('back'):'none'") { r -> if (r == null || r == "\"none\"" || r == "null") { if (isTv) silence(); moveTaskToBack(true) } }
             }
             return true
         }
@@ -259,7 +277,7 @@ class MainActivity : Activity() {
         @JavascriptInterface fun lists(k: String, json: String) {
             if ((k == "favs" || k == "recent" || k == "line") && json.length <= 1024 * 1024) getSharedPreferences("w", 0).edit().putString(k, json).apply()
         }
-        @JavascriptInterface fun stop() { withController { c -> c.stop(); c.clearMediaItems() } }
+        @JavascriptInterface fun stop() { silence() }
         @JavascriptInterface fun setVolume(v: Float) { withController { c -> if (v.isFinite()) c.volume = v.coerceIn(0f, 1f) } }
         /** Stan po ponownym otwarciu programu: {station, playing, title} */
         @JavascriptInterface fun current(): String {

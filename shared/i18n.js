@@ -593,21 +593,6 @@
 "Başlığı kopyala",
 "复制曲名"
 ],
-"Strona stacji": [
-"Station website",
-"Website des Senders",
-"Site de la station",
-"Web de la emisora",
-"Sito della stazione",
-"Site da estação",
-"Website van de zender",
-"Web stanice",
-"Web stanice",
-"Сайт станції",
-"Сайт станции",
-"İstasyonun sitesi",
-"电台网站"
-],
 "Głośność": [
 "Volume",
 "Lautstärke",
