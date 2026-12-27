@@ -14,8 +14,8 @@
     "dist:mac": "node sync.js && electron-builder --mac dmg --arm64 --x64"
   },
   "devDependencies": {
-    "electron": "^33.0.0",
-    "electron-builder": "^25.1.8"
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
   },
   "build": {
     "appId": "io.github.jkusa87art.radio",
@@ -24,7 +24,8 @@
     "files": [
       "main.js",
       "security.js",
-      "paker-folder.js", "preload.js",
+      "paker-folder.js",
+      "preload.js",
       "app/**/*",
       "icon.png"
     ],
@@ -51,5 +52,14 @@
   },
   "dependencies": {
     "chromecast-api": "0.4.2"
+  },
+  "overrides": {
+    "tar@<8.0.2": "8.0.5",
+    "minimatch@>=7.0.0 <11.0.25": "11.0.25",
+    "@electron/universal": {
+      "minimatch": "11.0.25"
+    },
+    "@isaacs/nonrecursive-glob-match@>=1.0.1 <=1.1.10": "1.1.11",
+    "semver@>=7.0.0 <7.8.6": "7.8.6"
   }
 }
