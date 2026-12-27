@@ -39,7 +39,7 @@
         {
           "name": "Existing functional and security regressions",
           "shell": "pwsh",
-          "run": "$ErrorActionPreference='Stop'\nnode tests/test.js\nif($LASTEXITCODE -ne 0){throw 'Regression failed: tests/test.js'}\nnode tests/security.js\nif($LASTEXITCODE -ne 0){throw 'Regression failed: tests/security.js'}\nnode tests/desktop-lifecycle.js\nif($LASTEXITCODE -ne 0){throw 'Regression failed: tests/desktop-lifecycle.js'}"
+          "run": "$ErrorActionPreference='Stop'\nnode desktop/sync.js\nif($LASTEXITCODE -ne 0){throw 'Desktop synchronization failed'}\nnode tests/test.js\nif($LASTEXITCODE -ne 0){throw 'Regression failed: tests/test.js'}\nnode tests/security.js\nif($LASTEXITCODE -ne 0){throw 'Regression failed: tests/security.js'}\nnode tests/desktop-lifecycle.js\nif($LASTEXITCODE -ne 0){throw 'Regression failed: tests/desktop-lifecycle.js'}"
         },
         {
           "name": "Resolve review dependencies and both audits",
