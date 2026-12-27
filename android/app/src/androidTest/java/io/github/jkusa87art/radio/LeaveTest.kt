@@ -17,7 +17,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class LeaveTest {
     private val inst = InstrumentationRegistry.getInstrumentation()
-    @After fun phone() { MainActivity.likeTv = false }
+    @After fun phone() { MainActivity.likeTv = false; StreamPolicy.testStation = "" }
     private fun web(v: ViewGroup): WebView? { for (i in 0 until v.childCount) { val c = v.getChildAt(i); if (c is WebView) return c; if (c is ViewGroup) web(c)?.let { return it } }; return null }
     private fun home() { inst.uiAutomation.executeShellCommand("input keyevent KEYCODE_HOME").close() }
 
@@ -25,6 +25,7 @@ class LeaveTest {
         MainActivity.likeTv = tv
         inst.targetContext.getSharedPreferences("radio", Context.MODE_PRIVATE).edit().putBoolean("allowHttp", true).putBoolean("askedNotif", true).commit()
         val s = WeakSignalTest.Station(inst.context.assets.open("ton.mp3").use { it.readBytes() })
+        StreamPolicy.testStation = "http://127.0.0.1:${s.port}/radio"
         ActivityScenario.launch(MainActivity::class.java).use { sc ->
             var c: MediaController? = null
             fun plays(): Boolean { var r = false; inst.runOnMainSync { r = c?.isPlaying == true }; return r }

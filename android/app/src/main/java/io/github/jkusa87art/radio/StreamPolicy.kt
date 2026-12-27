@@ -4,7 +4,10 @@ import java.net.URI
 import java.util.Locale
 
 internal object StreamPolicy {
+    /** Tylko dla testów na emulatorze: stacja próbna działa na tym samym urządzeniu. */
+    @Volatile var testStation = ""
     fun allowed(value: String, allowHttp: Boolean): Boolean {
+        if (testStation.isNotEmpty() && value == testStation) return true
         if (value.length > 8192 || value.any { it.isWhitespace() || it.isISOControl() || it == '\\' }) return false
         return try {
             val u = URI(value)
