@@ -2,6 +2,7 @@
    Okno pokazuje wspólny interfejs (app/). Proces główny: odczyt „teraz gra” ze strumienia (metadane ICY),
    nagłówki CORS dla strumieni HLS, własny User-Agent dla katalogu stacji. */
 const { app, BrowserWindow, ipcMain, Menu, shell, session, Tray, nativeImage, globalShortcut } = require('electron');
+require('./menu-pol.js'); // Wklej pod prawym przyciskiem
 const fs = require('fs');
 const path = require('path');
 const saveDir = require('./paker-folder')('Radio', 'Radio'); // Pulpit/Paker/<nazwa>, do zmiany w ustawieniach
