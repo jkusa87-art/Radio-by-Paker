@@ -37,6 +37,8 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info" />
         </receiver>
+        <!-- logo stacji dla Android Auto; tylko odczyt i tylko znane stacje -->
+        <provider android:name=".LogoProvider" android:authorities="${applicationId}.logo" android:exported="true" />
         <service android:name=".PlaybackService" android:exported="true" android:foregroundServiceType="mediaPlayback">
             <intent-filter><action android:name="androidx.media3.session.MediaLibraryService" /></intent-filter>
             <intent-filter><action android:name="androidx.media3.session.MediaSessionService" /></intent-filter>

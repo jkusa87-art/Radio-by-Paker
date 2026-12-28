@@ -273,7 +273,7 @@ class MainActivity : Activity() {
             runOnUiThread { askNotifications() }
             withController { c ->
                 val md = MediaMetadata.Builder().setTitle(name).setArtist(name).setStation(name)
-                if (StreamPolicy.allowed(logo, false)) md.setArtworkUri(Uri.parse(logo))
+                md.setArtworkUri(LogoProvider.uri(this@MainActivity, name, logo))
                 val b = MediaItem.Builder().setUri(url).setMediaId(url).setMediaMetadata(md.build())
                 if (Regex("\\.m3u8?(\\?|$)", RegexOption.IGNORE_CASE).containsMatchIn(url) && !Regex("\\.m3u(\\?|$)", RegexOption.IGNORE_CASE).containsMatchIn(url)) b.setMimeType(MimeTypes.APPLICATION_M3U8)
                 c.setMediaItem(b.build())

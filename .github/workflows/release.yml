@@ -250,7 +250,7 @@ jobs:
           script: adb shell svc wifi disable && adb shell svc data disable && cd android && gradle connectedDebugAndroidTest --no-daemon
       - if: always()
         uses: actions/upload-artifact@v4
-        with: {name: android-layout-results, path: android/app/build/reports/androidTests/connected, if-no-files-found: warn}
+        with: {name: android-layout-results, path: "android/app/build/reports/androidTests/connected\nandroid/app/build/outputs/connected_android_test_additional_output", if-no-files-found: warn}
   publish:
     needs: [version, desktop-linux, desktop-windows, desktop-mac, android, browser-layout, android-layout, windows7]
     # Gdy GitHub nie przydzieli komputera Mac (zadanie anulowane), wydanie nie czeka: dla macOS zostają pliki z poprzedniej wersji.

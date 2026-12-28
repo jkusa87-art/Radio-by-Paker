@@ -1,5 +1,5 @@
-## radio 1.9.32
+## radio 1.9.33
 
-Android Auto: samochód nie pokazuje już pustego ekranu. Doszły popularne stacje z Twojego kraju, działa lupa (wyszukiwanie stacji) i włączanie stacji głosem. Ulubione dodane w telefonie pojawiają się w samochodzie od razu, bez ponownego łączenia. Stacje włączone w samochodzie trafiają do ostatnio słuchanych w telefonie.
+Android Auto: stacje mają teraz duże logo, ułożone w siatkę. Stacja bez logo dostaje kolorowy kafelek z inicjałami, więc żadne miejsce nie jest puste. Zakładki mają ikony. To samo logo widać podczas słuchania, na ekranie blokady i w powiadomieniu.
 
-Android Auto: the car no longer shows an empty screen. It now lists popular stations from your country, and the search button and voice requests work. Favourites added on the phone appear in the car at once, without reconnecting. Stations played in the car are added to the recent list on the phone.
+Android Auto: stations now show large logos in a grid. A station without a logo gets a coloured tile with its initials, so no spot is empty. The tabs have icons. The same logo appears while playing, on the lock screen and in the notification.

@@ -15,6 +15,7 @@ import android.net.Uri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.session.LibraryResult
+import androidx.media3.session.MediaConstants
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
 import com.google.common.collect.ImmutableList
@@ -96,20 +97,22 @@ class PlaybackService : MediaLibraryService() {
         val name = o.optString("name")
         val md = MediaMetadata.Builder().setTitle(name).setArtist(name).setStation(name).setIsPlayable(true).setIsBrowsable(false)
             .setMediaType(MediaMetadata.MEDIA_TYPE_RADIO_STATION)
-        val logo = o.optString("logo")
-        if (StreamPolicy.allowed(logo, false)) md.setArtworkUri(Uri.parse(logo))
+        md.setArtworkUri(LogoProvider.uri(this, name, o.optString("logo")))
         val url = o.optString("url")
         val b = MediaItem.Builder().setMediaId(o.optString("id")).setUri(url).setMediaMetadata(md.build())
         if (Regex("\\.m3u8?(\\?|$)", RegexOption.IGNORE_CASE).containsMatchIn(url) && !Regex("\\.m3u(\\?|$)", RegexOption.IGNORE_CASE).containsMatchIn(url)) b.setMimeType(androidx.media3.common.MimeTypes.APPLICATION_M3U8)
         return b.build()
     }
-    private fun folder(id: String, title: String): MediaItem = MediaItem.Builder().setMediaId(id)
-        .setMediaMetadata(MediaMetadata.Builder().setTitle(title).setIsBrowsable(true).setIsPlayable(false).setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_RADIO_STATIONS).build()).build()
+    /** Lista stacji dla samochodu; logo pierwszych stacji pobierają się od razu. */
+    private fun items(l: List<JSONObject>): List<MediaItem> = l.map { stationItem(it) }.also { r -> LogoProvider.prepare(this, r.take(40).mapNotNull { it.mediaMetadata.artworkUri }) }
+    private fun folder(id: String, title: String, icon: Int = 0): MediaItem = MediaItem.Builder().setMediaId(id)
+        .setMediaMetadata(MediaMetadata.Builder().setTitle(title).setIsBrowsable(true).setIsPlayable(false).setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_RADIO_STATIONS)
+            .apply { if (icon != 0) setArtworkUri(Uri.parse("android.resource://$packageName/$icon")) }.build()).build()
     private fun folderOf(id: String): MediaItem? = when (id) {
         "root" -> folder("root", "Radio by Paker")
-        "favs" -> folder("favs", getString(R.string.auto_favs))
-        "popular" -> folder("popular", getString(R.string.auto_popular))
-        "recent" -> folder("recent", getString(R.string.auto_recent))
+        "favs" -> folder("favs", getString(R.string.auto_favs), R.drawable.auto_favs)
+        "popular" -> folder("popular", getString(R.string.auto_popular), R.drawable.auto_popular)
+        "recent" -> folder("recent", getString(R.string.auto_recent), R.drawable.auto_recent)
         else -> null
     }
 
@@ -180,16 +183,20 @@ class PlaybackService : MediaLibraryService() {
 
     private val libCallback = object : MediaLibrarySession.Callback {
         override fun onGetLibraryRoot(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, params: LibraryParams?): ListenableFuture<LibraryResult<MediaItem>> =
-            Futures.immediateFuture(LibraryResult.ofItem(folderOf("root")!!, params))
+            Futures.immediateFuture(LibraryResult.ofItem(folderOf("root")!!, LibraryParams.Builder().setExtras(android.os.Bundle(params?.extras ?: android.os.Bundle.EMPTY).apply {
+                // stacje jako siatka dużych logo, foldery jako lista
+                putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_PLAYABLE, MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM)
+                putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_BROWSABLE, MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM)
+            }).build()))
         override fun onGetChildren(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, parentId: String, page: Int, pageSize: Int, params: LibraryParams?): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
             if (parentId == "popular" && !popularFresh()) return later {
-                try { cut(popular().map { stationItem(it) }, page, pageSize, params) } catch (e: Exception) { LibraryResult.ofError(LibraryResult.RESULT_ERROR_IO) }
+                try { cut(items(popular()), page, pageSize, params) } catch (e: Exception) { LibraryResult.ofError(LibraryResult.RESULT_ERROR_IO) }
             }
             val items: List<MediaItem> = when (parentId) {
                 // bez ulubionych samochód otwiera się od razu na popularnych stacjach, a nie na pustym ekranie
                 "root" -> (if (stations("favs").isEmpty()) listOf("popular", "favs", "recent") else listOf("favs", "popular", "recent")).mapNotNull { folderOf(it) }
-                "favs", "recent" -> stations(parentId).map { stationItem(it) }.ifEmpty { listOf(folder("popular", getString(R.string.auto_empty))) }
-                "popular" -> stations("popular").map { stationItem(it) }
+                "favs", "recent" -> items(stations(parentId)).ifEmpty { listOf(folder("popular", getString(R.string.auto_empty), R.drawable.auto_popular)) }
+                "popular" -> items(stations("popular"))
                 else -> return Futures.immediateFuture(LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE))
             }
             return Futures.immediateFuture(cut(items, page, pageSize, params))
@@ -205,7 +212,7 @@ class PlaybackService : MediaLibraryService() {
             return Futures.immediateFuture(LibraryResult.ofVoid(params))
         }
         override fun onGetSearchResult(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, query: String, page: Int, pageSize: Int, params: LibraryParams?): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> =
-            Futures.immediateFuture(cut(found.map { stationItem(it) }, page, pageSize, params))
+            Futures.immediateFuture(cut(items(found), page, pageSize, params))
         override fun onPlaybackResumption(mediaSession: MediaSession, controller: MediaSession.ControllerInfo): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
             val o = last() ?: return Futures.immediateFailedFuture(UnsupportedOperationException())
             return Futures.immediateFuture(MediaSession.MediaItemsWithStartPosition(ImmutableList.of(chosen(o)), 0, C.TIME_UNSET))

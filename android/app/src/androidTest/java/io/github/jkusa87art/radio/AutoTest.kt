@@ -37,7 +37,7 @@ class AutoTest {
     private val errors = ConcurrentHashMap<String, Int>()
 
     private fun waitFor(ms: Long, what: String, f: () -> Boolean) { val end = SystemClock.elapsedRealtime() + ms; while (SystemClock.elapsedRealtime() < end) { if (f()) return; Thread.sleep(50) }; throw AssertionError(what) }
-    private fun api(name: String) = JSONArray().put(JSONObject().put("stationuuid", "id-$name").put("name", name).put("url_resolved", StreamPolicy.testStation).put("countrycode", "DE"))
+    private fun api(name: String) = JSONArray().put(JSONObject().put("stationuuid", "id-$name").put("name", name).put("url_resolved", StreamPolicy.testStation).put("countrycode", "DE").put("favicon", if (name == "Popularna") StreamPolicy.testLogo else ""))
     private fun saved(id: String) = JSONArray().put(JSONObject().put("id", id).put("name", "Moja $id").put("url", StreamPolicy.testStation).put("logo", "").put("cc", "PL")).toString()
     private fun open(id: String) = inst.runOnMainSync { browser.subscribe(id, object : MediaBrowserCompat.SubscriptionCallback() {
         override fun onChildrenLoaded(p: String, c: MutableList<MediaBrowserCompat.MediaItem>) { lists[p] = c.toList() }
@@ -53,10 +53,13 @@ class AutoTest {
         server = ServerSocket(0, 20, InetAddress.getByName("127.0.0.1"))
         thread(isDaemon = true) { try { while (true) server.accept().use { s ->
             val path = s.getInputStream().bufferedReader().let { r -> val l = r.readLine() ?: ""; while (!r.readLine().isNullOrEmpty()) { }; l }
+            if (path.contains("/logo.png")) { val png = java.io.ByteArrayOutputStream().also { sampleLogo().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+                s.getOutputStream().apply { write("HTTP/1.1 200 OK\r\nContent-Length: ${png.size}\r\nConnection: close\r\n\r\n".toByteArray()); write(png); flush() }; return@use }
             val q = Regex("[?&]name=([^& ]*)").find(path)?.groupValues?.get(1)?.let { URLDecoder.decode(it, "UTF-8") }
             val body = (if (q == "nic") JSONArray() else api(q ?: "Popularna")).toString().toByteArray()
             s.getOutputStream().apply { write("HTTP/1.1 ${if (up) "200 OK" else "503 X"}\r\nContent-Length: ${body.size}\r\nConnection: close\r\n\r\n".toByteArray()); write(body); flush() }
         } } catch (_: Exception) { } }
+        StreamPolicy.testLogo = "http://127.0.0.1:${server.localPort}/logo.png"
         Catalog.servers = listOf("http://127.0.0.1:${server.localPort}")
         inst.runOnMainSync {
             browser = MediaBrowserCompat(ctx, ComponentName(ctx, PlaybackService::class.java), object : MediaBrowserCompat.ConnectionCallback() {}, Bundle()); browser.connect()
@@ -65,7 +68,7 @@ class AutoTest {
     }
     @After fun stop() {
         inst.runOnMainSync { MediaControllerCompat(ctx, browser.sessionToken).transportControls.stop(); browser.disconnect() }
-        Catalog.servers = usual; StreamPolicy.testStation = ""; PlaybackService.stationJson = ""; prefs.edit().clear().commit(); server.close(); station.close()
+        Catalog.servers = usual; StreamPolicy.testStation = ""; StreamPolicy.testLogo = ""; PlaybackService.stationJson = ""; prefs.edit().clear().commit(); server.close(); station.close()
     }
 
     @Test fun newUserSeesStations() { // bez ulubionych: pierwsze są popularne stacje, a puste listy prowadzą do nich
@@ -87,6 +90,29 @@ class AutoTest {
         assertEquals("id-Popularna", JSONObject(PlaybackService.stationJson).getString("id"))
         open("recent"); waitFor(5_000, "ostatnie") { ids("recent") == listOf("id-Popularna") }
         assertTrue(prefs.getString("car", "")!!.contains("id-Popularna"))
+    }
+    /** Czerwone koło na przezroczystym tle, 200×100. */
+    private fun sampleLogo() = android.graphics.Bitmap.createBitmap(200, 100, android.graphics.Bitmap.Config.ARGB_8888).also { android.graphics.Canvas(it).drawCircle(100f, 50f, 48f, android.graphics.Paint().apply { color = android.graphics.Color.RED }) }
+    private fun picture(u: android.net.Uri) = inst.context.contentResolver.openInputStream(u)!!.use { android.graphics.BitmapFactory.decodeStream(it) }
+    @Test fun logosComeFromTheApp() { // samochód dostaje obrazek od programu: logo stacji albo kafelek z inicjałami
+        assertEquals(2, browser.extras!!.getInt("android.media.browse.CONTENT_STYLE_PLAYABLE_HINT"))
+        open("root"); waitFor(5_000, "zakładki") { lists["root"] != null }; assertTrue(lists["root"]!!.all { it.description.iconUri?.scheme == "android.resource" })
+        open("popular"); waitFor(15_000, "popularne") { ids("popular") == listOf("id-Popularna") }
+        val u = lists["popular"]!![0].description.iconUri!!; assertEquals("content", u.scheme)
+        val p = picture(u); assertEquals(320, p.width); assertEquals(320, p.height)
+        assertEquals(android.graphics.Color.RED, p.getPixel(160, 160)); assertEquals(android.graphics.Color.WHITE, p.getPixel(4, 4))
+        PlaybackService.saveList(ctx, "favs", saved("f1")); open("favs"); waitFor(5_000, "ulubiona") { ids("favs") == listOf("f1") }
+        val t = picture(lists["favs"]!![0].description.iconUri!!); assertEquals(320, t.width); assertTrue(t.getPixel(4, 4) != android.graphics.Color.WHITE)
+        try { picture(android.net.Uri.parse("content://${ctx.packageName}.logo/" + "0".repeat(40))); throw AssertionError("nieznany obrazek") } catch (e: java.io.FileNotFoundException) { }
+    }
+    @Test fun logoLooks() { // podgląd wyglądu w wynikach testów
+        assertEquals("ZET", LogoProvider.initials("Radio ZET")); assertEquals("AR", LogoProvider.initials("Antenne Rock")); assertEquals("1LIVE", LogoProvider.initials("1LIVE")); assertEquals("WDR 2", LogoProvider.initials("WDR 2")); assertEquals("EN", LogoProvider.initials("Energy")); assertEquals("B3", LogoProvider.initials("Bayern 3")); assertEquals("♪", LogoProvider.initials("!!!"))
+        val white = sampleLogo().also { val c = android.graphics.Canvas(it); c.drawColor(0, android.graphics.PorterDuff.Mode.CLEAR); c.drawText("LOGO", 30f, 65f, android.graphics.Paint().apply { color = -1; textSize = 50f }) }
+        assertTrue("białe logo na ciemnym tle", android.graphics.Color.red(LogoProvider.framed(white).getPixel(4, 4)) < 60)
+        val all = listOf(LogoProvider.framed(sampleLogo()), LogoProvider.framed(white)) + listOf("Radio ZET", "1LIVE", "Antenne Rock", "WDR 2", "Energy", "电台").map { LogoProvider.tile(it) }
+        val sheet = android.graphics.Bitmap.createBitmap(4 * 340, 2 * 340, android.graphics.Bitmap.Config.ARGB_8888); val c = android.graphics.Canvas(sheet); c.drawColor(0xff202124.toInt())
+        all.forEachIndexed { i, b -> c.drawBitmap(b, 10f + i % 4 * 340, 10f + i / 4 * 340, null) }
+        InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")?.let { d -> java.io.File(d).mkdirs(); java.io.File(d, "logo.png").outputStream().use { sheet.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }
     }
     @Test fun searchAndVoice() {
         var got: List<String?>? = null
