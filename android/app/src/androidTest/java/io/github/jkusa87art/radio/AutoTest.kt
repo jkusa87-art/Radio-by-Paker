@@ -88,6 +88,10 @@ class AutoTest {
         val c = MediaControllerCompat(ctx, browser.sessionToken); c.transportControls.playFromMediaId("id-Popularna", null)
         waitFor(20_000, "gra") { c.playbackState?.state == PlaybackStateCompat.STATE_PLAYING }
         assertEquals("id-Popularna", JSONObject(PlaybackService.stationJson).getString("id"))
+        // wykonawca i tytuł od stacji, pod nimi nazwa stacji; wpisanie tytułu nie przerywa dźwięku
+        waitFor(10_000, "utwór: ${c.metadata?.description}") { c.metadata?.getString("android.media.metadata.TITLE") == "Paker - Test" }
+        assertEquals("Popularna", c.metadata.getString("android.media.metadata.ARTIST")); assertEquals(1, station.opened.get())
+        assertEquals(PlaybackStateCompat.STATE_PLAYING, c.playbackState.state)
         open("recent"); waitFor(5_000, "ostatnie") { ids("recent") == listOf("id-Popularna") }
         assertTrue(prefs.getString("car", "")!!.contains("id-Popularna"))
     }
@@ -114,10 +118,15 @@ class AutoTest {
         all.forEachIndexed { i, b -> c.drawBitmap(b, 10f + i % 4 * 340, 10f + i / 4 * 340, null) }
         InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")?.let { d -> java.io.File(d).mkdirs(); java.io.File(d, "logo.png").outputStream().use { sheet.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }
     }
+    @Test fun titlesAndSpelling() {
+        assertEquals("Łzy - Agnieszka już dawno", SongTitles.fromIcy("StreamTitle='Łzy - Agnieszka już dawno';".toByteArray(charset("windows-1250")), "PL"))
+        assertEquals("Łzy - Oczy", SongTitles.fromIcy("StreamTitle='Łzy - Oczy';StreamUrl='';".toByteArray(), "PL")); assertEquals("", SongTitles.tidy(" - Unknown - "))
+        assertEquals(listOf("Melo radio", "Meloradio"), Catalog.spellings("Melo radio")); assertEquals(listOf("radiofest", "radio fest"), Catalog.spellings("radiofest"))
+    }
     @Test fun searchAndVoice() {
         var got: List<String?>? = null
         inst.runOnMainSync { browser.search("Radio Zet", null, object : MediaBrowserCompat.SearchCallback() { override fun onSearchResult(q: String, e: Bundle?, l: MutableList<MediaBrowserCompat.MediaItem>) { got = l.map { it.mediaId } } }) }
-        waitFor(15_000, "wyniki") { got == listOf("id-Radio Zet") }
+        waitFor(15_000, "wyniki: $got") { got?.contains("id-Radio Zet") == true }
         val c = MediaControllerCompat(ctx, browser.sessionToken); c.transportControls.playFromSearch("Eska", null)
         waitFor(20_000, "gra głosem") { c.playbackState?.state == PlaybackStateCompat.STATE_PLAYING && PlaybackService.stationJson.contains("id-Eska") }
         c.transportControls.playFromSearch("nic", null); Thread.sleep(3000) // nic nie znaleziono: dotychczasowa stacja gra dalej

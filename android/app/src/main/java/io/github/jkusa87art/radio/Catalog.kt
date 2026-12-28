@@ -52,7 +52,20 @@ internal object Catalog {
         return here.ifEmpty { stations(get("$TOP&limit=100"), ok) }
     }
     /** Najpierw dokładna nazwa, potem stacje z kraju użytkownika, reszta według popularności. */
-    fun search(q: String, cc: String, ok: (String) -> Boolean): List<JSONObject> =
-        stations(get("$TOP&limit=60&name=" + enc(q)), ok).sortedBy { if (it.optString("name").equals(q, true)) 0 else if (it.optString("cc") == cc) 1 else 2 }
+    fun search(q: String, cc: String, ok: (String) -> Boolean): List<JSONObject> {
+        val found = LinkedHashMap<String, JSONObject>(); var err: Exception? = null
+        for (v in spellings(q)) try { for (o in stations(get("$TOP&limit=60&name=" + enc(v)), ok)) if (!found.containsKey(o.optString("id"))) found[o.optString("id")] = o } catch (e: Exception) { err = e }
+        val flat = q.replace(Regex("\\s+"), "").lowercase(Locale.ROOT)
+        if (flat.length >= 3 && found.values.none { it.optString("name").contains("wama", true) }) EXTRA.filter { it.optString("name").replace(" ", "").lowercase(Locale.ROOT).contains(flat) && ok(it.optString("url")) }.forEach { found[it.optString("id")] = it }
+        if (found.isEmpty()) err?.let { throw it }
+        return found.values.sortedBy { if (it.optString("name").equals(q, true)) 0 else if (it.optString("cc") == cc) 1 else 2 }
+    }
+    /** „Melo radio” znajduje też „Meloradio”, a „radiofest” – „Radio Fest”. To samo co PakerRadio.spellings w core.js. */
+    internal fun spellings(q: String): List<String> {
+        val t = q.trim().replace(Regex("\\s+"), " ")
+        return listOf(t, t.replace(" ", ""), Regex("^radio(?=\\S{3})", RegexOption.IGNORE_CASE).replace(t, "radio ")).filter { it.isNotEmpty() }.distinct()
+    }
+    /** Stacje dodane na prośbę słuchaczy (jak EXTRA w core.js). */
+    private val EXTRA get() = listOf(JSONObject().put("id", "p-wama").put("name", "Radio WaMa").put("url", "https://stream.radio7.pl:8002/wama.mp3").put("logo", "https://radiowama.pl/assets/radio-wama-logo.png").put("cc", "PL"))
     fun byId(id: String, ok: (String) -> Boolean): JSONObject? = stations(get("/json/stations/byuuid?uuids=" + enc(id)), ok).firstOrNull()
 }

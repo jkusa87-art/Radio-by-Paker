@@ -93,6 +93,18 @@
     return '/json/stations/search?' + p.toString();
   }
 
+  /* „Melo radio” znajduje też „Meloradio”, a „radiofest” – „Radio Fest”. */
+  function spellings(q) {
+    const t = clean(q);
+    return [...new Set([t, t.replace(/ /g, ''), t.replace(/^radio(?=\S{3})/i, 'radio ')])].filter(Boolean);
+  }
+  /* Stacje dodane na prośbę słuchaczy. Gdy katalog już taką ma, zostaje ta z katalogu. */
+  const EXTRA = [{ id: 'p-wama', name: 'Radio WaMa', url: 'https://stream.radio7.pl:8002/wama.mp3', logo: 'https://radiowama.pl/assets/radio-wama-logo.png', home: 'https://radiowama.pl/', cc: 'PL', country: 'Poland', tags: [], codec: 'MP3', br: 0, clicks: 0, lat: 0, lng: 0, hls: false, ok: true, custom: true }];
+  function withExtra(list, o) {
+    const flat = (s) => clean(s).toLowerCase().replace(/[^\p{L}\p{N}]/gu, ''), q = flat(o.q || '');
+    return list.concat(EXTRA.filter((e) => (q ? q.length >= 3 && flat(e.name).includes(q) : e.cc === o.cc) && !list.some((s) => flat(s.name).includes(flat(e.name)))));
+  }
+
   /* „Teraz gra” z metadanych ICY (StreamTitle='…';) */
   function icyTitle(meta) {
     const m = /StreamTitle='([\s\S]*?)';/.exec(String(meta || ''));
@@ -126,5 +138,5 @@
     return false;
   }
 
-  return { streamUrl, httpEnabled, SERVERS, LANG_CC, defaultCountry, station, stations, isHttps, query, icyTitle, tidyTitle, icecastTitle, newer };
+  return { streamUrl, httpEnabled, SERVERS, LANG_CC, defaultCountry, station, stations, isHttps, query, spellings, withExtra, icyTitle, tidyTitle, icecastTitle, newer };
 });

@@ -239,6 +239,7 @@ class PlaybackService : MediaLibraryService() {
         basePlayer = player
         recovery = Recovery(player, { getSharedPreferences("radio", 0).getInt("reserve", 0) }) { online() }.also { player.addListener(it) }
         try { (getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager).registerDefaultNetworkCallback(network) } catch (e: Exception) { /* bez powiadomień o sieci */ }
+        player.addListener(SongTitles(player) { try { JSONObject(stationJson).optString("cc") } catch (e: Exception) { "" } })
         stopPlayback = { player.stop() }
         audioSession = player.audioSessionId
         player.addAnalyticsListener(object : androidx.media3.exoplayer.analytics.AnalyticsListener {

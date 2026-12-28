@@ -38,6 +38,9 @@ jobs:
           node tests/security.js
           node tests/desktop-lifecycle.js
           for f in shared/*.js web/*.js desktop/*.js; do node --check "$f"; done
+      - name: Stacje dodane przez nas odpowiadają (tylko informacja)
+        continue-on-error: true
+        run: node -e "require('./shared/core.js').withExtra([],{cc:'PL'}).forEach(async s=>{for(const u of [s.url,s.logo])try{const r=await fetch(u,{headers:{'Icy-MetaData':'1'},signal:AbortSignal.timeout(15000)});console.log(s.name,u,r.status,r.headers.get('content-type'),'icy',r.headers.get('icy-metaint'));r.body.cancel()}catch(e){console.log(s.name,u,String(e.cause||e))}})"
   desktop-linux:
     needs: version
     runs-on: ubuntu-latest

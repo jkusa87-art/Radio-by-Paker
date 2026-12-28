@@ -91,10 +91,10 @@
   const fk = () => '|' + flt.lang + flt.br;
   function viewKey() { return (view === 'search' ? 's:' + q.toLowerCase() + ':' + tag : view === 'world' ? 'w:' + tag : 'c:' + cc + ':' + tag) + fk(); }
   const tagLabel = (t) => String(t || '').split('|')[0];
-  function viewQuery(offset, t) {
+  function viewQuery(offset, t, name) {
     const o = { offset, limit: 300, tag: t === undefined ? tag : t, https: web, lang: flt.lang, br: flt.br };
     if (view === 'country') o.cc = cc;
-    if (view === 'search') { o.name = q; o.limit = 200; }
+    if (view === 'search') { o.name = name || q; o.limit = 200; }
     return C.query(o);
   }
   /* Pobranie stacji dla widoku: warianty gatunku (np. hiphop | hip-hop | hip hop) łączone, a w wyszukiwaniu dochodzą stacje z pasującym gatunkiem */
@@ -104,10 +104,11 @@
       return C.stations([].concat(...parts)).sort((a, b) => b.clicks - a.clicks);
     }
     if (view === 'search' && !tag && !offset && q.length >= 3) {
-      const [a, b] = await Promise.all([api(viewQuery(0)), api(C.query({ limit: 150, https: web, lang: flt.lang, br: flt.br, tag: q, loose: true })).catch(() => [])]);
-      return C.stations([].concat(a, b));
+      const [b, ...a] = await Promise.all([api(C.query({ limit: 150, https: web, lang: flt.lang, br: flt.br, tag: q, loose: true })).catch(() => []), ...C.spellings(q).map((name, i) => { const r = api(viewQuery(0, undefined, name)); return i ? r.catch(() => []) : r; })]);
+      return C.withExtra(C.stations([].concat(...a, b)), { q });
     }
-    return C.stations(await api(viewQuery(offset)));
+    const list = C.stations(await api(viewQuery(offset)));
+    return view === 'country' && !tag && !offset && !flt.lang && !flt.br ? C.withExtra(list, { cc }) : list;
   }
   const playable = (list) => (web ? list.filter(C.isHttps) : list);
   let loadSeq = 0;
@@ -136,7 +137,7 @@
     loading = true; const seq = loadSeq; const key = viewKey();
     try {
       const c = cacheGet(key); const have = c ? c.data : [];
-      const data = await fetchView(have.length);
+      const data = await fetchView(have.filter((s) => !s.custom).length);
       if (seq !== loadSeq) return;
       const ids = new Set(have.map((s) => s.id));
       const all = have.concat(data.filter((s) => !ids.has(s.id)));

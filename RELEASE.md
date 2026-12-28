@@ -1,5 +1,5 @@
-## radio 1.9.33
+## radio 1.9.34
 
-Android Auto: stacje mają teraz duże logo, ułożone w siatkę. Stacja bez logo dostaje kolorowy kafelek z inicjałami, więc żadne miejsce nie jest puste. Zakładki mają ikony. To samo logo widać podczas słuchania, na ekranie blokady i w powiadomieniu.
+Android: program pokazuje wykonawcę i tytuł utworu, także w powiadomieniu, na ekranie blokady i w Android Auto. Dotyczy to stacji, które wysyłają te dane. Wyszukiwarka radzi sobie ze spacjami: „Melo radio” znajdzie Meloradio, a „radiofest” Radio Fest. Dodane Radio WaMa z Olsztyna.
 
-Android Auto: stations now show large logos in a grid. A station without a logo gets a coloured tile with its initials, so no spot is empty. The tabs have icons. The same logo appears while playing, on the lock screen and in the notification.
+Android: the app shows the artist and song title, also in the notification, on the lock screen and in Android Auto. This works for stations that send this data. Search copes with spaces: “Melo radio” finds Meloradio and “radiofest” finds Radio Fest. Added Radio WaMa from Olsztyn, Poland.
