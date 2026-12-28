@@ -442,7 +442,6 @@
     <nav id="tabs"></nav>
     <label class="search">${ICO.search}<input id="q" type="search" autocomplete="off" spellcheck="false"><button id="qx" type="button" hidden>${ICO.x}</button></label>
   </header>
-  <div id="update" hidden></div>
   <div id="bar"><div id="crumbs"></div><div id="pager"><button id="pp" type="button">${ICO.left}</button><span id="pn"></span><button id="pnx" type="button">${ICO.right}</button></div></div>
   <div id="recent" hidden></div>
   <main id="grid"></main>
@@ -1073,26 +1072,7 @@
   }
   $('#about').onclick = about;
 
-  /* ---------- nowa wersja programu (komputer i Android) ---------- */
-  async function checkUpdate() {
-    if (web) return;
-    const last = store.get('updAt', 0); if (Date.now() - last < 12 * 3600e3) { const v = store.get('updV', ''); if (v && C.newer(v, VERSION)) showUpdate(v); return; }
-    try {
-      const r = await fetch('https://api.github.com/repos/' + REPO + '/releases/latest', { cache: 'no-store', credentials: 'omit' });
-      if (!r.ok) return;
-      const j = await r.json(); const v = String(j.tag_name || '').replace(/^v/, '');
-      store.set('updAt', Date.now()); store.set('updV', v);
-      if (v && C.newer(v, VERSION)) showUpdate(v);
-    } catch (e) { /* bez internetu */ }
-  }
-  function showUpdate(v) {
-    const u = $('#update'); u.hidden = false;
-    const file = android ? 'Radio-Android.apk' : (D && D.platform && D.platform() === 'linux') ? 'Radio-Linux.AppImage' : (D && D.platform && D.platform() === 'darwin') ? 'Radio-macOS-AppleSilicon.dmg' : 'Radio-Windows.exe';
-    u.innerHTML = `<span>${T('Dostępna nowa wersja {v}.', { v: esc(v) })}</span><button type="button" class="btn" id="upd">${T('Pobierz')}</button><button type="button" class="ic" id="updx" title="${esc(T('Zamknij'))}">${ICO.x}</button>`;
-    $('#upd').onclick = () => openUrl('https://github.com/' + REPO + '/releases/latest/download/' + file);
-    $('#updx').onclick = () => { u.hidden = true; render(); };
-    render();
-  }
+  /* O nową wersję pyta wspólne okno „Aktualizuj / Pomiń” z paker-ads.js. */
 
   /* ---------- pierwsze uruchomienie na Androidzie: animowana ikona, potem wybór języka ---------- */
   function splash() {
@@ -1123,6 +1103,5 @@
   if (Date.now() - store.get('savedAt', 0) > 6 * 3600e3) setTimeout(refreshSaved, 1500);
   setInterval(() => { if (!document.hidden) { refreshSaved(); if (view !== 'fav') load(false); } }, 6 * 3600e3);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && view !== 'fav') load(false); });
-  setTimeout(checkUpdate, 4000);
   if (android && !store.get('welcomed', false)) splash();
 })();
