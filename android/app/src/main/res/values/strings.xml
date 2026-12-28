@@ -4,4 +4,6 @@
     <string name="no_app">No app can open this</string>
     <string name="auto_favs">Favourites</string>
     <string name="auto_recent">Recent</string>
+    <string name="auto_popular">Popular</string>
+    <string name="auto_empty">Nothing here yet – see popular stations</string>
 </resources>

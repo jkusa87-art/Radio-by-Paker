@@ -4,4 +4,6 @@
     <string name="no_app">Ninguna aplicación puede abrir esto</string>
     <string name="auto_favs">Favoritos</string>
     <string name="auto_recent">Recientes</string>
+    <string name="auto_popular">Populares</string>
+    <string name="auto_empty">Aún vacío: ver emisoras populares</string>
 </resources>

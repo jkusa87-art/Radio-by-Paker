@@ -4,4 +4,6 @@
     <string name="no_app">Žiadna aplikácia to neotvorí</string>
     <string name="auto_favs">Obľúbené</string>
     <string name="auto_recent">Posledné</string>
+    <string name="auto_popular">Populárne</string>
+    <string name="auto_empty">Zatiaľ prázdne – zobraziť populárne stanice</string>
 </resources>

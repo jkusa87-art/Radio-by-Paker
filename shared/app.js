@@ -48,7 +48,15 @@
   let playing = false, buffering = false, nowTitle = '', titleAt = 0;
   const favSet = () => new Set(favs.map((s) => s.id));
   const saveFavs = () => store.set('favs', favs);
+  /* Stacje włączone w samochodzie (Android Auto), gdy program nie był otwarty, też trafiają do ostatnio słuchanych. */
+  const full = (s) => Object.assign({ logo: '', home: '', cc: '', country: '', tags: [], codec: '', br: 0, clicks: 0 }, s); // samochód zna tylko nazwę i adres stacji
+  function carPlayed() {
+    let l = []; try { l = JSON.parse((A && A.carPlayed && A.carPlayed()) || '[]'); } catch (e) { /* brak */ }
+    for (const s of l) if (s && s.id && s.url) recent = [recent.find((x) => x.id === s.id) || favs.find((x) => x.id === s.id) || full(s)].concat(recent.filter((x) => x.id !== s.id)).slice(0, 12);
+  }
+  carPlayed();
   store.set('favs', favs); store.set('recent', recent);
+  if (A && A.country) A.country(cc);
 
   /* ====================== katalog (Radio Browser) ====================== */
   let server = store.get('server', '');
@@ -361,6 +369,15 @@
       renderPlayer(); markPlaying();
     },
     onTitle(t) { setTitle(t); },
+    /* Android: stację wybrano w samochodzie albo głosem i już się włącza – program tylko ją pokazuje. */
+    onStation(st, list) {
+      let s, l; try { s = JSON.parse(st); l = JSON.parse(list); } catch (e) { return; }
+      if (!s || !s.id) return;
+      playSeq++; active = true; calm(); nowTitle = ''; playing = false; buffering = true; retried = false;
+      carPlayed(); cur = Object.assign({}, recent.find((x) => x.id === s.id) || full(s), { url: s.url }); store.set('current', cur); store.set('recent', recent);
+      if (Array.isArray(l) && l.length) setLine(l.map(full), cur);
+      renderPlayer(); markPlaying(); if (view === 'fav') render();
+    },
     key(k) {
       if (k === 'back') { if (closeDialog()) return 'ok'; return 'none'; }
       if (k === 'next') { step(1); return 'ok'; }
@@ -989,7 +1006,7 @@
     $('#cq').focus();
     d.querySelector('#cl').addEventListener('click', (e) => {
       const b = e.target.closest('.ci'); if (!b) return;
-      cc = b.dataset.cc; store.set('cc', cc); closeDialog(); setView('country');
+      cc = b.dataset.cc; store.set('cc', cc); if (A && A.country) A.country(cc); closeDialog(); setView('country');
     });
     const c = cacheGet('countries');
     if (!c || Date.now() - c.at > 7 * 24 * 3600e3) {
@@ -1093,7 +1110,7 @@
   /* ====================== start ====================== */
   if (android && A.current) {
     /* program wznowiony, a radio gra dalej w tle */
-    try { const st = JSON.parse(A.current() || 'null'); if (st && st.station) { cur = st.station; playing = !!st.playing; active = playing; nowTitle = C.tidyTitle(st.title || ''); } } catch (e) { /* brak */ }
+    try { const st = JSON.parse(A.current() || 'null'); if (st && st.station) { cur = full(st.station); playing = !!st.playing; active = playing; nowTitle = C.tidyTitle(st.title || ''); } } catch (e) { /* brak */ }
   }
   /* Android (też radio w samochodzie) i komputer: po uruchomieniu wznów ostatnią stację, jeśli nic jeszcze nie gra */
   const resumeLast = (desktop || android) && !playing && (desktop || store.get('welcomed', false)) && (cur || recent[0]);

@@ -4,4 +4,6 @@
     <string name="no_app">Нет приложения, которое это откроет</string>
     <string name="auto_favs">Избранное</string>
     <string name="auto_recent">Недавние</string>
+    <string name="auto_popular">Популярные</string>
+    <string name="auto_empty">Пока пусто – посмотреть популярные станции</string>
 </resources>

@@ -20,6 +20,7 @@ import androidx.media3.session.MediaSession
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import com.google.common.util.concurrent.SettableFuture
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -33,6 +34,23 @@ class PlaybackService : MediaLibraryService() {
         @Volatile var stationJson: String = ""
         /** Klawisze „następna/poprzednia” (kierownica, zestaw głośnomówiący) → zmiana stacji w interfejsie. */
         @Volatile var onStep: ((Int) -> Unit)? = null
+        /** Stacja wybrana w samochodzie albo głosem → interfejs programu (stacja, lista dla „następna/poprzednia”). */
+        @Volatile var onStation: ((String, String) -> Unit)? = null
+        private val main = android.os.Handler(android.os.Looper.getMainLooper())
+        private var onList: ((String) -> Unit)? = null
+        private fun ids(json: String?): Set<String> = try { val a = JSONArray(json ?: "[]"); (0 until a.length()).mapNotNull { a.optJSONObject(it)?.optString("id") }.toSet() } catch (e: Exception) { emptySet() }
+        /** Zapisuje listę stacji i mówi samochodowi, że się zmieniła (sama zmiana kolejności ostatnich nie przeładowuje mu ekranu). */
+        internal fun saveList(ctx: android.content.Context, k: String, json: String) {
+            val w = ctx.getSharedPreferences("w", 0); val old = w.getString(k, null)
+            if (old == json) return
+            w.edit().putString(k, json).apply()
+            if (k == "favs" || k == "recent" && ids(old) != ids(json)) main.post { onList?.invoke(k) }
+        }
+        internal fun saveCountry(ctx: android.content.Context, cc: String) {
+            val w = ctx.getSharedPreferences("w", 0)
+            if (!Regex("[A-Z]{2}").matches(cc) || w.getString("cc", null) == cc) return
+            w.edit().putString("cc", cc).apply(); main.post { onList?.invoke("popular") }
+        }
         /** Identyfikator sesji dźwięku (do korektora i wyrównania głośności). */
         @Volatile var audioSession: Int = 0
         private val timer = android.os.Handler(android.os.Looper.getMainLooper())
@@ -87,45 +105,124 @@ class PlaybackService : MediaLibraryService() {
     }
     private fun folder(id: String, title: String): MediaItem = MediaItem.Builder().setMediaId(id)
         .setMediaMetadata(MediaMetadata.Builder().setTitle(title).setIsBrowsable(true).setIsPlayable(false).setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_RADIO_STATIONS).build()).build()
-    private fun find(id: String): JSONObject? = (stations("favs") + stations("recent")).firstOrNull { it.optString("id") == id }
+    private fun folderOf(id: String): MediaItem? = when (id) {
+        "root" -> folder("root", "Radio by Paker")
+        "favs" -> folder("favs", getString(R.string.auto_favs))
+        "popular" -> folder("popular", getString(R.string.auto_popular))
+        "recent" -> folder("recent", getString(R.string.auto_recent))
+        else -> null
+    }
+
+    /* ---------- katalog stacji w samochodzie (działa też, gdy program w telefonie nie jest otwarty) ---------- */
+    private val work = java.util.concurrent.Executors.newFixedThreadPool(3)
+    private fun <T> later(f: () -> T): ListenableFuture<T> {
+        val r = SettableFuture.create<T>()
+        try { work.execute { try { r.set(f()) } catch (e: Exception) { r.setException(e) } } } catch (e: java.util.concurrent.RejectedExecutionException) { r.setException(e) }
+        return r
+    }
+    private fun country(): String = getSharedPreferences("w", 0).getString("cc", "").orEmpty().ifEmpty { java.util.Locale.getDefault().country }
+    @Volatile private var popularFailed = false
+    @Volatile private var found: List<JSONObject> = emptyList()
+    private fun popularFresh(): Boolean {
+        val w = getSharedPreferences("w", 0); val age = System.currentTimeMillis() - w.getLong("popularAt", 0)
+        return w.getString("popularCc", null) == country() && age in 0..6 * 3600_000L && stations("popular").isNotEmpty()
+    }
+    /** Popularne stacje w kraju użytkownika; bez zasięgu – ostatnio pobrane. */
+    private fun popular(): List<JSONObject> {
+        if (popularFresh()) return stations("popular")
+        val cc = country()
+        try {
+            val l = Catalog.popular(cc) { permitted(it) }
+            if (l.isEmpty()) throw java.io.IOException("empty")
+            getSharedPreferences("w", 0).edit().putString("popular", JSONArray(l).toString()).putString("popularCc", cc).putLong("popularAt", System.currentTimeMillis()).apply()
+            popularFailed = false
+            return l
+        } catch (e: Exception) { popularFailed = true; return stations("popular").ifEmpty { throw e } }
+    }
+    private fun search(q: String): List<JSONObject> = Catalog.search(q.trim(), country()) { permitted(it) }.also { found = it }
+
+    private fun lists(): List<List<JSONObject>> = listOf(stations("favs"), stations("popular"), found, stations("recent"), stations("line"))
+    private fun find(id: String): JSONObject? = lists().flatten().firstOrNull { it.optString("id") == id }
+    private fun last(): JSONObject? = (try { JSONObject(stationJson).takeIf { permitted(it.optString("url")) } } catch (e: Exception) { null })
+        ?: stations("recent").firstOrNull() ?: stations("favs").firstOrNull() ?: stations("popular").firstOrNull()
+
+    /** Stację wybrano poza interfejsem programu (samochód, głos): zapamiętujemy ją, listę dla „następna/poprzednia” i mówimy o tym interfejsowi. */
+    private fun chosen(o: JSONObject, keepLine: Boolean = false): MediaItem {
+        val id = o.optString("id"); val w = getSharedPreferences("w", 0)
+        val line = if (keepLine) stations("line") else lists().firstOrNull { l -> l.any { it.optString("id") == id } } ?: listOf(o)
+        stationJson = o.toString()
+        val car = try { JSONArray(w.getString("car", "[]")) } catch (e: Exception) { JSONArray() }
+        val queue = ((0 until car.length()).mapNotNull { car.optJSONObject(it) }.filter { it.optString("id") != id } + o).takeLast(12)
+        w.edit().putString("n", o.optString("name")).putString("line", JSONArray(line).toString()).putString("car", JSONArray(queue).toString()).apply()
+        saveList(this, "recent", JSONArray((listOf(o) + stations("recent").filter { it.optString("id") != id }).take(12)).toString())
+        RadioWidget.refresh(this)
+        onStation?.invoke(stationJson, JSONArray(line).toString())
+        return stationItem(o)
+    }
     private fun playNative(o: JSONObject) {
         val p = basePlayer ?: return
-        stationJson = o.toString()
-        getSharedPreferences("w", 0).edit().putString("n", o.optString("name")).apply()
-        p.setMediaItem(stationItem(o)); p.prepare(); p.play()
+        p.setMediaItem(chosen(o, true)); p.prepare(); p.play()
     }
     /** Następna/poprzednia stacja, gdy interfejs programu nie jest uruchomiony (np. start z Android Auto). */
     private fun stepNative(d: Int) {
         val now = try { JSONObject(stationJson).optString("id") } catch (e: Exception) { "" }
-        val list = stations("line").takeIf { l -> l.any { it.optString("id") == now } } ?: stations("favs").ifEmpty { stations("recent") }
+        val list = stations("line").takeIf { l -> l.any { it.optString("id") == now } } ?: stations("favs").ifEmpty { stations("popular") }.ifEmpty { stations("recent") }
         if (list.isEmpty()) return
+        getSharedPreferences("w", 0).edit().putString("line", JSONArray(list).toString()).apply()
         val i = list.indexOfFirst { it.optString("id") == now }
         playNative(list[((if (i < 0) 0 else i + d) % list.size + list.size) % list.size])
     }
 
+    private fun cut(l: List<MediaItem>, page: Int, size: Int, params: LibraryParams?): LibraryResult<ImmutableList<MediaItem>> {
+        val from = (page.toLong() * size).coerceIn(0, l.size.toLong()).toInt()
+        return LibraryResult.ofItemList(ImmutableList.copyOf(l.drop(from).take(size)), params)
+    }
+
     private val libCallback = object : MediaLibrarySession.Callback {
         override fun onGetLibraryRoot(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, params: LibraryParams?): ListenableFuture<LibraryResult<MediaItem>> =
-            Futures.immediateFuture(LibraryResult.ofItem(folder("root", "Radio by Paker"), params))
+            Futures.immediateFuture(LibraryResult.ofItem(folderOf("root")!!, params))
         override fun onGetChildren(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, parentId: String, page: Int, pageSize: Int, params: LibraryParams?): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
-            val items: List<MediaItem> = when (parentId) {
-                "root" -> listOf(folder("favs", getString(R.string.auto_favs)), folder("recent", getString(R.string.auto_recent)))
-                "favs", "recent" -> stations(parentId).map { stationItem(it) }
-                else -> emptyList()
+            if (parentId == "popular" && !popularFresh()) return later {
+                try { cut(popular().map { stationItem(it) }, page, pageSize, params) } catch (e: Exception) { LibraryResult.ofError(LibraryResult.RESULT_ERROR_IO) }
             }
-            return Futures.immediateFuture(LibraryResult.ofItemList(ImmutableList.copyOf(items), params))
+            val items: List<MediaItem> = when (parentId) {
+                // bez ulubionych samochód otwiera się od razu na popularnych stacjach, a nie na pustym ekranie
+                "root" -> (if (stations("favs").isEmpty()) listOf("popular", "favs", "recent") else listOf("favs", "popular", "recent")).mapNotNull { folderOf(it) }
+                "favs", "recent" -> stations(parentId).map { stationItem(it) }.ifEmpty { listOf(folder("popular", getString(R.string.auto_empty))) }
+                "popular" -> stations("popular").map { stationItem(it) }
+                else -> return Futures.immediateFuture(LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE))
+            }
+            return Futures.immediateFuture(cut(items, page, pageSize, params))
         }
+        // foldery też muszą tu być: bez nich odtwarzacz odrzuca subskrypcję samochodu i zmiany list do niego nie docierają
         override fun onGetItem(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, mediaId: String): ListenableFuture<LibraryResult<MediaItem>> {
-            val o = find(mediaId)
-            return Futures.immediateFuture(if (o != null) LibraryResult.ofItem(stationItem(o), null) else LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE))
+            val item = folderOf(mediaId) ?: find(mediaId)?.let { stationItem(it) }
+            return Futures.immediateFuture(if (item != null) LibraryResult.ofItem(item, null) else LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE))
+        }
+        override fun onSearch(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, query: String, params: LibraryParams?): ListenableFuture<LibraryResult<Void>> {
+            later { try { search(query).size } catch (e: Exception) { found = emptyList(); 0 } }
+                .let { f -> f.addListener({ this@PlaybackService.session?.notifySearchResultChanged(browser, query, f.get(), params) }, { main.post(it) }) }
+            return Futures.immediateFuture(LibraryResult.ofVoid(params))
+        }
+        override fun onGetSearchResult(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, query: String, page: Int, pageSize: Int, params: LibraryParams?): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> =
+            Futures.immediateFuture(cut(found.map { stationItem(it) }, page, pageSize, params))
+        override fun onPlaybackResumption(mediaSession: MediaSession, controller: MediaSession.ControllerInfo): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+            val o = last() ?: return Futures.immediateFailedFuture(UnsupportedOperationException())
+            return Futures.immediateFuture(MediaSession.MediaItemsWithStartPosition(ImmutableList.of(chosen(o)), 0, C.TIME_UNSET))
         }
         override fun onAddMediaItems(mediaSession: MediaSession, controller: MediaSession.ControllerInfo, mediaItems: MutableList<MediaItem>): ListenableFuture<MutableList<MediaItem>> {
-            val out = mediaItems.map { m ->
-                if (controller.packageName == packageName && m.localConfiguration != null && permitted(m.localConfiguration!!.uri.toString())) m else {
-                    val o = find(m.mediaId)
-                    if (o != null) { stationJson = o.toString(); getSharedPreferences("w", 0).edit().putString("n", o.optString("name")).apply(); stationItem(o) } else null
-                }
-            }.filterNotNull().toMutableList()
-            return Futures.immediateFuture(out)
+            if (controller.packageName == packageName && mediaItems.all { it.localConfiguration != null })
+                return Futures.immediateFuture(mediaItems.filter { permitted(it.localConfiguration!!.uri.toString()) }.toMutableList())
+            val m = mediaItems.firstOrNull() ?: return Futures.immediateFuture(mediaItems)
+            val q = m.requestMetadata.searchQuery
+            // głos: „włącz Radio…” – pierwsza znaleziona stacja; samo „włącz radio” – ostatnio słuchana
+            if (q == null) find(m.mediaId)?.let { return Futures.immediateFuture(mutableListOf(chosen(it))) }
+            else if (q.isBlank()) last()?.let { return Futures.immediateFuture(mutableListOf(chosen(it))) }
+            // nieznana stacja albo brak sieci: błąd zamiast pustej listy, żeby nie przerwać tego, co gra
+            return later {
+                val o = if (q == null) Catalog.byId(m.mediaId) { permitted(it) } else if (q.isBlank()) popular().firstOrNull() else search(q).firstOrNull()
+                mutableListOf(chosen(o ?: throw java.io.IOException("no station")))
+            }
         }
     }
 
@@ -155,6 +252,7 @@ class PlaybackService : MediaLibraryService() {
             override fun seekToPreviousMediaItem() { seekToPrevious() }
         }
         session = MediaLibrarySession.Builder(this, stepper, libCallback).setSessionActivity(open).build()
+        onList = { k -> session?.notifyChildrenChanged(k, stations(k).size.coerceAtLeast(1), null) }
     }
 
     /** Zasięg wrócił: łączymy się od razu, nie czekając na kolejną próbę. */
@@ -163,7 +261,7 @@ class PlaybackService : MediaLibraryService() {
         override fun onLost(n: android.net.Network) { valid = false }
         override fun onCapabilitiesChanged(n: android.net.Network, c: android.net.NetworkCapabilities) {
             val v = c.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED); val back = v && !valid; valid = v
-            if (back) timer.post { recovery?.networkBack() }
+            if (back) timer.post { recovery?.networkBack(); if (popularFailed) onList?.invoke("popular") }
         }
     }
 
@@ -178,7 +276,7 @@ class PlaybackService : MediaLibraryService() {
     }
 
     override fun onDestroy() {
-        timer.removeCallbacksAndMessages(null); stopPlayback = null
+        timer.removeCallbacksAndMessages(null); stopPlayback = null; onList = null; work.shutdown()
         try { (getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager).unregisterNetworkCallback(network) } catch (e: Exception) { /* nie było zgłoszone */ }
         recovery?.release(); recovery = null
         session?.run { player.release(); release() }

@@ -111,6 +111,10 @@ class MainActivity : Activity() {
         s.userAgentString = s.userAgentString + " RadioByPaker"
 
         PlaybackService.onStep = { d -> runOnUiThread { web.evaluateJavascript("window.Radio&&Radio.key&&Radio.key('" + (if (d > 0) "next" else "prev") + "')", null) } }
+        PlaybackService.onStation = { st, line -> runOnUiThread {
+            stationName = try { JSONObject(st).optString("name") } catch (e: Exception) { "" }
+            web.evaluateJavascript("window.Radio&&Radio.onStation&&Radio.onStation(${JSONObject.quote(st)},${JSONObject.quote(line)})", null)
+        } }
         web.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? = loader.shouldInterceptRequest(request.url)
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
@@ -212,7 +216,7 @@ class MainActivity : Activity() {
     private fun silence() = withController { c -> c.stop(); c.clearMediaItems() }
 
     override fun onDestroy() {
-        PlaybackService.onStep = null
+        PlaybackService.onStep = null; PlaybackService.onStation = null
         pending.clear(); sleepHandler.removeCallbacksAndMessages(null)
         eqFx?.release(); loudFx?.release()
         controller?.removeListener(listener)
@@ -280,7 +284,14 @@ class MainActivity : Activity() {
         }
         /** Ulubione / ostatnie stacje dla Android Auto i sterowania z kierownicy (k = "favs" lub "recent"). */
         @JavascriptInterface fun lists(k: String, json: String) {
-            if ((k == "favs" || k == "recent" || k == "line") && json.length <= 1024 * 1024) getSharedPreferences("w", 0).edit().putString(k, json).apply()
+            if ((k == "favs" || k == "recent" || k == "line") && json.length <= 1024 * 1024) PlaybackService.saveList(this@MainActivity, k, json)
+        }
+        /** Kraj wybrany w programie – z niego samochód bierze popularne stacje. */
+        @JavascriptInterface fun country(cc: String) { PlaybackService.saveCountry(this@MainActivity, cc) }
+        /** Stacje włączone w samochodzie od ostatniego razu (od najstarszej); program dopisuje je do ostatnio słuchanych. */
+        @JavascriptInterface fun carPlayed(): String {
+            val w = getSharedPreferences("w", 0); val s = w.getString("car", null) ?: return "[]"
+            w.edit().remove("car").apply(); return s
         }
         @JavascriptInterface fun stop() { silence() }
         @JavascriptInterface fun setVolume(v: Float) { withController { c -> if (v.isFinite()) c.volume = v.coerceIn(0f, 1f) } }

@@ -4,4 +4,6 @@
     <string name="no_app">Geen app kan dit openen</string>
     <string name="auto_favs">Favorieten</string>
     <string name="auto_recent">Recent</string>
+    <string name="auto_popular">Populair</string>
+    <string name="auto_empty">Nog leeg – bekijk populaire zenders</string>
 </resources>

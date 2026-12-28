@@ -4,4 +4,6 @@
     <string name="no_app">Brak aplikacji, która to otworzy</string>
     <string name="auto_favs">Ulubione</string>
     <string name="auto_recent">Ostatnio słuchane</string>
+    <string name="auto_popular">Popularne</string>
+    <string name="auto_empty">Jeszcze pusto – zobacz popularne stacje</string>
 </resources>

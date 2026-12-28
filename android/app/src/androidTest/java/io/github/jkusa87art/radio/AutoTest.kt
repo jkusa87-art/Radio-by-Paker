@@ -1,0 +1,103 @@
+package io.github.jkusa87art.radio
+
+import android.content.ComponentName
+import android.os.Bundle
+import android.os.SystemClock
+import android.support.v4.media.MediaBrowserCompat
+import android.support.v4.media.session.MediaControllerCompat
+import android.support.v4.media.session.PlaybackStateCompat
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.URLDecoder
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.concurrent.thread
+
+/** Android Auto: test łączy się z radiem tym samym interfejsem co samochód (MediaBrowserCompat). Katalog i stacja działają w teście. */
+@RunWith(AndroidJUnit4::class)
+class AutoTest {
+    private val inst = InstrumentationRegistry.getInstrumentation()
+    private val ctx = inst.targetContext
+    private val prefs = ctx.getSharedPreferences("w", 0)
+    private lateinit var station: WeakSignalTest.Station
+    private lateinit var server: ServerSocket
+    @Volatile private var up = true
+    private val usual = Catalog.servers
+    private lateinit var browser: MediaBrowserCompat
+    private val lists = ConcurrentHashMap<String, List<MediaBrowserCompat.MediaItem>>()
+    private val errors = ConcurrentHashMap<String, Int>()
+
+    private fun waitFor(ms: Long, what: String, f: () -> Boolean) { val end = SystemClock.elapsedRealtime() + ms; while (SystemClock.elapsedRealtime() < end) { if (f()) return; Thread.sleep(50) }; throw AssertionError(what) }
+    private fun api(name: String) = JSONArray().put(JSONObject().put("stationuuid", "id-$name").put("name", name).put("url_resolved", StreamPolicy.testStation).put("countrycode", "DE"))
+    private fun saved(id: String) = JSONArray().put(JSONObject().put("id", id).put("name", "Moja $id").put("url", StreamPolicy.testStation).put("logo", "").put("cc", "PL")).toString()
+    private fun open(id: String) = inst.runOnMainSync { browser.subscribe(id, object : MediaBrowserCompat.SubscriptionCallback() {
+        override fun onChildrenLoaded(p: String, c: MutableList<MediaBrowserCompat.MediaItem>) { lists[p] = c.toList() }
+        override fun onError(p: String) { errors[p] = (errors[p] ?: 0) + 1 }
+    }) }
+    private fun ids(p: String) = lists[p]?.map { it.mediaId }
+
+    @Before fun start() {
+        inst.runOnMainSync { ctx.stopService(android.content.Intent(ctx, PlaybackService::class.java)) }
+        prefs.edit().clear().putString("cc", "DE").commit(); PlaybackService.stationJson = ""
+        station = WeakSignalTest.Station(inst.context.assets.open("ton.mp3").use { it.readBytes() })
+        StreamPolicy.testStation = "http://127.0.0.1:${station.port}/radio"
+        server = ServerSocket(0, 20, InetAddress.getByName("127.0.0.1"))
+        thread(isDaemon = true) { try { while (true) server.accept().use { s ->
+            val path = s.getInputStream().bufferedReader().let { r -> val l = r.readLine() ?: ""; while (!r.readLine().isNullOrEmpty()) { }; l }
+            val q = Regex("[?&]name=([^& ]*)").find(path)?.groupValues?.get(1)?.let { URLDecoder.decode(it, "UTF-8") }
+            val body = (if (q == "nic") JSONArray() else api(q ?: "Popularna")).toString().toByteArray()
+            s.getOutputStream().apply { write("HTTP/1.1 ${if (up) "200 OK" else "503 X"}\r\nContent-Length: ${body.size}\r\nConnection: close\r\n\r\n".toByteArray()); write(body); flush() }
+        } } catch (_: Exception) { } }
+        Catalog.servers = listOf("http://127.0.0.1:${server.localPort}")
+        inst.runOnMainSync {
+            browser = MediaBrowserCompat(ctx, ComponentName(ctx, PlaybackService::class.java), object : MediaBrowserCompat.ConnectionCallback() {}, Bundle()); browser.connect()
+        }
+        waitFor(15_000, "połączenie z radiem") { browser.isConnected }
+    }
+    @After fun stop() {
+        inst.runOnMainSync { MediaControllerCompat(ctx, browser.sessionToken).transportControls.stop(); browser.disconnect() }
+        Catalog.servers = usual; StreamPolicy.testStation = ""; PlaybackService.stationJson = ""; prefs.edit().clear().commit(); server.close(); station.close()
+    }
+
+    @Test fun newUserSeesStations() { // bez ulubionych: pierwsze są popularne stacje, a puste listy prowadzą do nich
+        open("root"); waitFor(5_000, "zakładki") { lists["root"] != null }
+        assertEquals(listOf("popular", "favs", "recent"), ids("root"))
+        open("popular"); waitFor(15_000, "popularne") { ids("popular") == listOf("id-Popularna") }
+        open("favs"); waitFor(5_000, "puste ulubione") { ids("favs") == listOf("popular") }; assertTrue(lists["favs"]!![0].isBrowsable)
+    }
+    @Test fun favouritesReachTheCar() { // stacja dodana w telefonie pojawia się w samochodzie bez ponownego łączenia
+        open("favs"); waitFor(5_000, "pusto") { ids("favs") == listOf("popular") }
+        PlaybackService.saveList(ctx, "favs", saved("f1")); waitFor(5_000, "ulubiona w samochodzie: ${ids("favs")}") { ids("favs") == listOf("f1") }
+        assertTrue(lists["favs"]!![0].isPlayable)
+        PlaybackService.saveList(ctx, "favs", "[]"); waitFor(5_000, "usunięta") { ids("favs") == listOf("popular") }
+    }
+    @Test fun stationPlaysAndIsRemembered() {
+        open("popular"); waitFor(15_000, "popularne") { ids("popular") == listOf("id-Popularna") }
+        val c = MediaControllerCompat(ctx, browser.sessionToken); c.transportControls.playFromMediaId("id-Popularna", null)
+        waitFor(20_000, "gra") { c.playbackState?.state == PlaybackStateCompat.STATE_PLAYING }
+        assertEquals("id-Popularna", JSONObject(PlaybackService.stationJson).getString("id"))
+        open("recent"); waitFor(5_000, "ostatnie") { ids("recent") == listOf("id-Popularna") }
+        assertTrue(prefs.getString("car", "")!!.contains("id-Popularna"))
+    }
+    @Test fun searchAndVoice() {
+        var got: List<String?>? = null
+        inst.runOnMainSync { browser.search("Radio Zet", null, object : MediaBrowserCompat.SearchCallback() { override fun onSearchResult(q: String, e: Bundle?, l: MutableList<MediaBrowserCompat.MediaItem>) { got = l.map { it.mediaId } } }) }
+        waitFor(15_000, "wyniki") { got == listOf("id-Radio Zet") }
+        val c = MediaControllerCompat(ctx, browser.sessionToken); c.transportControls.playFromSearch("Eska", null)
+        waitFor(20_000, "gra głosem") { c.playbackState?.state == PlaybackStateCompat.STATE_PLAYING && PlaybackService.stationJson.contains("id-Eska") }
+        c.transportControls.playFromSearch("nic", null); Thread.sleep(3000) // nic nie znaleziono: dotychczasowa stacja gra dalej
+        assertEquals(PlaybackStateCompat.STATE_PLAYING, c.playbackState.state)
+    }
+    @Test fun noNetworkIsAnErrorNotAnEmptyList() {
+        up = false; open("popular"); waitFor(15_000, "błąd") { (errors["popular"] ?: 0) > 0 }; assertEquals(null, ids("popular"))
+    }
+}

@@ -16,5 +16,10 @@ const st = (n) => ({ stationuuid: 's' + n, name: 'Stacja ' + n, url: `https://x.
   assert.strictEqual(await p.evaluate(() => window.__lists.line.length), 40);
   // długa cisza: stacja wraca sama, a błąd po graniu nie wyłącza jej na stałe
   const n = await p.evaluate(() => window.__plays.length); await p.evaluate(() => window.Radio.onPlayer('error')); await p.waitForTimeout(2500); assert.ok(await p.evaluate((x) => window.__plays.length > x && !window.__plays.includes('stop'), n), 'ponowna próba');
+  // stacja wybrana w samochodzie: program ją pokazuje, nie włącza drugi raz, a „następna” idzie po liście z samochodu
+  const car = (i) => ({ id: 'a' + i, name: 'Auto ' + i, url: `https://x.invalid/${100 + i}.mp3`, logo: '', cc: 'DE' }), before = await p.evaluate(() => window.__plays.length);
+  await p.evaluate(([s, l]) => { window.PakerAndroid.carPlayed = () => { window.PakerAndroid.carPlayed = () => '[]'; return JSON.stringify([s]); }; window.Radio.onStation(JSON.stringify(s), JSON.stringify(l)); }, [car(1), [car(1), car(2), car(3)]]);
+  assert.strictEqual(await p.evaluate(() => window.__plays.length), before); assert.strictEqual(await p.locator('#player .now b').textContent(), 'Auto 1');
+  assert.strictEqual(await p.evaluate(() => window.__lists.recent[0].id), 'a1'); assert.strictEqual(await key('next'), 102); assert.strictEqual(await key('prev'), 101);
   assert.deepStrictEqual(errors, []); await b.close(); srv.close(); console.log('PASS stacje po kolei i powrót po błędzie');
 })().catch((e) => { console.error(e); process.exit(1); });

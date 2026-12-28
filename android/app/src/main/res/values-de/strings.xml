@@ -4,4 +4,6 @@
     <string name="no_app">Keine App kann das öffnen</string>
     <string name="auto_favs">Favoriten</string>
     <string name="auto_recent">Zuletzt gehört</string>
+    <string name="auto_popular">Beliebt</string>
+    <string name="auto_empty">Noch leer – beliebte Sender ansehen</string>
 </resources>

@@ -1,5 +1,5 @@
-## radio 1.9.31
+## radio 1.9.32
 
-Nowość: osobny plik `Radio-Windows7.exe` dla starszych komputerów – 32-bitowy, dla Windows 7, 8.1, 10 i 11 (wersja testowa). Nie był sprawdzony na prawdziwym Windows 7, tylko na nowszym Windows. Korzysta ze starszego silnika bez nowych poprawek bezpieczeństwa, więc na Windows 10 i 11 (64 bity) wybierz zwykły `Radio-Windows.exe`.
+Android Auto: samochód nie pokazuje już pustego ekranu. Doszły popularne stacje z Twojego kraju, działa lupa (wyszukiwanie stacji) i włączanie stacji głosem. Ulubione dodane w telefonie pojawiają się w samochodzie od razu, bez ponownego łączenia. Stacje włączone w samochodzie trafiają do ostatnio słuchanych w telefonie.
 
-New: a separate `Radio-Windows7.exe` for older computers – 32-bit, for Windows 7, 8.1, 10 and 11 (test version). It has not been checked on a real Windows 7, only on a newer Windows. It uses an older engine without new security fixes, so on 64-bit Windows 10 and 11 choose the regular `Radio-Windows.exe`.
+Android Auto: the car no longer shows an empty screen. It now lists popular stations from your country, and the search button and voice requests work. Favourites added on the phone appear in the car at once, without reconnecting. Stations played in the car are added to the recent list on the phone.
