@@ -36,6 +36,7 @@ LangString T_WIN7 ${LANG_SIMPCHINESE} "适用于旧版 Windows 的 32 位版本�
   ${AndIf} $0 != "$INSTDIR"
   ${AndIf} ${FileExists} "$0\Odinstaluj.exe"
     ExecWait '"$0\Odinstaluj.exe" /S _?=$0'
+    Delete "$0\license.txt" ; starsze wydania zostawiały ten plik
     Delete "$0\Odinstaluj.exe"
     RMDir "$0"
   ${EndIf}

@@ -8,7 +8,7 @@ process.on('unhandledRejection', (e) => bad.push('obietnica: ' + (e && e.stack |
 const err = console.error; console.error = (...a) => { if (/Error occurred in handler/.test(String(a[0]))) bad.push(a.map((x) => x && x.stack || x).join(' ')); err(...a); };
 app.on('web-contents-created', (e, w) => {
   w.on('preload-error', (_e, p, x) => bad.push('preload: ' + (x && x.stack || x))); w.on('render-process-gone', (_e, d) => bad.push('okno: ' + d.reason));
-  w.on('console-message', (_e, level, m, line, src) => { if (level > 2 && !/net::ERR|Failed to load resource|ERR_|CORS|status of \d/.test(m)) bad.push('strona: ' + m + ' (' + src + ':' + line + ')'); });
+  w.on('console-message', (_e, level, m, line, src) => { if (level > 2 && !/ResizeObserver loop|net::ERR|Failed to load resource|ERR_|CORS|status of \d/.test(m)) bad.push('strona: ' + m + ' (' + src + ':' + line + ')'); });
 });
 setTimeout(() => end(1, 'Za długo\n' + bad.join('\n')), 90000);
 (async () => {

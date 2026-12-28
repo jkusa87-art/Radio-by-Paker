@@ -17,6 +17,7 @@ $run = Start-Process -FilePath (Join-Path $root $Exe) -PassThru
 for ($i = 0; $i -lt 40; $i++) { Start-Sleep 1; $shown = Get-Process -Name $name -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 }; if ($shown) { break } }
 if (-not $shown) { throw 'program did not open a window' }
 Start-Sleep 5; if (-not (Get-Process -Name $name -ErrorAction SilentlyContinue)) { throw 'program closed by itself' }
+Get-Process -Name $name -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 3
 $un = Start-Process -FilePath (Join-Path $root 'Odinstaluj.exe') -ArgumentList '/S' -Wait -PassThru
 for ($i = 0; $i -lt 40 -and (Test-Path $root); $i++) { Start-Sleep 1 }
 if (Test-Path $reg) { throw 'uninstall registry key remains' }
