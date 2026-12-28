@@ -25,6 +25,7 @@ Always the latest version. Free, no account needed.
 | System | File |
 |---|---|
 | **Windows 10 and 11** | [`Radio-Windows.exe`](https://github.com/jkusa87-art/Radio-by-Paker/releases/latest/download/Radio-Windows.exe) |
+| **Windows 7, 8.1 and 32-bit computers** (test version) | [`Radio-Windows7.exe`](https://github.com/jkusa87-art/Radio-by-Paker/releases/latest/download/Radio-Windows7.exe) – not checked on a real Windows 7 |
 | **Android** | [`Radio-Android.apk`](https://github.com/jkusa87-art/Radio-by-Paker/releases/latest/download/Radio-Android.apk) |
 | **Linux** | [`Radio-Linux.AppImage`](https://github.com/jkusa87-art/Radio-by-Paker/releases/latest/download/Radio-Linux.AppImage) |
 | **macOS** | [`Radio-macOS-AppleSilicon.dmg`](https://github.com/jkusa87-art/Radio-by-Paker/releases/latest/download/Radio-macOS-AppleSilicon.dmg) |

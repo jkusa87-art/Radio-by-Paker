@@ -80,6 +80,50 @@ jobs:
           Copy-Item Radio-Windows.exe "Radio-Setup-$env:VERSION.exe"
       - uses: actions/upload-artifact@v4
         with: { name: windows, path: "Radio-*.exe", if-no-files-found: error }
+  # Osobne wydanie 32-bitowe dla starszych Windows (7, 8.1 i nowsze). Wersja testowa: maszyny z Windows 7 tu nie ma.
+  windows7:
+    needs: version
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Program 32-bitowy (Electron 22)
+        working-directory: desktop
+        run: |
+          npm install
+          node sync.js
+          npx electron-builder --win dir --ia32 -c win7.cjs --publish never
+      - name: Pliki 32-bitowe, zgodne z Windows 7
+        run: node tests/win7-pliki.cjs desktop/dist-win7/win-ia32-unpacked
+      - name: Start na 32-bitowym Electronie 22
+        shell: pwsh
+        env:
+          npm_config_arch: ia32
+        run: |
+          New-Item -ItemType Directory -Force e22 | Out-Null
+          Push-Location e22; npm init -y | Out-Null; npm install --no-audit --no-fund electron@22.3.27; Pop-Location
+          & (Resolve-Path e22/node_modules/electron/dist/electron.exe) tests/win7-start.cjs desktop/main.js | Out-String -Stream
+          if ($LASTEXITCODE -ne 0) { throw 'start' }
+      - name: Instalator (NSIS)
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "C:\Program Files (x86)\NSIS\makensis.exe")) { choco install nsis -y --no-progress }
+          $v = node -p "require('./desktop/package.json').version"
+          node desktop/installer/generate-uninstall.js desktop/dist-win7/win-ia32-unpacked
+          if ($LASTEXITCODE -ne 0) { throw 'manifest failed' }
+          Push-Location desktop\installer
+          & "C:\Program Files (x86)\NSIS\makensis.exe" /DVERSION=$v /DLEGACY /DSRCDIR=..\dist-win7\win-ia32-unpacked radio.nsi
+          if ($LASTEXITCODE -ne 0) { throw 'makensis failed' }
+          Pop-Location
+          Copy-Item desktop\installer\Radio-Windows7.exe .
+      - name: Instalacja na wydaniu 64-bitowym, uruchomienie i odinstalowanie
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./tests/win7-instalacja.ps1 -Setup Radio-Windows7.exe -Regular Radio-Windows.exe -Key PakerRadio -Exe 'Radio by Paker.exe' -Folder 'Radio by Paker' -Version (node -p "require('./desktop/package.json').version")
+      - uses: actions/upload-artifact@v4
+        with: { name: windows7, path: Radio-Windows7.exe, if-no-files-found: error }
   android:
     needs: version
     runs-on: ubuntu-latest
@@ -208,11 +252,11 @@ jobs:
         uses: actions/upload-artifact@v4
         with: {name: android-layout-results, path: android/app/build/reports/androidTests/connected, if-no-files-found: warn}
   publish:
-    needs: [version, desktop-linux, desktop-windows, desktop-mac, android, browser-layout, android-layout]
+    needs: [version, desktop-linux, desktop-windows, desktop-mac, android, browser-layout, android-layout, windows7]
     # Gdy GitHub nie przydzieli komputera Mac (zadanie anulowane), wydanie nie czeka: dla macOS zostają pliki z poprzedniej wersji.
     if: >-
       always() && needs.version.outputs.release == 'true' && github.event_name != 'pull_request' &&
-      needs.desktop-linux.result == 'success' && needs.desktop-windows.result == 'success' && needs.android.result == 'success' &&
+      needs.desktop-linux.result == 'success' && needs.desktop-windows.result == 'success' && needs.windows7.result == 'success' && needs.android.result == 'success' &&
       needs.browser-layout.result == 'success' && needs.android-layout.result == 'success' &&
       needs.desktop-mac.result != 'skipped'
     runs-on: ubuntu-latest
@@ -222,6 +266,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: windows, path: dist }
+      - uses: actions/download-artifact@v4
+        with: { name: windows7, path: dist }
       - uses: actions/download-artifact@v4
         with: { name: linux, path: dist }
       - uses: actions/download-artifact@v4
@@ -248,6 +294,6 @@ jobs:
             gh release download "$previous" --dir dist --pattern 'Radio-macOS-*.dmg'
             printf '\nmacOS: w tym wydaniu są pliki z wersji %s. / macOS: this release carries the files from version %s.\n' "${previous#v}" "${previous#v}" >> RELEASE.md
           fi
-          (cd dist && sha256sum Radio-Windows.exe Radio-Setup-"$VERSION".exe Radio-Android.apk Radio-Linux.AppImage Radio-macOS-AppleSilicon.dmg Radio-macOS-Intel.dmg > SHA256SUMS.txt)
+          (cd dist && sha256sum Radio-Windows.exe Radio-Windows7.exe Radio-Setup-"$VERSION".exe Radio-Android.apk Radio-Linux.AppImage Radio-macOS-AppleSilicon.dmg Radio-macOS-Intel.dmg > SHA256SUMS.txt)
           gh release create "$tag" --target "$GITHUB_SHA" --draft --title "Radio by Paker $tag" --notes-file RELEASE.md dist/*
           gh release edit "$tag" --draft=false --latest
