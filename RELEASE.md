@@ -1,5 +1,5 @@
-## radio 1.9.46
+## radio 1.9.47
 
-- Kliknięcie zakładki „Polska” (albo innego kraju) lub „Świat” w trakcie szukania czyści wpisaną nazwę i od razu pokazuje wszystkie stacje. Gdy w kraju nic nie ma, pod wynikiem nadal jest przycisk „Świat”, który szuka tej samej nazwy wszędzie.
+- Program na komputerze ma szukanie stacji głosem: naciśnij mikrofon w polu szukania i powiedz nazwę stacji. Na chwilę otwiera się małe okienko przeglądarki Chrome albo Edge, które zamienia mowę na tekst. Za pierwszym razem zapyta o zgodę na mikrofon.
 
-Clicking a country tab or “World” while searching now clears the search and shows the full list.
+Voice search for stations in the desktop program: press the microphone in the search box and say the station name. A small Chrome or Edge window opens for a moment and asks for microphone permission the first time.

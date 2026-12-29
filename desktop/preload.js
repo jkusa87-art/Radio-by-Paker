@@ -13,6 +13,8 @@ contextBridge.exposeInMainWorld('paker', {
   recStart: (u, n) => ipcRenderer.send('recStart', String(u), String(n || '')),
   recStop: () => ipcRenderer.send('recStop'),
   showFile: (f) => ipcRenderer.send('showFile', String(f)),
+  voice: (l, t) => ipcRenderer.invoke('voice', String(l), { say: String(t.say), listen: String(t.listen), allow: String(t.allow) }),
+  voiceStop: () => ipcRenderer.send('voiceStop'),
   onRec: (cb) => { ipcRenderer.on('rec', (e, o) => cb(o || {})); },
   onKey: (cb) => { ipcRenderer.on('key', (e, k) => cb(String(k || ''))); },
   tsOpen: (u) => ipcRenderer.invoke('tsOpen', String(u)),

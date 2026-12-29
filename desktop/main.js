@@ -11,6 +11,7 @@ const https = require('https');
 const { pathToFileURL } = require('url');
 const { randomBytes } = require('crypto');
 const S = require('./security');
+const mowa = require('./mowa'); // szukanie stacji głosem
 const APP_URL = pathToFileURL(path.join(__dirname, 'app', 'index.html')).href;
 const trusted = e => win && !win.isDestroyed() && e.sender === win.webContents && e.senderFrame === win.webContents.mainFrame && e.senderFrame.url === APP_URL;
 let streamRoot = null, streamHttp = false, allowed = new Set();
@@ -299,6 +300,12 @@ else {
   safeHandle('tsOpen', (e, u) => authorize(u) ? tsOpen(String(u)) : null);
   safeHandle('tsBack', (e, sec) => tsBack(sec));
   safeOn('tsStop', () => tsStop());
+  safeHandle('voice', async (e, l, t) => {
+    const s = (x) => String(x || '').slice(0, 200), b = win.getBounds();
+    const r = await mowa.listen({ lang: String(l), text: { say: s(t && t.say), listen: s(t && t.listen), allow: s(t && t.allow) }, profile: path.join(app.getPath('userData'), 'mowa'), bounds: { x: Math.max(0, b.x + (b.width - 440) / 2), y: Math.max(0, b.y + (b.height - 320) / 2) } });
+    if (win && !win.isDestroyed()) win.focus(); return r;
+  });
+  safeOn('voiceStop', () => mowa.stop());
   safeOn('castScan', () => castScan());
   safeOn('castPlay', (e, h, u, n, l, c) => authorize(u) && castPlay(String(h), String(u), String(n || ''), String(l || ''), String(c || '')));
   safeOn('castStop', (e, h) => castStop(String(h)));
@@ -338,6 +345,6 @@ else {
       try { globalShortcut.register(key, () => sendKey(k)); } catch { /* klawisz zajęty */ }
     }
   });
-  app.on('will-quit', () => { globalShortcut.unregisterAll(); recStop(); tsStop(); if (tsSrv) tsSrv.close(); try { if (castClient) castClient.devices.forEach((d) => { try { d.close(); } catch { /* ignoruj */ } }); } catch { /* ignoruj */ } });
+  app.on('will-quit', () => { globalShortcut.unregisterAll(); mowa.stop(); recStop(); tsStop(); if (tsSrv) tsSrv.close(); try { if (castClient) castClient.devices.forEach((d) => { try { d.close(); } catch { /* ignoruj */ } }); } catch { /* ignoruj */ } });
   app.on('window-all-closed', () => app.quit());
 }

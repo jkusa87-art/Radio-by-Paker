@@ -57,5 +57,14 @@ const st = (n) => ({ stationuuid: 's' + n, name: 'Stacja ' + n, url: `https://x.
   if (process.env.SHOT) { await p.setViewportSize({ width: 400, height: 860 }); await p.locator('#rc').scrollIntoViewIfNeeded(); await p.screenshot({ path: process.env.SHOT }); }
   await p.locator('#rc').click(); assert.strictEqual(await p.locator('#rc').textContent(), 'Zatrzymaj nagrywanie'); await p.locator('#rc').click(); await p.locator('#rf').click();
   assert.deepStrictEqual(await p.evaluate(() => window.__rec), ['start', 'stop', 'play']);
+  // program na komputerze: mikrofon przez okienko przeglądarki (desktop/mowa.js)
+  const d = await (await b.newContext({ viewport: { width: 1280, height: 720 }, locale: 'pl-PL' })).newPage(); d.on('pageerror', (e) => errors.push(e.message));
+  await d.route((u) => u.hostname !== 'localhost', (r) => /\/json\/stations/.test(r.request().url()) ? r.fulfill({ json: [st(1)], headers: { 'access-control-allow-origin': '*' } }) : r.abort());
+  await d.addInitScript(() => { localStorage.setItem('paker-lang', 'pl'); localStorage.setItem('paker-radio-welcomed', 'true'); window.__v = []; window.paker = new Proxy({ version: () => '1.0.0', platform: () => 'win32', voice: (l, x) => { window.__v.push(l, x.say); return new Promise((ok) => { window.__ok = ok; }); }, voiceStop: () => { window.__v.push('stop'); window.__ok({ err: 'aborted' }); } }, { get: (o, k) => (k in o ? o[k] : k === 'then' ? undefined : () => null) }); });
+  await d.goto(`http://localhost:${srv.address().port}/`); await d.waitForTimeout(500); await d.evaluate(() => document.querySelectorAll('dialog[open]').forEach((x) => x.close()));
+  assert.ok(await d.locator('#qm').isVisible(), 'mikrofon w programie na komputerze'); await d.locator('#qm').click(); assert.deepStrictEqual(await d.evaluate(() => window.__v), ['pl-PL', 'Powiedz nazwę stacji']); assert.strictEqual(await d.locator('#q').getAttribute('placeholder'), 'Słucham…');
+  await d.evaluate(() => window.__ok({ texts: ['Włącz radio Zet.'] })); await d.waitForTimeout(600); assert.match(await d.locator('#q').inputValue(), /zet/i); assert.strictEqual(await d.locator('#q').getAttribute('placeholder'), 'Szukaj stacji…');
+  await d.locator('#qm').click(); await d.locator('#qm').click(); await d.waitForTimeout(100); assert.strictEqual(await d.evaluate(() => window.__v[window.__v.length - 1]), 'stop'); assert.strictEqual(await d.locator('#qm.on').count(), 0);
+  await d.locator('#qm').click(); await d.evaluate(() => window.__ok({ err: 'missing' })); await d.waitForTimeout(150); assert.match(await d.evaluate(() => document.body.textContent), /potrzebna jest przeglądarka Chrome albo Edge/);
   assert.deepStrictEqual(errors, []); await b.close(); srv.close(); console.log('PASS stacje po kolei i powrót po błędzie');
 })().catch((e) => { console.error(e); process.exit(1); });

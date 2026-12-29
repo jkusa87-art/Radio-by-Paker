@@ -789,14 +789,15 @@
   $('#q').addEventListener('keydown', (e) => { if (e.key === 'Escape') { $('#q').value = ''; $('#q').dispatchEvent(new Event('input')); } });
   $('#qx').onclick = () => { $('#q').value = ''; $('#q').dispatchEvent(new Event('input')); $('#q').focus(); };
 
-  /* ---------- wyszukiwanie głosowe: Android (telefon, telewizor) i przeglądarki, które rozpoznają mowę ---------- */
+  /* ---------- wyszukiwanie głosowe: Android (telefon, telewizor), przeglądarki, które rozpoznają mowę, i komputer (desktop/mowa.js) ---------- */
   const Ear = web && (window.SpeechRecognition || window.webkitSpeechRecognition);
   let ear = null;
-  const canVoice = () => { try { return !!Ear || !!(A && A.canVoice && A.canVoice() === true); } catch (e) { return false; } };
+  const canVoice = () => { try { return !!Ear || !!(D && D.voice) || !!(A && A.canVoice && A.canVoice() === true); } catch (e) { return false; } };
   function hearing(on) { $('#qm').classList.toggle('on', on); $('#q').placeholder = T(on ? 'Słucham…' : 'Szukaj stacji…'); }
   function voice() {
     if (!canVoice()) return;
     const l = sysLangs.find((x) => String(x).slice(0, 2).toLowerCase() === LANG && x.length > 2) || LANG + '-' + (LANG === 'en' ? 'US' : C.LANG_CC[LANG] || '');
+    if (D && D.voice) { deskVoice(l); return; }
     if (!Ear) { A.voice(l, T('Powiedz nazwę stacji')); return; }
     if (ear) { ear.abort(); return; }
     const was = audio.volume; let got = false; ear = new Ear(); ear.lang = l; ear.maxAlternatives = 5; hearing(true); audio.volume = 0;
@@ -804,6 +805,15 @@
     ear.onerror = (e) => { if (e.error !== 'aborted' && !got) { got = true; toast(T(e.error === 'not-allowed' ? 'Zezwól na mikrofon, aby szukać głosem.' : 'Nie usłyszałem nazwy stacji. Spróbuj jeszcze raz.')); } };
     ear.onend = () => { ear = null; hearing(false); audio.volume = was; };
     try { ear.start(); } catch (e) { ear.onend(); }
+  }
+  let deskEar = false;
+  async function deskVoice(l) {
+    if (deskEar) { D.voiceStop(); return; }
+    const was = audio.volume; deskEar = true; hearing(true); audio.volume = 0; let r = null;
+    try { r = await D.voice(l, { say: T('Powiedz nazwę stacji'), listen: T('Słucham…'), allow: T('Zezwól na mikrofon, aby szukać głosem.') }); } catch (e) { /* brak */ }
+    deskEar = false; hearing(false); audio.volume = was; r = r || { err: 'missing' };
+    if (r.texts) heardText(r.texts);
+    else if (r.err !== 'aborted') toast(T(r.err === 'not-allowed' ? 'Zezwól na mikrofon, aby szukać głosem.' : r.err === 'audio-capture' ? 'Nie znaleziono mikrofonu.' : r.err === 'no-speech' ? 'Nie usłyszałem nazwy stacji. Spróbuj jeszcze raz.' : r.err === 'network' ? 'Brak połączenia z internetem.' : 'Do szukania głosem potrzebna jest przeglądarka Chrome albo Edge.'));
   }
   /* Z kilku odczytań tego, co powiedziano, bierzemy pierwsze, które jest w katalogu */
   async function heardText(list) {

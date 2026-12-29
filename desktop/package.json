@@ -1,6 +1,6 @@
 {
   "name": "radio-by-paker",
-  "version": "1.9.46",
+  "version": "1.9.47",
   "description": "Radio by Paker — radio z Polski i ze świata",
   "main": "main.js",
   "author": "PakerSoft (https://pakersoft.com)",
@@ -25,7 +25,7 @@
       "main.js",
       "menu-pol.js",
       "security.js",
-      "paker-folder.js", "preload.js",
+      "paker-folder.js", "mowa.js", "preload.js",
       "app/**/*",
       "icon.png"
     ],
