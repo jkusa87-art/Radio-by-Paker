@@ -162,7 +162,7 @@
     loading = false; render();
   }
   function setView(v) {
-    if (v !== 'search') { q = ''; const si = $('#q'); if (si) si.value = ''; }
+    if (v !== 'search') { q = ''; const si = $('#q'); if (si) si.value = ''; const sx = $('#qx'); if (sx) sx.hidden = true; }
     view = v; page = 0; if (v !== 'search') store.set('view', v);
     if (v === 'country' || v === 'world') setScope(v);
     load(false);
@@ -546,13 +546,12 @@
     const v = b.dataset.v;
     if (v === 'help') return howTo(0);
     if (v === 'tag') return pickTag();
-    if (v === 'country' && (view === 'country' || (view === 'search' && inCountry()))) return pickCountry();
-    if (view === 'search' && (v === 'country' || v === 'world')) { searchIn(v); return; }
-    setView(v); renderTabs(); if (v === 'map' && byPilot()) setTimeout(mapEnter, 150); // z pilota od razu wybiera się stacje
+    if (v === 'country' && view === 'country') return pickCountry();
+    clearTimeout(qt); setView(v); // także w trakcie szukania: zakładka pokazuje całą swoją listę, a wpisana nazwa znika renderTabs(); if (v === 'map' && byPilot()) setTimeout(mapEnter, 150); // z pilota od razu wybiera się stacje
   });
   $('#mapw').addEventListener('pointerdown', () => mapLeave(false), true);
 
-  /* Ta sama szukana nazwa, inny zakres: wybrany kraj albo cały świat */
+  /* Ta sama szukana nazwa, inny zakres: przycisk „Świat” pod pustym wynikiem i wybór innego kraju */
   function searchIn(v) { setScope(v); store.set('view', scope); page = 0; load(false); }
 
   /* ---------- mapa stacji (Leaflet + kafelki CARTO) ---------- */
