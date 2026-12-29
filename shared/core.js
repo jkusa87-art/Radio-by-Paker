@@ -185,6 +185,7 @@
     { id: 'p-radom', name: 'Radio Radom', url: 'https://stream6.nadaje.com:15293/radioradompl', logo: 'https://radioradom.pl/favicon.ico', home: 'https://radioradom.pl/', cc: 'PL', country: 'Poland', state: 'Mazowieckie', tags: ['local'], codec: 'MP3', br: 0, clicks: 0, lat: 0, lng: 0, hls: false, ok: true, custom: true },
     { id: 'p-rekord-radom', name: 'Radio Rekord Radom', url: 'https://stream3.nadaje.com:8007/radom2', logo: 'https://www.radiorekord.pl/img/icons/msapplication-icon-144x144.png', home: 'https://www.radiorekord.pl/', cc: 'PL', country: 'Poland', state: 'Mazowieckie', tags: ['pop', 'local'], codec: 'AAC+', br: 64, clicks: 0, lat: 0, lng: 0, hls: false, ok: true, custom: true },
     { id: 'p-krdp', name: 'KRDP Ciechanów', url: 'https://s1.slotex.pl/shoutcast/7762/stream?sid=1', logo: 'https://krdp.fm/wp-content/uploads/2021/02/cropped-cropped-LOGO_-1-270x270.png', home: 'https://www.krdp.fm/', cc: 'PL', country: 'Poland', state: 'Mazowieckie', tags: ['catholic', 'local'], codec: 'MP3', br: 192, clicks: 0, lat: 0, lng: 0, hls: false, ok: true, custom: true },
+    { id: 'p-meteor', name: 'Radio Meteor UAM', url: 'http://icecast.meteor.amu.edu.pl:8000/meteor.mp3', logo: '', home: 'https://meteor.amu.edu.pl/', cc: 'PL', country: 'Poland', state: 'Wielkopolskie', tags: ['student', 'alternative'], codec: 'MP3', br: 128, clicks: 0, lat: 0, lng: 0, hls: false, ok: true, custom: true },
     { id: 'p-slonsky', name: 'Slonsky Radio', url: 'https://h2866159.stratoserver.net:8443/', logo: 'https://slonskyradio.eu/wp-content/uploads/2023/05/SlonskyRadio-logoA.png', home: 'https://slonskyradio.eu/', cc: 'PL', country: 'Poland', state: 'Śląskie', tags: ['schlager', 'śląskie'], codec: 'MP3', br: 128, clicks: 0, lat: 0, lng: 0, hls: false, ok: true, custom: true }];
   function withExtra(list, o) {
     const flat = (s) => clean(s).toLowerCase().replace(/[^\p{L}\p{N}]/gu, ''), q = flat(o.q || '');
@@ -193,6 +194,37 @@
     const top = (e) => q && flat(e.name).startsWith(q); // szukana wprost: na początku wyników, a nie za stacjami z całego świata
     if (add.filter(top).length > 5) return list.concat(add); // cała sieć („radio eska”): najpierw główna stacja z katalogu
     return add.filter(top).concat(list, add.filter((e) => !top(e)));
+  }
+
+  /* Położenie na mapie. Większość stacji w katalogu nie ma współrzędnych, ale ma miasto w nazwie, regionie albo adresie strony („Eska Poznań”, eska.pl/poznan):
+     wtedy leży w tym mieście (miasta.js), a polska stacja ze znanym województwem w jego stolicy. Bez żadnej wskazówki nie zgadujemy. */
+const ALIAS = { PL: 'warsaw=Warszawa,trojmiasto=Gdańsk', DE: 'munich=München,nuremberg=Nürnberg,hanover=Hannover,cologne=Köln,frankfurt=Frankfurt am Main', AT: 'vienna=Wien', CZ: 'prague=Praha', IT: 'rome=Roma,milan=Milano,naples=Napoli,turin=Torino,florence=Firenze,venice=Venezia,genoa=Genova', PT: 'lisbon=Lisboa', ES: 'seville=Sevilla', DK: 'copenhagen=København', BE: 'brussels=Bruxelles,brussel=Bruxelles,antwerp=Antwerpen,ghent=Gent', NL: 'the hague=Den Haag', RO: 'bucharest=București', RS: 'belgrade=Beograd', SE: 'gothenburg=Göteborg', GR: 'αθηνα=Athens,athina=Athens', RU: 'москва=Moscow,moskva=Moscow,санкт петербург=Saint Petersburg,екатеринбург=Yekaterinburg,новосибирск=Novosibirsk,казань=Kazan', UA: 'київ=Kyiv,киев=Kyiv,kiev=Kyiv,львів=Lviv,харків=Kharkiv,одеса=Odessa,odesa=Odessa', CH: 'geneva=Genève', MX: 'cdmx=Mexico City,ciudad de mexico=Mexico City', US: 'nyc=New York City,new york=New York City,washington dc=Washington' };
+  /* miasta, których nazwy są też zwykłymi słowami w nazwach stacji */
+  const COMMON = new Set('radio|most|police|best|love|mobile|orange|paradise|hope|star|central|union|energy|reading|bath|sale|bar|nova|victoria|independence|liberty|surprise|enterprise|concord|aurora|melody|classic|hits|gold|international|national|city|music|live|rock|jazz|dance|club|euro|europa|maria|media|world|global|sport|sports|alternative|american|santa|san|college|university|country|folk|opera|campus|zone|power|magic|kiss|virgin|heart|smooth|capital|metro|planet|channel|power|fresno fm|hit|max|sun|moon|eden|normal|gospel|christian|salem|zion|bethel|jordan|rio|plus|zet|melo|wave|sea|beach|river|valley|lake|park|hill|spring|summer|winter|gold coast|temple|mission|bell|cross|marl|unna|male|same|nice fm|chill|deep|house|trance|lounge|mix|top|one|first|unity|pioneer|garden|centro|colon|bravo|alba|progreso|libertad|esperanza|america|estrella|la union|nacional|universal|juventud'.split('|'));
+  const MIDDLE = { PL: [51.92, 19.15] }; // środek kraju wpisany zamiast położenia
+  const CAPITAL = { 'Dolnośląskie': 'Wrocław', 'Kujawsko-pomorskie': 'Bydgoszcz', 'Lubelskie': 'Lublin', 'Lubuskie': 'Zielona Góra', 'Łódzkie': 'Łódź', 'Małopolskie': 'Kraków', 'Mazowieckie': 'Warszawa', 'Opolskie': 'Opole', 'Podkarpackie': 'Rzeszów', 'Podlaskie': 'Białystok', 'Pomorskie': 'Gdańsk', 'Śląskie': 'Katowice', 'Świętokrzyskie': 'Kielce', 'Warmińsko-mazurskie': 'Olsztyn', 'Wielkopolskie': 'Poznań', 'Zachodniopomorskie': 'Szczecin' };
+  const cityMaps = new Map(), plain = (s) => clean(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/gi, 'l').replace(/ß/g, 'ss').replace(/ø/gi, 'o').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  function cities(cc) { // nazwa bez znaków -> [szerokość, długość, nazwa]
+    let m = cityMaps.get(cc); if (m) return m; m = new Map(); const src = (typeof self !== 'undefined' && self.PakerMiasta) || (typeof globalThis !== 'undefined' && globalThis.PakerMiasta) || {}, by = new Map();
+    for (const x of (src[cc] || '').split(';')) { const [n, a, o] = x.split('|'); if (!o) continue; const c = [a / 100, o / 100, n], k = plain(n); by.set(n, c); if (k.length > 3 && !COMMON.has(k) && !m.has(k)) m.set(k, c); }
+    for (const x of (ALIAS[cc] || '').split(',')) { const [k, n] = x.split('='); if (by.has(n)) m.set(plain(k), by.get(n)); }
+    m.by = by; cityMaps.set(cc, m); return m;
+  }
+  function cityIn(text, m) { // najdłuższa nazwa miasta w tekście
+    const w = plain(text).split(' '); for (let n = Math.min(4, w.length); n; n--) for (let i = 0; i + n <= w.length; i++) { const c = m.get(w.slice(i, i + n).join(' ')); if (c) return c; } return null;
+  }
+  function place(s) { // [szerokość, długość, miasto albo ''] albo null
+    const mid = MIDDLE[s.cc]; if ((s.lat || s.lng) && !(mid && Math.abs(s.lat - mid[0]) < .02 && Math.abs(s.lng - mid[1]) < .02)) return [s.lat, s.lng, ''];
+    const m = cities(s.cc); if (!m.size) return null; let path = ''; try { path = decodeURIComponent(new URL(s.home).pathname).replace(/[-_/.]+/g, ' '); } catch (e) { /* bez strony */ }
+    const c = cityIn(s.name, m) || cityIn(s.state || '', m) || cityIn(path, m) || cityIn((s.tags || []).join(' , '), m); if (c) return c;
+    if (s.cc === 'PL') { const r = REGIONS.PL.find((x) => regionRank(s, x) === 0); if (r) return m.by.get(CAPITAL[r.key]) || null; }
+    return null;
+  }
+  /* Kraje widoczne na mapie, od najbliższego środka: tyle ich stacji dociągamy */
+  function countriesIn(b, n) { // b: [południe, zachód, północ, wschód]
+    const src = (typeof self !== 'undefined' && self.PakerMiasta) || {}, la = (b[0] + b[2]) / 2, lo = (b[1] + b[3]) / 2, out = [];
+    for (const cc in src) { let low = Infinity; for (const c of cities(cc).by.values()) if (c[0] > b[0] && c[0] < b[2] && c[1] > b[1] && c[1] < b[3]) low = Math.min(low, Math.hypot(c[0] - la, (c[1] - lo) * Math.cos(la / 57.3))); if (low < Infinity) out.push([low, cc]); }
+    return out.sort((x, y) => x[0] - y[0]).slice(0, n).map((x) => x[1]);
   }
 
   /* „Teraz gra” z metadanych ICY (StreamTitle='…';) */
@@ -228,5 +260,5 @@
     return false;
   }
 
-  return { streamUrl, httpEnabled, SERVERS, LANG_CC, defaultCountry, station, stations, isHttps, query, spellings, spoken, REGIONS, regionRank, byRegion, regionOf, song, coverQuery, coverPick, withExtra, icyTitle, tidyTitle, icecastTitle, newer };
+  return { streamUrl, httpEnabled, SERVERS, LANG_CC, defaultCountry, station, stations, isHttps, query, spellings, spoken, REGIONS, regionRank, byRegion, regionOf, song, coverQuery, coverPick, withExtra, place, countriesIn, icyTitle, tidyTitle, icecastTitle, newer };
 });

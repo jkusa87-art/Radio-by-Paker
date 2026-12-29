@@ -49,7 +49,7 @@ assert.strictEqual(C.withExtra([{ name: 'Radio ESKA Warszawa', cc: 'PL' }], { q:
 assert.strictEqual(C.withExtra([], { q: 'eska olsztyn', cc: 'PL' }).length, 1);
 assert.deepStrictEqual(C.withExtra([{ name: 'Radio 90FM', cc: 'IL' }, { name: 'Radio 90s', cc: 'DE' }], { q: 'Radio 90' }).map((s) => s.name), ['Radio 90 FM', 'Radio 90FM', 'Radio 90s']);
 assert.strictEqual(C.withExtra([{ name: 'Radio 90 FM Rybnik', cc: 'PL' }], { q: 'radio 90' }).length, 1);
-assert.strictEqual(C.withExtra([{ name: 'Radio WAMA 102.2' }], { cc: 'PL' }).length, 27);
+assert.strictEqual(C.withExtra([{ name: 'Radio WAMA 102.2' }], { cc: 'PL' }).length, 28);
 assert.strictEqual(C.withExtra([], { q: 'polskie radio jedynka', cc: 'PL' })[0].hls, true); // w przeglądarce katalog ma Jedynkę tylko po http
 assert.strictEqual(C.spoken('Włącz radio Zet.'), 'radio Zet');
 assert.strictEqual(C.spoken('play Rock Antenne'), 'Rock Antenne');
@@ -68,4 +68,9 @@ assert.deepStrictEqual(C.song('Myslovitz - Długość dźwięku samotności (Rad
 assert.strictEqual(C.song('Wiadomości'), null); assert.ok(decodeURIComponent(C.coverQuery('A "B" feat. C', 'T')).endsWith('recording:"T" AND artist:"A  B"'));
 const id = (n) => String(n).repeat(8) + '-0000-0000-0000-000000000000', rel = (n, t, sec, date) => ({ status: 'Official', date, 'release-group': { id: id(n), 'primary-type': t, 'secondary-types': sec } });
 assert.deepStrictEqual(C.coverPick({ recordings: [{ score: 100, title: 'Dlugosc dzwieku samotnosci', 'artist-credit': [{ name: 'Myslovitz' }], releases: [rel(1, 'Album', ['Compilation'], '1998'), rel(2, 'Single', [], '1999'), rel(3, 'Album', [], '1999')] }, { score: 100, title: 'Długość dźwięku samotności', 'artist-credit': [{ name: 'Ktoś Inny' }], releases: [rel(4, 'Album', [], '1990')] }] }, 'Myslovitz', 'Długość dźwięku samotności').map((u) => u[45]), ['3', '2', '1']);
+globalThis.PakerMiasta = require('../shared/miasta.js');
+const at = (name, o) => { const p = C.place(Object.assign({ name, cc: 'PL', tags: [], lat: 0, lng: 0 }, o)); return p && (p[2] || p.slice(0, 2).join()); };
+assert.strictEqual(at('ESKA POZNAŃ '), 'Poznań'); assert.strictEqual(at('Radio Afera', { state: 'Wielkopolskie' }), 'Poznań'); assert.strictEqual(at('Eska', { home: 'https://www.eska.pl/zielona-gora/' }), 'Zielona Góra'); assert.strictEqual(at('Radio Warsaw'), 'Warszawa');
+assert.strictEqual(at('RMF FM'), null); assert.strictEqual(at('Radio Police'), null); assert.strictEqual(at('Radio Mors', { lat: 51.9194, lng: 19.1451 }), null); assert.strictEqual(at('X', { lat: 50, lng: 20 }), '50,20'); assert.strictEqual(at('Bayern 1', { cc: 'DE', state: 'Munich' }), 'München'); assert.strictEqual(at('Радио Москва', { cc: 'RU' }), 'Moscow'); assert.strictEqual(at('Radio Poznań', { cc: 'XX' }), null);
+assert.strictEqual(C.countriesIn([49, 14, 55, 24], 6)[0], 'PL');
 console.log('testy OK');

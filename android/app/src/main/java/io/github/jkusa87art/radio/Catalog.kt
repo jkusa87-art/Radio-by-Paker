@@ -109,6 +109,7 @@ internal object Catalog {
         JSONObject().put("id", "p-radom").put("name", "Radio Radom").put("url", "https://stream6.nadaje.com:15293/radioradompl").put("logo", "https://radioradom.pl/favicon.ico").put("cc", "PL").put("state", "Mazowieckie"),
         JSONObject().put("id", "p-rekord-radom").put("name", "Radio Rekord Radom").put("url", "https://stream3.nadaje.com:8007/radom2").put("logo", "https://www.radiorekord.pl/img/icons/msapplication-icon-144x144.png").put("cc", "PL").put("state", "Mazowieckie"),
         JSONObject().put("id", "p-krdp").put("name", "KRDP Ciechanów").put("url", "https://s1.slotex.pl/shoutcast/7762/stream?sid=1").put("logo", "https://krdp.fm/wp-content/uploads/2021/02/cropped-cropped-LOGO_-1-270x270.png").put("cc", "PL").put("state", "Mazowieckie"),
+        JSONObject().put("id", "p-meteor").put("name", "Radio Meteor UAM").put("url", "http://icecast.meteor.amu.edu.pl:8000/meteor.mp3").put("logo", "").put("cc", "PL").put("state", "Wielkopolskie"),
         JSONObject().put("id", "p-slonsky").put("name", "Slonsky Radio").put("url", "https://h2866159.stratoserver.net:8443/").put("logo", "https://slonskyradio.eu/wp-content/uploads/2023/05/SlonskyRadio-logoA.png").put("cc", "PL").put("state", "Śląskie"))
     fun byId(id: String, ok: (String) -> Boolean): JSONObject? = stations(get("/json/stations/byuuid?uuids=" + enc(id)), ok).firstOrNull()
 }

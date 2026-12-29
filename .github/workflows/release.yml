@@ -41,6 +41,14 @@ jobs:
       - name: Stacje dodane przez nas odpowiadają (tylko informacja)
         continue-on-error: true
         run: node -e "require('./shared/core.js').withExtra([],{cc:'PL'}).forEach(async s=>{for(const u of [s.url,s.logo])try{const r=await fetch(u,{headers:{'Icy-MetaData':'1'},signal:AbortSignal.timeout(15000)});console.log(s.name,u,r.status,r.headers.get('content-type'),'icy',r.headers.get('icy-metaint'),r.headers.get('icy-name'),r.headers.get('icy-br'),r.headers.get('icy-url'));r.body.cancel()}catch(e){console.log(s.name,u,String(e.cause||e))}})"
+      - name: Ile stacji ma miejsce na mapie (tylko informacja)
+        continue-on-error: true
+        run: |
+          node -e "
+          globalThis.self=globalThis;require('./shared/miasta.js');const C=require('./shared/core.js');
+          (async()=>{for(const cc of ['PL','DE','CZ','FR','GB','US','IT','ES','UA','BR']){const r=await fetch(C.SERVERS[0]+C.query({cc,limit:1500}),{headers:{'User-Agent':'RadioByPaker/test'}}),raw=await r.json(),l=C.stations(raw),had=l.filter(s=>s.lat||s.lng).length,p=l.map(s=>[s,C.place(s)]),ok=p.filter(x=>x[1]);
+          console.log('MAPA',cc,'stacji',l.length,'z położeniem w katalogu',had,'na mapie',ok.length,'miejsc',new Set(ok.map(x=>x[1][0].toFixed(2)+','+x[1][1].toFixed(2))).size,'dane KB',Math.round(JSON.stringify(raw).length/1024));
+          console.log('  np.',ok.filter(x=>x[1][2]).filter((x,i)=>i%Math.ceil(ok.length/(cc==='PL'?60:14))===0).map(x=>x[0].name+' > '+x[1][2]).join(' | '));}})()"
   desktop-linux:
     needs: version
     runs-on: ubuntu-latest
@@ -229,6 +237,7 @@ jobs:
           node tests/banner-layout.js
           node tests/step.js
           node tests/mowa.js
+          node tests/mapa.cjs
           (cd tv && npm ci --no-audit --no-fund && node build.js)
           node tests/tv.js
       - uses: actions/upload-artifact@v4

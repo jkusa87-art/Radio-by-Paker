@@ -11,7 +11,7 @@ assert.ok(!/:is\(/.test(fs.readFileSync(path.join(app, 'style.css'), 'utf8')));
     p.on('pageerror', (e) => errors.push(e.message));
     await p.route((u) => u.protocol !== 'file:', (r) => (/geo_lat/.test(r.request().url()) ? r.fulfill(json([['Środek', 52, 19, 'srodek'], ['Wschód', 52, 23, 'wschod'], ['Północ', 54, 19, 'polnoc'], ['Południe A', 50, 19, 'pa'], ['Południe B', 50.01, 19.01, 'pb']].map(([name, geo_lat, geo_long, u]) => ({ stationuuid: u, name, geo_lat, geo_long, url_resolved: `http://x.invalid/${u}.mp3`, countrycode: 'PL', clickcount: 5 })))) : /\/json\/stations/.test(r.request().url()) ? r.fulfill(json(Array.from({ length: 40 }, (_, i) => ({ stationuuid: 's' + i, name: 'Stacja ' + i, url_resolved: `http://x.invalid/${i}.mp3`, countrycode: 'PL', clickcount: 1000 - i })))) : r.abort()));
     await p.addInitScript((k) => {
-      window.__plays = []; window.__out = 0; window.__keys = [];
+      window.__plays = []; window.__out = 0; window.__keys = []; Object.defineProperty(window, 'PakerMiasta', { get: () => ({}), set() {} }); /* tu tylko stacje z położeniem; miasta sprawdza mapa.cjs */
       if (k === 'samsung') window.tizen = { tvinputdevice: { registerKey: (x) => window.__keys.push(x) }, application: { getCurrentApplication: () => ({ exit: () => window.__out++ }) } };
       else window.webOSSystem = { platformBack: () => window.__out++ };
       HTMLMediaElement.prototype.play = function () { window.__plays.push(this.src); setTimeout(() => this.dispatchEvent(new Event('playing')), 10); return Promise.resolve(); };

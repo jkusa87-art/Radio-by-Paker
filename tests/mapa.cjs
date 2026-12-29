@@ -1,0 +1,20 @@
+// Mapa: stacje bez współrzędnych leżą w swoich miastach, kropka miasta pokazuje listę, a pobrany kraj nie jest pobierany drugi raz.
+const assert = require('node:assert/strict'), http = require('http'), fs = require('fs'), path = require('path'), { chromium } = require('playwright-core'), root = path.join(__dirname, '../shared');
+const st = (i, name, o) => Object.assign({ stationuuid: 's' + i, name, url_resolved: `https://x.invalid/${i}.mp3`, countrycode: 'PL', clickcount: 100 - i }, o);
+(async () => {
+  const srv = http.createServer((q, r) => { try { const f = path.join(root, q.url.split('?')[0] === '/' ? 'index.html' : q.url.split('?')[0]); r.setHeader('content-type', { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }[path.extname(f)] || 'application/octet-stream'); r.end(fs.readFileSync(f)); } catch (e) { r.statusCode = 404; r.end(); } });
+  await new Promise((ok) => srv.listen(0, 'localhost', ok)); const b = await chromium.launch({ executablePath: process.env.CHROME_BIN || undefined }), errors = [], asked = [];
+  const p = await (await b.newContext({ viewport: { width: 1280, height: 720 }, locale: 'pl-PL' })).newPage(); p.on('pageerror', (e) => errors.push(e.message));
+  await p.route((u) => u.hostname !== 'localhost', (r) => { const u = new URL(r.request().url()); if (!/\/json\/stations/.test(u.pathname)) return r.abort(); const cc = u.searchParams.get('countrycode'), geo = u.searchParams.has('geo_lat'); if (cc && u.searchParams.get('limit') === '1500') asked.push(cc);
+    return r.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: geo ? [st(1, 'Z położeniem', { geo_lat: 53.1, geo_long: 23.1 })] : cc === 'PL' ? [st(2, 'Eska Poznań'), st(3, 'Radio Afera', { state: 'Wielkopolskie' }), ...[7, 8, 9, 10, 11].map((i) => st(i, 'Radio Poznań ' + i)), st(4, 'Meloradio Kraków'), st(5, 'RMF FM'), st(6, 'Środek', { geo_lat: 51.9194, geo_long: 19.1451 })] : [] }); });
+  await p.addInitScript(() => { localStorage.setItem('paker-lang', 'pl'); localStorage.setItem('paker-radio-welcomed', 'true'); window.__plays = []; HTMLMediaElement.prototype.play = function () { window.__plays.push(this.src); return Promise.resolve(); }; });
+  await p.goto(`http://localhost:${srv.address().port}/`); await p.waitForTimeout(500); await p.evaluate(() => document.querySelectorAll('dialog[open]').forEach((x) => x.close())); await p.locator('#tabs [data-v="map"]').click(); await p.waitForTimeout(1800);
+  const dots = () => p.locator('#map path.leaflet-interactive').count(); const n = await dots(); assert.ok(n >= 3, 'kropek ' + n); assert.ok(asked.includes('PL')); const times = asked.length; if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + '/mapa.png' });
+  /* największa kropka to Poznań */
+  const big = () => p.evaluate(() => { const l = [...document.querySelectorAll('#map path.leaflet-interactive')].map((e) => e.getBoundingClientRect()).sort((a, c) => c.width - a.width)[0]; return [l.left + l.width / 2, l.top + l.height / 2]; });
+  let [x, y] = await big(); await p.mouse.move(x, y); await p.waitForTimeout(200); assert.match(await p.locator('.leaflet-tooltip').innerText(), /Poznań · Stacje: \d/); await p.mouse.click(x, y); await p.waitForTimeout(300);
+  const names = await p.locator('#dlg [data-m]').allInnerTexts(); assert.ok(names.includes('Eska Poznań') && names.includes('Radio Afera'), names.join()); assert.ok(!names.includes('RMF FM') && !names.includes('Środek'));
+  await p.locator('#dlg [data-m]').filter({ hasText: 'Radio Afera' }).click(); await p.waitForTimeout(200); assert.match(await p.evaluate(() => window.__plays.pop()), /\/3\.mp3/); assert.ok(await p.locator('#dlg').isHidden());
+  await p.mouse.move(640, 400); await p.mouse.down(); await p.mouse.move(600, 380, { steps: 4 }); await p.mouse.up(); await p.waitForTimeout(1200); assert.equal(asked.filter((c) => c === 'PL').length, 1, 'kraj pobrany raz'); assert.ok(await dots() >= 3);
+  assert.deepEqual(errors, []); await b.close(); srv.close(); console.log('PASS mapa: stacje w miastach (zapytań o kraje: ' + times + ')');
+})().catch((e) => { console.error(e); process.exit(1); });

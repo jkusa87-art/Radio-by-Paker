@@ -1,5 +1,6 @@
-## radio 1.9.47
+## radio 1.9.48
 
-- Program na komputerze ma szukanie stacji głosem: naciśnij mikrofon w polu szukania i powiedz nazwę stacji. Na chwilę otwiera się małe okienko przeglądarki Chrome albo Edge, które zamienia mowę na tekst. Za pierwszym razem zapyta o zgodę na mikrofon.
+- Mapa pokazuje dużo więcej stacji: leżą w swoich miastach także wtedy, gdy katalog nie podaje położenia (np. „Eska Poznań” w Poznaniu). Im większa kropka, tym więcej stacji w mieście, a kliknięcie pokazuje ich listę.
+- Nowa stacja: Radio Meteor UAM z Poznania.
 
-Voice search for stations in the desktop program: press the microphone in the search box and say the station name. A small Chrome or Edge window opens for a moment and asks for microphone permission the first time.
+The map shows many more stations: they are placed in their cities even when the directory gives no position. A bigger dot means more stations in the city; click it to see the list. New station: Radio Meteor UAM from Poznań.
