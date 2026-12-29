@@ -13,7 +13,7 @@ const st = (n) => ({ stationuuid: 's' + n, name: 'Stacja ' + n, url: `https://x.
   const now = () => p.evaluate(() => +(window.__plays[window.__plays.length - 1].match(/(\d+)\.mp3/) || [0, 0])[1]), key = async (k) => { await p.evaluate((x) => window.Radio.key(x), k); await p.waitForTimeout(60); return now(); };
   const a = await now(), seen = []; for (let i = 0; i < 20; i++) seen.push(await key('next')); assert.deepStrictEqual(seen, Array.from({ length: 20 }, (_, i) => a + 1 + i));
   assert.ok(await p.locator('#grid .st.cur').count(), 'lista idzie za stacją'); assert.strictEqual(await key('prev'), a + 19); assert.ok(!(await p.evaluate(() => window.__plays.includes('stop'))), 'bez zatrzymywania między stacjami');
-  assert.strictEqual(await p.evaluate(() => window.__lists.line.length), 41);
+  assert.strictEqual(await p.evaluate(() => window.__lists.line.length), 42);
   // długa cisza: stacja wraca sama, a błąd po graniu nie wyłącza jej na stałe
   const n = await p.evaluate(() => window.__plays.length); await p.evaluate(() => window.Radio.onPlayer('error')); await p.waitForTimeout(2500); assert.ok(await p.evaluate((x) => window.__plays.length > x && !window.__plays.includes('stop'), n), 'ponowna próba');
   // stacja wybrana w samochodzie: program ją pokazuje, nie włącza drugi raz, a „następna” idzie po liście z samochodu

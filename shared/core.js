@@ -103,7 +103,8 @@
     return clean(t).replace(/[.,!?。！？…]+$/, '').replace(/^(proszę |please )?(włącz|puść|zagraj|odtwórz|szukaj|wyszukaj|znajdź|otwórz|play|turn on|search for|search|find|open|spiele|spiel|suche|starte|mets|joue|cherche|pon|reproduce|busca|metti|riproduci|cerca|toca|procura|speel|zoek|zapni|pusť|přehraj|najdi|zahraj|увімкни|знайди|включи|найди|播放|搜索|打开)\s*(?=\S{2})/i, (m, a, b, i, s) => (/\s$/.test(m) || /[\u4e00-\u9fff]$/.test(m) ? '' : m)).trim();
   }
   /* Stacje dodane na prośbę słuchaczy. Gdy katalog już taką ma, zostaje ta z katalogu. */
-  const EXTRA = [{ id: 'p-wama', name: 'Radio WaMa', url: 'https://stream.radio7.pl:8002/wama.mp3', logo: 'https://radiowama.pl/assets/radio-wama-logo.png', home: 'https://radiowama.pl/', cc: 'PL', country: 'Poland', tags: [], codec: 'MP3', br: 0, clicks: 0, lat: 0, lng: 0, hls: false, ok: true, custom: true }];
+  const EXTRA = [{ id: 'p-wama', name: 'Radio WaMa', url: 'https://stream.radio7.pl:8002/wama.mp3', logo: 'https://radiowama.pl/assets/radio-wama-logo.png', home: 'https://radiowama.pl/', cc: 'PL', country: 'Poland', tags: [], codec: 'MP3', br: 0, clicks: 0, lat: 0, lng: 0, hls: false, ok: true, custom: true },
+    { id: 'p-dewuradio', name: 'Dewuradio', url: 'https://stream4.nadaje.com:10185/radio', logo: 'https://dewuradio.pl/wp-content/uploads/2024/12/cropped-dr1-270x270.jpg', home: 'https://dewuradio.pl/', cc: 'PL', country: 'Poland', tags: ['rock', 'indie', 'alternative'], codec: 'MP3', br: 160, clicks: 0, lat: 0, lng: 0, hls: false, ok: true, custom: true }];
   function withExtra(list, o) {
     const flat = (s) => clean(s).toLowerCase().replace(/[^\p{L}\p{N}]/gu, ''), q = flat(o.q || '');
     return list.concat(EXTRA.filter((e) => (q ? q.length >= 3 && flat(e.name).includes(q) : e.cc === o.cc) && !list.some((s) => flat(s.name).includes(flat(e.name)))));

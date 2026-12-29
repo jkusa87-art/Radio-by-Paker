@@ -56,7 +56,8 @@ internal object Catalog {
         val found = LinkedHashMap<String, JSONObject>(); var err: Exception? = null
         for (v in spellings(q)) try { for (o in stations(get("$TOP&limit=60&name=" + enc(v)), ok)) if (!found.containsKey(o.optString("id"))) found[o.optString("id")] = o } catch (e: Exception) { err = e }
         val flat = q.replace(Regex("\\s+"), "").lowercase(Locale.ROOT)
-        if (flat.length >= 3 && found.values.none { it.optString("name").contains("wama", true) }) EXTRA.filter { it.optString("name").replace(" ", "").lowercase(Locale.ROOT).contains(flat) && ok(it.optString("url")) }.forEach { found[it.optString("id")] = it }
+        fun flat(o: JSONObject) = o.optString("name").replace(Regex("[^\\p{L}\\p{N}]"), "").lowercase(Locale.ROOT)
+        if (flat.length >= 3) EXTRA.filter { e -> flat(e).contains(flat) && ok(e.optString("url")) && found.values.none { flat(it).contains(flat(e)) } }.forEach { found[it.optString("id")] = it }
         if (found.isEmpty()) err?.let { throw it }
         return found.values.sortedBy { if (it.optString("name").equals(q, true)) 0 else if (it.optString("cc") == cc) 1 else 2 }
     }
@@ -66,6 +67,7 @@ internal object Catalog {
         return listOf(t, t.replace(" ", ""), Regex("^radio(?=\\S{3})", RegexOption.IGNORE_CASE).replace(t, "radio ")).filter { it.isNotEmpty() }.distinct()
     }
     /** Stacje dodane na prośbę słuchaczy (jak EXTRA w core.js). */
-    private val EXTRA get() = listOf(JSONObject().put("id", "p-wama").put("name", "Radio WaMa").put("url", "https://stream.radio7.pl:8002/wama.mp3").put("logo", "https://radiowama.pl/assets/radio-wama-logo.png").put("cc", "PL"))
+    private val EXTRA get() = listOf(JSONObject().put("id", "p-wama").put("name", "Radio WaMa").put("url", "https://stream.radio7.pl:8002/wama.mp3").put("logo", "https://radiowama.pl/assets/radio-wama-logo.png").put("cc", "PL"),
+        JSONObject().put("id", "p-dewuradio").put("name", "Dewuradio").put("url", "https://stream4.nadaje.com:10185/radio").put("logo", "https://dewuradio.pl/wp-content/uploads/2024/12/cropped-dr1-270x270.jpg").put("cc", "PL"))
     fun byId(id: String, ok: (String) -> Boolean): JSONObject? = stations(get("/json/stations/byuuid?uuids=" + enc(id)), ok).firstOrNull()
 }

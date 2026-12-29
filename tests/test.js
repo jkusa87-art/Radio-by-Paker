@@ -40,8 +40,9 @@ assert.deepStrictEqual(C.spellings(' Melo  radio '), ['Melo radio', 'Meloradio']
 assert.deepStrictEqual(C.spellings('radiofest'), ['radiofest', 'radio fest']);
 assert.strictEqual(C.withExtra([], { q: 'wama' })[0].name, 'Radio WaMa');
 assert.strictEqual(C.withExtra([], { q: 'zet' }).length, 0);
+assert.strictEqual(C.withExtra([], { q: 'dewu radio' })[0].name, 'Dewuradio');
 assert.strictEqual(C.withExtra([], { cc: 'DE' }).length, 0);
-assert.strictEqual(C.withExtra([{ name: 'Radio WAMA 102.2' }], { cc: 'PL' }).length, 1);
+assert.strictEqual(C.withExtra([{ name: 'Radio WAMA 102.2' }], { cc: 'PL' }).length, 2);
 assert.strictEqual(C.spoken('Włącz radio Zet.'), 'radio Zet');
 assert.strictEqual(C.spoken('play Rock Antenne'), 'Rock Antenne');
 assert.strictEqual(C.spoken('Playlista FM'), 'Playlista FM');
