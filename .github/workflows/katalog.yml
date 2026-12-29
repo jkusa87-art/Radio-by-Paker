@@ -1,0 +1,12 @@
+name: Katalog
+on: { push: { branches: ['proba-katalog'] } }
+permissions: { contents: read }
+jobs:
+  lista:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          for h in de1 de2 fi1 all; do curl -sf -m 60 -A 'RadioByPaker/1.9' "https://$h.api.radio-browser.info/json/stations/search?countrycode=PL&hidebroken=false&limit=5000&order=clickcount&reverse=true" -o pl.json && break; done
+          jq length pl.json; jq '[.[]|{name,url,url_resolved,codec,bitrate,lastcheckok,hls,state,homepage,clickcount}]' pl.json > lista.json
+      - uses: actions/upload-artifact@v4
+        with: { name: lista, path: lista.json }
