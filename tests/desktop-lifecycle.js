@@ -8,7 +8,7 @@ const { EventEmitter } = require('node:events');
 const { createRequire } = require('node:module');
 const entry = path.resolve(__dirname, '../desktop/main.js');
 const realRequire = createRequire(entry);
-let window, tray, quits = 0, unregistered = false;
+let window, tray, quits = 0, unregistered = false; const keys = new Set(), ipc = {};
 class Window extends EventEmitter {
   constructor() {
     super(); window = this;
@@ -32,16 +32,18 @@ const app = Object.assign(new EventEmitter(), {
   quit: () => { quits++; app.emit('before-quit'); app.emit('will-quit'); },
 });
 const session = { setPermissionRequestHandler() {}, setPermissionCheckHandler() {}, webRequest: { onBeforeRedirect() {}, onBeforeRequest() {}, onBeforeSendHeaders() {}, onHeadersReceived() {} } };
-const electron = { app, BrowserWindow: Window, Tray, ipcMain: { on() {}, handle() {} },
+const electron = { app, BrowserWindow: Window, Tray, ipcMain: { on(n, f) { ipc[n] = f; }, handle() {} },
   Menu: { setApplicationMenu() {}, buildFromTemplate: x => x }, shell: {},
   session: { defaultSession: session }, nativeImage: { createFromPath: () => ({ isEmpty: () => true }) },
-  globalShortcut: { register() {}, unregisterAll() { unregistered = true; } },
+  globalShortcut: { register(k) { keys.add(k); }, unregister(k) { keys.delete(k); }, unregisterAll() { unregistered = true; } },
 };
 const context = { require: n => n === 'electron' ? electron : n === './menu-pol.js' ? {} : n === './paker-folder' ? () => () => '/tmp' : realRequire(n), __dirname: path.dirname(entry), process, console, setTimeout, clearTimeout, setInterval, clearInterval, URL, Buffer };
 vm.runInNewContext(fs.readFileSync(entry, 'utf8'), context, { filename: entry });
 (async () => {
   await Promise.resolve();
   assert.ok(window && tray, 'window and tray created');
+  assert.equal(keys.size, 3, 'media keys start a silent radio');
+  assert.ok(ipc.sounding, 'renderer reports sound');
   window.emit('minimize', {});
   assert.equal(window.muted, undefined);
   assert.equal(window.hidden, undefined);

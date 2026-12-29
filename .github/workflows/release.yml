@@ -75,6 +75,12 @@ jobs:
         run: |
           npm install
           npm run dist:win -- --publish never
+      - name: Windows widzi, co gra radio, i działają klawisze multimedialne
+        shell: pwsh
+        run: |
+          if ([Environment]::OSVersion.Version.Build -lt 22000) { Write-Host 'Pominięte: za stary system'; exit 0 }
+          & desktop/node_modules/electron/dist/electron.exe tests/co-gra.cjs desktop/main.js | Out-String -Stream
+          if ($LASTEXITCODE -ne 0) { throw 'odtwarzanie' }
       - name: Build installer (NSIS)
         shell: pwsh
         env:
