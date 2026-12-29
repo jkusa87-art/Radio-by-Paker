@@ -345,6 +345,6 @@ else {
       try { globalShortcut.register(key, () => sendKey(k)); } catch { /* klawisz zajęty */ }
     }
   });
-  app.on('will-quit', () => { globalShortcut.unregisterAll(); mowa.stop(); recStop(); tsStop(); if (tsSrv) tsSrv.close(); try { if (castClient) castClient.devices.forEach((d) => { try { d.close(); } catch { /* ignoruj */ } }); } catch { /* ignoruj */ } });
+  app.on('will-quit', () => { globalShortcut.unregisterAll(); mowa.quit(); recStop(); tsStop(); if (tsSrv) tsSrv.close(); try { if (castClient) castClient.devices.forEach((d) => { try { d.close(); } catch { /* ignoruj */ } }); } catch { /* ignoruj */ } });
   app.on('window-all-closed', () => app.quit());
 }

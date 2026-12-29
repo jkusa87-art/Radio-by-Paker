@@ -23,34 +23,38 @@ r.onerror=function(e){if(e.error==='no-speech'&&!last)return;send(last?{texts:[l
 document.addEventListener('keydown',function(e){if(e.key==='Escape')send({err:'aborted'})});window.addEventListener('pagehide',function(){if(!sent)navigator.sendBeacon(location.pathname,JSON.stringify({err:'aborted'}))});function go(){if(sent)return;try{if(tr)r.start(tr);else r.start()}catch(x){send({err:'missing'})}}
 if(T.track)navigator.mediaDevices.getUserMedia({audio:true}).then(function(m){tr=m.getAudioTracks()[0];go()}).catch(function(x){send({err:'start '+x})});else go()})();
 </script></body></html>`;
-let now = null;
-function stop() { if (now) now({ err: 'aborted' }); }
+let now = null, left = null; // left: okienko, które właśnie się zamyka
+const gone = () => new Promise((ok) => { const c = left; if (!c || c.exitCode !== null || c.signalCode) { ok(); return; } c.once('exit', () => ok()); try { c.kill(); } catch { /* już zamknięte */ } setTimeout(ok, 2000); });
+function stop() { if (now) now({ err: 'aborted' }, true); }
+function quit() { stop(); try { if (left) left.kill(); } catch { /* już zamknięte */ } }
 /* {texts:[…]} albo {err}; o: lang, text:{say,listen,allow}, profile (folder), bounds, extra (tylko testy), use (tylko testy) */
 async function listen(o) {
-  stop(); const list = o.use || browsers(); let last = { err: 'missing' };
-  for (const [exe, name] of list) { last = await once(exe, name, o); if (last.texts || !/^(network|service-not-allowed|language-not-supported|missing|start)$/.test(last.err)) return last; } // usługa tej przeglądarki nie działa: następna
+  stop(); await gone(); const list = o.use || browsers(); let last = { err: 'missing' };
+  for (const [exe, name] of list) { last = await once(exe, name, o); if (!last.texts) await new Promise((r) => setTimeout(r, 200)); if (last.texts || !/^(network|service-not-allowed|language-not-supported|missing|start)$/.test(last.err)) return last; } // usługa tej przeglądarki nie działa: następna
   return last;
 }
 function once(exe, name, o) {
   return new Promise((ok) => {
-    const key = randomBytes(24).toString('hex'), nonce = randomBytes(16).toString('hex'), lang = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(o.lang) ? o.lang : 'en-US'; let child = null, over = false, timer = 0, port = 0;
+    const key = randomBytes(24).toString('hex'), nonce = randomBytes(16).toString('hex'), lang = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(o.lang) ? o.lang : 'en-US'; let child = null, over = false, timer = 0, open = 0, port = 0;
     const srv = http.createServer((q, r) => {
       if (q.url !== '/' + key || q.headers.host !== '127.0.0.1:' + port) { r.writeHead(404); r.end(); return; }
-      if (q.method === 'GET') { r.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'Content-Security-Policy': `default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'; connect-src 'self'; frame-ancestors 'none'` }); r.end(page(o.text, lang, nonce)); return; }
+      if (q.method === 'GET') { clearTimeout(open); r.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'Content-Security-Policy': `default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'; connect-src 'self'; frame-ancestors 'none'` }); r.end(page(o.text, lang, nonce)); return; }
       if (q.method !== 'POST') { r.writeHead(405); r.end(); return; }
       let b = ''; q.on('data', (c) => { b += c; if (b.length > 20000) q.destroy(); }); q.on('end', () => { r.writeHead(204); r.end(); let m; try { m = JSON.parse(b); } catch { return; } fin(Array.isArray(m.texts) && m.texts.length ? { texts: m.texts.slice(0, 5).map((x) => String(x).slice(0, 200)) } : { err: String(m.err || 'none').slice(0, 40) }); });
     });
-    const fin = (v) => { if (over) return; over = true; if (now === fin) now = null; clearTimeout(timer); setTimeout(() => { try { if (child) child.kill(); } catch { /* już zamknięte */ } srv.close(); if (srv.closeAllConnections) srv.closeAllConnections(); }, 300); ok(v); };
+    /* Okienko zamyka się samo (przeglądarka zdąży zapisać zgodę na mikrofon); po 3 s albo po przerwaniu zamyka je program */
+    const fin = (v, hard) => { if (over) return; over = true; if (now === fin) now = null; clearTimeout(timer); clearTimeout(open); left = child; const kill = () => { try { if (child && child.exitCode === null) child.kill(); } catch { /* już zamknięte */ } }; if (hard) kill(); else setTimeout(kill, 3000).unref(); setTimeout(() => { srv.close(); if (srv.closeAllConnections) srv.closeAllConnections(); }, 300); ok(v); };
     now = fin; let i = 0;
     srv.on('error', () => { if (++i <= PORTS.length) srv.listen(i < PORTS.length ? PORTS[i] : 0, '127.0.0.1'); else fin({ err: 'start' }); });
     srv.on('listening', () => {
       if (over) { srv.close(); return; } port = srv.address().port; const b = o.bounds || {}, t0 = Date.now();
       const args = ['--user-data-dir=' + path.join(o.profile, name), '--no-first-run', '--no-default-browser-check', '--disable-sync', '--window-size=440,320', ...(b.x == null ? [] : ['--window-position=' + Math.round(b.x) + ',' + Math.round(b.y)]), ...(o.extra || []), '--app=http://127.0.0.1:' + port + '/' + key];
       try { child = spawn(exe, args, { stdio: 'ignore', shell: false }); } catch { fin({ err: 'start' }); return; }
-      child.on('error', () => fin({ err: 'start' })); child.on('exit', () => { if (Date.now() - t0 > 4000) setTimeout(() => fin({ err: 'aborted' }), 500); }); // okno zamknięte ręcznie; szybkie wyjście = przeglądarka przekazała adres działającemu oknu
+      child.on('error', () => fin({ err: 'start' })); child.on('exit', (c) => { if (c) fin({ err: 'start' }); else if (Date.now() - t0 > 4000) setTimeout(() => fin({ err: 'aborted' }), 500); }); // okno zamknięte ręcznie; szybkie wyjście bez błędu = adres przejęło działające okno
+      open = setTimeout(() => fin({ err: 'start' }), 15000); // strona się nie otworzyła
       timer = setTimeout(() => fin({ err: 'no-speech' }), 40000);
     });
     srv.listen(PORTS[0], '127.0.0.1');
   });
 }
-module.exports = { listen, stop, browsers, page };
+module.exports = { listen, stop, quit, browsers, page };

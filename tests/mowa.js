@@ -24,5 +24,6 @@ const get = (u, o = {}) => new Promise((ok, no) => { const q = http.request(u, o
   assert.deepEqual(await run([{ err: 'no-speech' }, { t: [''] }, { t: ['Radio Eska'] }]), { texts: ['Radio Eska'] }, 'cisza i puste wyniki: słucha dalej');
   assert.deepEqual(await run([{ t: ['Trójka'], f: false }]), { texts: ['Trójka'] }, 'urwany nasłuch oddaje to, co usłyszał');
   assert.deepEqual(await run([{ err: 'not-allowed' }]), { err: 'not-allowed' }); assert.deepEqual(await run([{ err: 'audio-capture' }]), { err: 'audio-capture' });
-  await b.close(); console.log('mowa: 16 OK'); process.exit(0);
+  assert.deepEqual(await go([[exe('pada', 'process.exit(3);'), 'chrome']]), { err: 'start' }, 'przeglądarka się nie uruchamia');
+  await b.close(); M.quit(); console.log('mowa: OK'); process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });
