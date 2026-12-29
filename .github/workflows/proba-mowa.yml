@@ -13,11 +13,15 @@ jobs:
         with: { name: w, path: w }
   mowa:
     needs: nagrania
-    strategy: { fail-fast: false, matrix: { os: [windows-latest, ubuntu-latest] } }
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: w, path: w }
-      - run: ${{ matrix.os == 'ubuntu-latest' && 'xvfb-run -a ' || '' }}node tests/mowa-przegladarka.cjs w
+      - run: |
+          sudo apt-get update -q >/dev/null; sudo apt-get install -y -q pulseaudio pulseaudio-utils >/dev/null
+          pulseaudio --start --exit-idle-time=-1; sleep 2
+          pactl load-module module-null-sink sink_name=mik; pactl load-module module-remap-source master=mik.monitor source_name=mikrofon; pactl set-default-source mikrofon; pactl list short sources
+          ls /usr/bin | grep -i edge || true
+          xvfb-run -a node tests/puls.cjs w
