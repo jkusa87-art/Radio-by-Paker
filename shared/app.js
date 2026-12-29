@@ -95,12 +95,16 @@
   /* ====================== widoki ====================== */
   let flt = store.get('flt', { lang: '', br: 0 });
   const fk = () => '|' + flt.lang + flt.br;
-  function viewKey() { return (view === 'search' ? 's:' + q.toLowerCase() + ':' + tag : view === 'world' ? 'w:' + tag : 'c:' + cc + (reg ? '/' + reg.key : '') + ':' + tag) + fk(); }
+  /* Wyszukiwanie trzyma się zakładki wybranej u góry: kraj albo cały świat */
+  let scope = store.get('scope', store.get('view', 'country') === 'world' ? 'world' : 'country');
+  const inCountry = () => scope !== 'world';
+  function setScope(v) { scope = v === 'world' ? 'world' : 'country'; store.set('scope', scope); }
+  function viewKey() { return (view === 'search' ? 's:' + (inCountry() ? cc : '') + ':' + q.toLowerCase() + ':' + tag : view === 'world' ? 'w:' + tag : 'c:' + cc + (reg ? '/' + reg.key : '') + ':' + tag) + fk(); }
   const tagLabel = (t) => String(t || '').split('|')[0];
   function viewQuery(offset, t, name) {
     const o = { offset, limit: 300, tag: t === undefined ? tag : t, https: web, lang: flt.lang, br: flt.br };
     if (view === 'country') o.cc = cc;
-    if (view === 'search') { o.name = name || q; o.limit = 200; }
+    if (view === 'search') { o.name = name || q; o.limit = 200; if (inCountry()) o.cc = cc; }
     return C.query(o);
   }
   /* Pobranie stacji dla widoku: warianty gatunku (np. hiphop | hip-hop | hip hop) łączone, a w wyszukiwaniu dochodzą stacje z pasującym gatunkiem */
@@ -110,8 +114,8 @@
       return C.stations([].concat(...parts)).sort((a, b) => b.clicks - a.clicks);
     }
     if (view === 'search' && !tag && !offset && q.length >= 3) {
-      const [b, ...a] = await Promise.all([api(C.query({ limit: 150, https: web, lang: flt.lang, br: flt.br, tag: q, loose: true })).catch(() => []), ...C.spellings(q).map((name, i) => { const r = api(viewQuery(0, undefined, name)); return i ? r.catch(() => []) : r; })]);
-      return C.withExtra(C.stations([].concat(...a, b)), { q });
+      const [b, ...a] = await Promise.all([api(C.query({ limit: 150, https: web, lang: flt.lang, br: flt.br, tag: q, loose: true, cc: inCountry() ? cc : '' })).catch(() => []), ...C.spellings(q).map((name, i) => { const r = api(viewQuery(0, undefined, name)); return i ? r.catch(() => []) : r; })]);
+      return C.withExtra(C.stations([].concat(...a, b)), { q, cc: inCountry() ? cc : '' });
     }
     const r = view === 'country' ? reg : null, near = { cc, tag, https: web, lang: flt.lang, br: flt.br, limit: 100 };
     const [main, ...local] = await Promise.all([api(viewQuery(offset))].concat(r && !offset ? r.states.map((state) => Object.assign({ state }, near)).concat(r.names.map((name) => Object.assign({ name }, near))).map((o) => api(C.query(o)).catch(() => [])) : []));
@@ -160,6 +164,7 @@
   function setView(v) {
     if (v !== 'search') { q = ''; const si = $('#q'); if (si) si.value = ''; }
     view = v; page = 0; if (v !== 'search') store.set('view', v);
+    if (v === 'country' || v === 'world') setScope(v);
     load(false);
   }
 
@@ -524,7 +529,7 @@
   $('#pnx').title = T('Następna strona');
 
   function renderTabs() {
-    const t = (id, ico, label, extra) => `<button type="button" class="tab${view === id ? ' on' : ''}" data-v="${id}">${ico}<span>${esc(label)}</span>${extra || ''}</button>`;
+    const t = (id, ico, label, extra) => `<button type="button" class="tab${view === id || (view === 'search' && scope === id) ? ' on' : ''}" data-v="${id}">${ico}<span>${esc(label)}</span>${extra || ''}</button>`;
     $('#tabs').innerHTML =
       t('fav', ICO.star, T('Ulubione')) +
       t('country', ICO.pin, regionName(cc), '<i class="dd">▾</i>') +
@@ -539,9 +544,13 @@
     const v = b.dataset.v;
     if (v === 'help') return howTo(0);
     if (v === 'tag') return pickTag();
-    if (v === 'country' && view === 'country') return pickCountry();
+    if (v === 'country' && (view === 'country' || (view === 'search' && inCountry()))) return pickCountry();
+    if (view === 'search' && (v === 'country' || v === 'world')) { searchIn(v); return; }
     setView(v); renderTabs();
   });
+
+  /* Ta sama szukana nazwa, inny zakres: wybrany kraj albo cały świat */
+  function searchIn(v) { setScope(v); store.set('view', scope); page = 0; load(false); }
 
   /* ---------- mapa stacji (Leaflet + kafelki CARTO) ---------- */
   let map = null, mapLayer = null, mapTiles = null, mapTheme = '', mapSeq = 0, mapTimer = 0;
@@ -610,9 +619,10 @@
     else if (view === 'world') crumb = T('Najpopularniejsze na świecie');
     else crumb = T('Wyniki wyszukiwania: „{q}”', { q });
     const regChip = view === 'country' ? `<button type="button" class="chip reg${reg ? ' on' : ''}" id="reg">${ICO.pin || ''}${esc(reg ? reg.key : T('Region'))}<i class="dd">▾</i></button>` : '';
+    const scopeChip = view === 'search' ? `<small>${esc(inCountry() ? regionName(cc) : T('Świat'))}</small>` : '';
     const count = items.length ? `<small>${T('Stacje: {n}', { n: num.format(items.length) + (more ? '+' : '') })}</small>` : '';
     const tagChip = tag && view !== 'fav' ? `<button type="button" class="chip" id="untag">${ICO.tag}${esc(tagLabel(tag))}${ICO.x}</button>` : '';
-    $('#crumbs').innerHTML = `<b>${esc(crumb)}</b>${regChip}${tagChip}${count}${web && view !== 'fav' ? `<small class="hint" title="${esc(T('W przeglądarce działają tylko stacje z bezpiecznym strumieniem (https). Wszystkie stacje są w programie na komputer i Androida.'))}">https</small>` : ''}`;
+    $('#crumbs').innerHTML = `<b>${esc(crumb)}</b>${regChip}${scopeChip}${tagChip}${count}${web && view !== 'fav' ? `<small class="hint" title="${esc(T('W przeglądarce działają tylko stacje z bezpiecznym strumieniem (https). Wszystkie stacje są w programie na komputer i Androida.'))}">https</small>` : ''}`;
     $('#crumbs').classList.toggle('cv', view === 'country');
     const rb = $('#reg'); if (rb) rb.onclick = pickRegion;
     const ut = $('#untag'); if (ut) ut.onclick = () => { tag = ''; page = 0; load(false); };
@@ -624,8 +634,9 @@
     if (failed) { g.innerHTML = `<div class="empty"><img class="anim big" src="icon-anim.webp" alt=""><p>${T('Brak połączenia z katalogiem stacji. Spróbuj ponownie później.')}</p><button type="button" class="btn" id="retry">${T('Spróbuj ponownie')}</button></div>`; $('#retry').onclick = () => load(true); return; }
     if (!items.length) {
       const msg = view === 'fav' ? T('Nie masz jeszcze ulubionych stacji. Kliknij gwiazdkę przy stacji, aby ją tu dodać.') : T('Nic nie znaleziono.');
-      g.innerHTML = `<div class="empty"><img class="anim big" src="icon-anim.webp" alt=""><p>${msg}</p>${view === 'fav' ? `<button type="button" class="btn" id="goc">${esc(regionName(cc))}</button>` : ''}</div>`;
+      g.innerHTML = `<div class="empty"><img class="anim big" src="icon-anim.webp" alt=""><p>${msg}</p>${view === 'fav' ? `<button type="button" class="btn" id="goc">${esc(regionName(cc))}</button>` : ''}${view === 'search' && inCountry() ? `<button type="button" class="btn" id="gow">${esc(T('Świat'))}</button>` : ''}</div>`;
       const gc = $('#goc'); if (gc) gc.onclick = () => setView('country');
+      const gw = $('#gow'); if (gw) gw.onclick = () => searchIn('world');
       return;
     }
     const fs = favSet();
@@ -750,7 +761,7 @@
     const show = (v) => { $('#q').value = v; $('#qx').hidden = false; };
     show(say[0]); let pick = say[0];
     for (const v of [...new Set(say.concat(say.map((x) => x.replace(/^(radio|радио|радіо|rádio|radyo)\s+(?=\S{2})/i, ''))))].slice(0, 8)) {
-      try { let hit = C.withExtra([], { q: v }).length; for (const s of C.spellings(v)) if (!hit) hit = (await api(C.query({ name: s, limit: 1, https: web }), 5000)).length; if (hit) { pick = v; break; } } catch (e) { break; }
+      try { let hit = C.withExtra([], { q: v, cc: inCountry() ? cc : '' }).length; for (const s of C.spellings(v)) if (!hit) hit = (await api(C.query({ name: s, limit: 1, https: web, cc: inCountry() ? cc : '' }), 5000)).length; if (hit) { pick = v; break; } } catch (e) { break; }
     }
     show(pick); clearTimeout(qt); q = pick; view = 'search'; page = 0; renderTabs(); load(false);
   }
@@ -1116,7 +1127,7 @@
     $('#cq').focus();
     d.querySelector('#cl').addEventListener('click', (e) => {
       const b = e.target.closest('.ci'); if (!b) return;
-      if (cc !== b.dataset.cc) setRegion(null); cc = b.dataset.cc; store.set('cc', cc); if (A && A.country) A.country(cc); closeDialog(); setView('country');
+      if (cc !== b.dataset.cc) setRegion(null); cc = b.dataset.cc; store.set('cc', cc); if (A && A.country) A.country(cc); closeDialog(); if (view === 'search') searchIn('country'); else setView('country');
     });
     const c = cacheGet('countries');
     if (!c || Date.now() - c.at > 7 * 24 * 3600e3) {

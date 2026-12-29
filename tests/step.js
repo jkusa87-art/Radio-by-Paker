@@ -13,7 +13,7 @@ const st = (n) => ({ stationuuid: 's' + n, name: 'Stacja ' + n, url: `https://x.
   const now = () => p.evaluate(() => +(window.__plays[window.__plays.length - 1].match(/(\d+)\.mp3/) || [0, 0])[1]), key = async (k) => { await p.evaluate((x) => window.Radio.key(x), k); await p.waitForTimeout(60); return now(); };
   const a = await now(), seen = []; for (let i = 0; i < 20; i++) seen.push(await key('next')); assert.deepStrictEqual(seen, Array.from({ length: 20 }, (_, i) => a + 1 + i));
   assert.ok(await p.locator('#grid .st.cur').count(), 'lista idzie za stacją'); assert.strictEqual(await key('prev'), a + 19); assert.ok(!(await p.evaluate(() => window.__plays.includes('stop'))), 'bez zatrzymywania między stacjami');
-  assert.strictEqual(await p.evaluate(() => window.__lists.line.length), 48);
+  assert.strictEqual(await p.evaluate(() => window.__lists.line.length), 64);
   // długa cisza: stacja wraca sama, a błąd po graniu nie wyłącza jej na stałe
   const n = await p.evaluate(() => window.__plays.length); await p.evaluate(() => window.Radio.onPlayer('error')); await p.waitForTimeout(2500); assert.ok(await p.evaluate((x) => window.__plays.length > x && !window.__plays.includes('stop'), n), 'ponowna próba');
   // stacja wybrana w samochodzie: program ją pokazuje, nie włącza drugi raz, a „następna” idzie po liście z samochodu
@@ -23,6 +23,11 @@ const st = (n) => ({ stationuuid: 's' + n, name: 'Stacja ' + n, url: `https://x.
   assert.strictEqual(await p.evaluate(() => window.__lists.recent[0].id), 'a1'); assert.strictEqual(await key('next'), 102); assert.strictEqual(await key('prev'), 101);
   // Wstecz zamyka ustawienia, a nie program; po wyszukiwaniu wraca do listy
   const back = () => p.evaluate(() => window.Radio.key('back'));
+  // wyszukiwanie w zakresie wybranym u góry: kraj, inny kraj albo cały świat
+  const asked = []; p.on('request', (r) => { if (/stations\/search/.test(r.url()) && /[?&]name=/.test(r.url())) asked.push(new URL(r.url()).searchParams.get('countrycode')); });
+  await p.locator('#q').fill('stacja'); await p.waitForTimeout(700); assert.ok(asked.length && asked.every((x) => x === 'PL'), 'Polska: ' + asked); assert.ok(await p.locator('#tabs [data-v="country"].on').count());
+  asked.length = 0; await p.locator('#tabs [data-v="world"]').click(); await p.waitForTimeout(400); assert.ok(asked.length && asked.every((x) => x === null), 'świat: ' + asked); assert.strictEqual(await p.locator('#q').inputValue(), 'stacja'); assert.ok(await p.locator('#tabs [data-v="world"].on').count());
+  asked.length = 0; await p.locator('#tabs [data-v="country"]').click(); await p.waitForTimeout(400); assert.ok(await p.locator('#tabs [data-v="country"].on').count()); assert.ok(asked.every((x) => x === 'PL')); assert.strictEqual(await back(), 'ok'); assert.strictEqual(await p.locator('#q').inputValue(), '');
   await p.locator('#paker-settings').click(); assert.strictEqual(await p.locator('#paker-set').count(), 1); assert.strictEqual(await back(), 'ok'); assert.strictEqual(await p.locator('#paker-set').count(), 0); assert.strictEqual(await back(), 'none');
   await p.evaluate(() => { const d = document.createElement('dialog'); d.id = 'paker-wersja'; d.addEventListener('cancel', () => d.remove()); document.body.append(d); }); assert.strictEqual(await back(), 'ok'); assert.strictEqual(await p.locator('#paker-wersja').count(), 0);
   // region: wybór zostaje zapamiętany, trafia do samochodu i pyta katalog o lokalne stacje
