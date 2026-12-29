@@ -6,4 +6,7 @@
     <string name="auto_recent">Zuletzt gehört</string>
     <string name="auto_popular">Beliebt</string>
     <string name="auto_empty">Noch leer – beliebte Sender ansehen</string>
+    <string name="cast">Streamen</string>
+    <string name="cast_on">Wiedergabe auf:</string>
+    <string name="cast_end">Streaming beenden</string>
 </resources>

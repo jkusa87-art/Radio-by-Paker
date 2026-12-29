@@ -6,4 +6,7 @@
     <string name="auto_recent">Récents</string>
     <string name="auto_popular">Populaires</string>
     <string name="auto_empty">Encore vide – voir les stations populaires</string>
+    <string name="cast">Diffusion</string>
+    <string name="cast_on">Lecture sur :</string>
+    <string name="cast_end">Arrêter la diffusion</string>
 </resources>

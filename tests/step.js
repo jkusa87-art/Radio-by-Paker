@@ -13,7 +13,7 @@ const st = (n) => ({ stationuuid: 's' + n, name: 'Stacja ' + n, url: `https://x.
   const now = () => p.evaluate(() => +(window.__plays[window.__plays.length - 1].match(/(\d+)\.mp3/) || [0, 0])[1]), key = async (k) => { await p.evaluate((x) => window.Radio.key(x), k); await p.waitForTimeout(60); return now(); };
   const a = await now(), seen = []; for (let i = 0; i < 20; i++) seen.push(await key('next')); assert.deepStrictEqual(seen, Array.from({ length: 20 }, (_, i) => a + 1 + i));
   assert.ok(await p.locator('#grid .st.cur').count(), 'lista idzie za stacją'); assert.strictEqual(await key('prev'), a + 19); assert.ok(!(await p.evaluate(() => window.__plays.includes('stop'))), 'bez zatrzymywania między stacjami');
-  assert.strictEqual(await p.evaluate(() => window.__lists.line.length), 42);
+  assert.strictEqual(await p.evaluate(() => window.__lists.line.length), 47);
   // długa cisza: stacja wraca sama, a błąd po graniu nie wyłącza jej na stałe
   const n = await p.evaluate(() => window.__plays.length); await p.evaluate(() => window.Radio.onPlayer('error')); await p.waitForTimeout(2500); assert.ok(await p.evaluate((x) => window.__plays.length > x && !window.__plays.includes('stop'), n), 'ponowna próba');
   // stacja wybrana w samochodzie: program ją pokazuje, nie włącza drugi raz, a „następna” idzie po liście z samochodu
@@ -25,6 +25,12 @@ const st = (n) => ({ stationuuid: 's' + n, name: 'Stacja ' + n, url: `https://x.
   const back = () => p.evaluate(() => window.Radio.key('back'));
   await p.locator('#paker-settings').click(); assert.strictEqual(await p.locator('#paker-set').count(), 1); assert.strictEqual(await back(), 'ok'); assert.strictEqual(await p.locator('#paker-set').count(), 0); assert.strictEqual(await back(), 'none');
   await p.evaluate(() => { const d = document.createElement('dialog'); d.id = 'paker-wersja'; d.addEventListener('cancel', () => d.remove()); document.body.append(d); }); assert.strictEqual(await back(), 'ok'); assert.strictEqual(await p.locator('#paker-wersja').count(), 0);
+  // przesyłanie na Chromecast / DLNA
+  await p.evaluate(() => { const c = window.__cast = []; Object.assign(window.PakerAndroid, { castScan: () => c.push('scan'), castPlay: (h, u, n) => c.push([h, n]), castStop: () => c.push('stop') }); });
+  await p.locator('#ct').click(); await p.evaluate(() => window.Radio.onCast(JSON.stringify({ devices: [{ host: 'x|1', name: 'Salon' }] }))); await p.locator('[data-ch]').click();
+  const heard = () => p.evaluate(() => window.__plays.filter((x) => x !== 'stop').length), playing1 = await heard(); assert.deepStrictEqual(await p.evaluate(() => window.__cast[1][0]), 'x|1'); assert.ok((await p.locator('#player .st8').textContent()).includes('Salon'));
+  await p.evaluate(() => { window.Radio.onPlayer('idle'); window.Radio.key('next'); }); await p.waitForTimeout(150); assert.strictEqual(await p.evaluate(() => window.__cast.filter(Array.isArray).length), 2); assert.strictEqual(await heard(), playing1);
+  await p.evaluate(() => window.Radio.onCast('{"ended":1}')); assert.strictEqual(await p.locator('#player .st8').count(), 0);
   // wyszukiwanie głosowe
   assert.ok(await p.locator('#qm').isVisible()); await p.locator('#qm').click(); assert.deepStrictEqual(await p.evaluate(() => window.__voice), ['pl-PL', 'Powiedz nazwę stacji']);
   await p.evaluate(() => window.Radio.onVoice('listen', '[]')); assert.strictEqual(await p.locator('#q').getAttribute('placeholder'), 'Słucham…');

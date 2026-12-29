@@ -68,6 +68,11 @@ internal object Catalog {
     }
     /** Stacje dodane na prośbę słuchaczy (jak EXTRA w core.js). */
     private val EXTRA get() = listOf(JSONObject().put("id", "p-wama").put("name", "Radio WaMa").put("url", "https://stream.radio7.pl:8002/wama.mp3").put("logo", "https://radiowama.pl/assets/radio-wama-logo.png").put("cc", "PL"),
-        JSONObject().put("id", "p-dewuradio").put("name", "Dewuradio").put("url", "https://stream4.nadaje.com:10185/radio").put("logo", "https://dewuradio.pl/wp-content/uploads/2024/12/cropped-dr1-270x270.jpg").put("cc", "PL"))
+        JSONObject().put("id", "p-dewuradio").put("name", "Dewuradio").put("url", "https://stream4.nadaje.com:10185/radio").put("logo", "https://dewuradio.pl/wp-content/uploads/2024/12/cropped-dr1-270x270.jpg").put("cc", "PL"),
+        JSONObject().put("id", "p-red7").put("name", "Radio Red7").put("url", "https://s.red7.pl/stream256").put("logo", "https://red7.pl/img/R7.webp").put("cc", "PL"),
+        JSONObject().put("id", "p-red7-vibe").put("name", "Red7 Vibe").put("url", "https://s.red7.pl/edm256").put("logo", "https://red7.pl/img/R7.webp").put("cc", "PL"),
+        JSONObject().put("id", "p-red7-disco").put("name", "Red7 Disco").put("url", "https://s.red7.pl/disco256").put("logo", "https://red7.pl/img/R7.webp").put("cc", "PL"),
+        JSONObject().put("id", "p-red7-rap").put("name", "Red7 Rap i Hip-Hop").put("url", "https://s.red7.pl/rap256").put("logo", "https://red7.pl/img/R7.webp").put("cc", "PL"),
+        JSONObject().put("id", "p-red7-club").put("name", "Red7 Club Nights").put("url", "https://s.red7.pl/mixes256").put("logo", "https://red7.pl/img/R7.webp").put("cc", "PL"))
     fun byId(id: String, ok: (String) -> Boolean): JSONObject? = stations(get("/json/stations/byuuid?uuids=" + enc(id)), ok).firstOrNull()
 }

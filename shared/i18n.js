@@ -2137,6 +2137,36 @@
 "На этом устройстве нет распознавания речи.",
 "Bu cihazda konuşma tanıma yok.",
 "此设备不支持语音识别。"
+],
+"Szukam urządzeń Chromecast i DLNA…": [
+"Looking for Chromecast and DLNA devices…",
+"Suche nach Chromecast- und DLNA-Geräten …",
+"Recherche d’appareils Chromecast et DLNA…",
+"Buscando dispositivos Chromecast y DLNA…",
+"Ricerca di dispositivi Chromecast e DLNA…",
+"A procurar dispositivos Chromecast e DLNA…",
+"Chromecast- en DLNA-apparaten zoeken…",
+"Hledám zařízení Chromecast a DLNA…",
+"Hľadám zariadenia Chromecast a DLNA…",
+"Пошук пристроїв Chromecast і DLNA…",
+"Поиск устройств Chromecast и DLNA…",
+"Chromecast ve DLNA cihazları aranıyor…",
+"正在搜索 Chromecast 和 DLNA 设备…"
+],
+"Telefon lub komputer i głośnik muszą być w tej samej sieci Wi-Fi.": [
+"Your phone or computer and the speaker must be on the same Wi-Fi network.",
+"Telefon oder Computer und Lautsprecher müssen im selben WLAN sein.",
+"Le téléphone ou l’ordinateur et l’enceinte doivent être sur le même réseau Wi-Fi.",
+"El teléfono u ordenador y el altavoz deben estar en la misma red Wi-Fi.",
+"Il telefono o il computer e l’altoparlante devono essere sulla stessa rete Wi-Fi.",
+"O telemóvel ou computador e a coluna têm de estar na mesma rede Wi-Fi.",
+"Je telefoon of computer en de luidspreker moeten op hetzelfde wifi-netwerk zitten.",
+"Telefon nebo počítač a reproduktor musí být ve stejné síti Wi-Fi.",
+"Telefón alebo počítač a reproduktor musia byť v rovnakej sieti Wi-Fi.",
+"Телефон або комп’ютер і колонка мають бути в одній мережі Wi-Fi.",
+"Телефон или компьютер и колонка должны быть в одной сети Wi-Fi.",
+"Telefon veya bilgisayar ile hoparlör aynı Wi-Fi ağında olmalıdır.",
+"手机或电脑与音箱必须连接同一 Wi-Fi 网络。"
 ]
 };
   function pick(saved, system) {

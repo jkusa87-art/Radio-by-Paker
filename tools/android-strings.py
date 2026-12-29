@@ -10,6 +10,9 @@ S = {
  'auto_recent': ['Recent', 'Ostatnio słuchane', 'Zuletzt gehört', 'Récents', 'Recientes', 'Recenti', 'Recentes', 'Recent', 'Poslední', 'Posledné', 'Останні', 'Недавние', 'Son dinlenenler', '最近'],
  'auto_popular': ['Popular','Popularne','Beliebt','Populaires','Populares','Popolari','Populares','Populair','Populární','Populárne','Популярні','Популярные','Popüler','热门'],
  'auto_empty': ['Nothing here yet – see popular stations','Jeszcze pusto – zobacz popularne stacje','Noch leer – beliebte Sender ansehen','Encore vide – voir les stations populaires','Aún vacío: ver emisoras populares','Ancora vuoto: vedi le stazioni popolari','Ainda vazio – ver estações populares','Nog leeg – bekijk populaire zenders','Zatím prázdné – zobrazit populární stanice','Zatiaľ prázdne – zobraziť populárne stanice','Поки порожньо – переглянути популярні станції','Пока пусто – посмотреть популярные станции','Henüz boş – popüler istasyonlara bakın','暂无内容 – 查看热门电台'],
+ 'cast': ['Casting', 'Przesyłanie', 'Streamen', 'Diffusion', 'Transmitir', 'Trasmissione', 'Transmissão', 'Casten', 'Přenos', 'Prenos', 'Трансляція', 'Трансляция', 'Yayınlama', '投放'],
+ 'cast_on': ['Playing on:', 'Odtwarzanie na:', 'Wiedergabe auf:', 'Lecture sur :', 'Reproduciendo en:', 'In riproduzione su:', 'A reproduzir em:', 'Speelt af op:', 'Přehrává se na:', 'Prehráva sa na:', 'Грає на:', 'Играет на:', 'Çalınan cihaz:', '正在播放于：'],
+ 'cast_end': ['Stop casting', 'Zakończ przesyłanie', 'Streaming beenden', 'Arrêter la diffusion', 'Detener transmisión', 'Interrompi trasmissione', 'Parar transmissão', 'Casten stoppen', 'Ukončit přenos', 'Ukončiť prenos', 'Зупинити трансляцію', 'Остановить трансляцию', 'Yayını durdur', '停止投放'],
 }
 def esc(s): return s.replace('&','&amp;').replace('<','&lt;').replace("'", "\\'").replace('"','\\"')
 for i, l in enumerate(L):

@@ -254,7 +254,7 @@
     }
     url = candidate;
     if (desktop && D.streamStart && !D.streamStart(url, allowHttp)) { stop(); return; }
-    if (castTo) { stopAudio(); D.castPlay(castTo.host, url, cur.name, cur.logo || '', cur.codec || ''); D.castVolume(castTo.host, volume); playing = true; buffering = false; renderPlayer(); markPlaying(); }
+    if (castTo) { castAt = Date.now(); hush(); K.play(castTo.host, url, cur); playing = true; buffering = false; renderPlayer(); markPlaying(); }
     else if (android) { A.play(url, cur.name, cur.logo || '', JSON.stringify(cur)); A.setVolume(volume); }
     else {
       stopAudio();
@@ -295,7 +295,7 @@
     active = false; playSeq++; calm();
     if (desktop && D.streamStop) D.streamStop();
     tsSeq++; tsPaused = 0; tsBehind = 0; if (desktop && D.tsStop) D.tsStop();
-    if (castTo) D.castStop(castTo.host);
+    if (castTo) K.stop(castTo.host);
     if (android) A.stop(); else stopAudio();
     playing = false; buffering = false; nowTitle = ''; stopTitle(); renderPlayer(); markPlaying();
   }
@@ -306,7 +306,7 @@
   }
   function setVolume(v) {
     volume = Math.max(0, Math.min(1, v)); store.set('volume', volume);
-    if (castTo) D.castVolume(castTo.host, volume);
+    if (castTo) K.volume(castTo.host, volume);
     if (android) A.setVolume(volume); else if (audio) audio.volume = volume;
   }
   function step(d) {
@@ -362,6 +362,7 @@
   /* zdarzenia z Androida */
   window.Radio = {
     onPlayer(state) {
+      if (castTo) { if (state !== 'playing' || Date.now() - castAt < 4000) return; K.stop(castTo.host); castTo = null; } // gra urządzenie; gdy ktoś włączy radio w telefonie lub samochodzie, przesyłanie się kończy
       if (state === 'playing') { active = true; okNow(); }
       else if (state === 'buffering') { if (heard) { weak = true; playing = false; lost(); } buffering = true; }
       else if (state === 'reconnect') { active = true; weak = true; playing = false; buffering = true; lost(); }
@@ -436,6 +437,7 @@
     globe: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/></svg>',
     pin: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>',
     tag: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg>',
+    cast: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-5M3 12a8 8 0 0 1 8 8M3 16a4 4 0 0 1 4 4M3 20h.01"/></svg>',
     mic: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>',
     search: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>',
     x: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
@@ -727,7 +729,7 @@
     const p = $('#player');
     if (!cur) { p.innerHTML = `<div class="idle">${ICO.play}<span>${T('Wybierz stację, aby słuchać.')}</span></div><div class="side"><button type="button" id="tl" class="ic" title="${esc(T('Narzędzia'))}">${ICO.tune}</button></div>`; $('#tl').onclick = toolsDlg; return; }
     const fav = favSet().has(cur.id);
-    const state = buffering && !playing ? T(weak ? 'Słaby zasięg, łączę ponownie…' : 'Łączenie…') : playing ? (nowTitle ? (titleAt && Date.now() - titleAt > 90000 ? T('Ostatni znany tytuł') : T('Teraz gra')) : T('Na żywo')) : '';
+    const state = buffering && !playing ? T(weak ? 'Słaby zasięg, łączę ponownie…' : 'Łączenie…') : castTo && playing ? T('Odtwarzanie na:') + ' ' + castTo.name : playing ? (nowTitle ? (titleAt && Date.now() - titleAt > 90000 ? T('Ostatni znany tytuł') : T('Teraz gra')) : T('Na żywo')) : '';
     p.innerHTML = `
       ${logo(cur, 'big')}
       <div class="now"><b>${esc(cur.name)}</b><span class="np${nowTitle ? ' t' : ''}">${state ? `<i class="st8${playing ? ' on' : ''}">${esc(state)}</i>` : ''}${esc(nowTitle || sub(cur))}</span></div>
@@ -737,12 +739,13 @@
         <button type="button" id="next" class="ic" title="${esc(T('Następna stacja'))}">${ICO.next}</button>
       </div>
       <div class="side">
+        ${K ? `<button type="button" id="ct" class="ic${castTo ? ' on' : ''}" title="${esc(castTo ? T('Odtwarzanie na:') + ' ' + castTo.name : T('Prześlij na urządzenie'))}">${ICO.cast}</button>` : ''}
         <button type="button" id="tl" class="ic${sleepAt ? ' on' : ''}" title="${esc(T('Narzędzia'))}">${ICO.tune}</button>
         ${nowTitle ? `<button type="button" id="cp" class="ic" title="${esc(T('Kopiuj tytuł'))}">${ICO.copy}</button>` : ''}
         <button type="button" id="pf" class="ic fav${fav ? ' on' : ''}" title="${esc(fav ? T('Usuń z ulubionych') : T('Dodaj do ulubionych'))}">${ICO.star}</button>
         <span class="vol"><button type="button" id="mute" class="ic" title="${esc(T('Głośność'))}">${volume > 0 ? ICO.vol : ICO.mute}</button><input id="vl" type="range" min="0" max="100" value="${Math.round(volume * 100)}" aria-label="${esc(T('Głośność'))}"></span>
       </div>`;
-    $('#tl').onclick = toolsDlg;
+    $('#tl').onclick = toolsDlg; if (K) $('#ct').onclick = castDlg;
     $('#pl').onclick = toggle;
     $('#prev').onclick = () => step(-1);
     $('#next').onclick = () => step(1);
@@ -885,25 +888,38 @@
     if (actx.state === 'suspended') actx.resume();
   }
   /* Chromecast (komputer) i przesyłanie z przeglądarki (Chrome: Chromecast, Safari: AirPlay) */
-  let castTo = null, castDevs = [];
+  let castTo = null, castDevs = [], castAt = 0; // castAt: telefon jeszcze przez chwilę zgłasza dźwięk, który właśnie wyłączamy
+  /* Komputer: Chromecast; Android: Chromecast i DLNA. Na telefonie głośność urządzenia zostaje taka, jaka była, dopóki ktoś jej nie zmieni. */
+  const K = desktop && D.castScan ? { scan: () => D.castScan(), play: (h, u, s) => { D.castPlay(h, u, s.name, s.logo || '', s.codec || ''); D.castVolume(h, volume); }, stop: (h) => D.castStop(h), volume: (h, v) => D.castVolume(h, v) }
+    : android && A.castScan ? { scan: () => A.castScan(), play: (h, u, s) => A.castPlay(h, u, s.name, s.logo || '', s.codec || '', JSON.stringify(s)), stop: () => A.castStop(), volume: (h, v) => A.castVolume(v) } : null;
+  function hush() { if (android) A.stop(); else stopAudio(); }
   const webCast = web && audio && ((audio.remote && audio.remote.prompt) || audio.webkitShowPlaybackTargetPicker);
-  if (desktop && D.onCast) D.onCast((o) => {
+  function onCast(o) {
     if (o.devices) castDevs = o.devices;
-    if (o.error && castTo) { castTo = null; toast(T('Nie udało się przesłać.')); }
+    if ((o.error || o.ended) && castTo) { castTo = null; active = false; playing = false; buffering = false; if (o.error) toast(T('Nie udało się przesłać.')); renderPlayer(); markPlaying(); if ($('#cl') && !$('#dlg').hidden) castDlg(); }
     const cl = $('#cl'); if (cl && !$('#dlg').hidden) drawCast(cl);
-  });
+  }
+  if (desktop && D.onCast) D.onCast(onCast);
+  window.Radio.onCast = (json) => { try { onCast(JSON.parse(json)); } catch (e) { /* brak */ } };
+  function castDlg() {
+    openDialog(T('Przesyłanie'), `<div class="tools"><div class="row" id="cl"></div>
+      ${castTo ? `<p class="mut">${T('Odtwarzanie na:')} <b>${esc(castTo.name)}</b></p><div class="row"><button type="button" class="btn s off" id="cx">${T('Zakończ przesyłanie')}</button></div>` : ''}
+      <p class="mut">${T('Telefon lub komputer i głośnik muszą być w tej samej sieci Wi-Fi.')}</p></div>`);
+    drawCast($('#cl')); K.scan();
+    const cx = $('#cx'); if (cx) cx.onclick = () => { stopCast(); closeDialog(); };
+  }
   function drawCast(el) {
-    el.innerHTML = castDevs.length ? castDevs.map((d) => `<button type="button" class="btn s${castTo && castTo.host === d.host ? '' : ' off'}" data-ch="${esc(d.host)}">${esc(d.name)}</button>`).join('') : `<span class="mut">${T('Szukam urządzeń Chromecast…')}</span>`;
+    el.innerHTML = castDevs.length ? castDevs.map((d) => `<button type="button" class="btn s${castTo && castTo.host === d.host ? '' : ' off'}" data-ch="${esc(d.host)}">${esc(d.name)}</button>`).join('') : `<span class="mut">${T(android ? 'Szukam urządzeń Chromecast i DLNA…' : 'Szukam urządzeń Chromecast…')}</span>`;
     el.querySelectorAll('[data-ch]').forEach((b) => { b.onclick = () => { const d = castDevs.find((x) => x.host === b.dataset.ch); if (d) startCast(d); }; });
   }
   function startCast(d) {
     castTo = { host: d.host, name: d.name };
-    if (cur) { stopAudio(); playing = true; buffering = false; start(cur.url); }
-    toolsDlg();
+    if (cur) { hush(); playing = true; buffering = false; start(cur.url); }
+    closeDialog(); renderPlayer(); toast(T('Odtwarzanie na:') + ' ' + d.name);
   }
   function stopCast() {
     if (!castTo) return;
-    D.castStop(castTo.host); castTo = null; playing = false; renderPlayer(); markPlaying();
+    K.stop(castTo.host); castTo = null; active = false; playing = false; renderPlayer(); markPlaying();
   }
   let recSt = { on: false, file: '', bytes: 0 };
   if (desktop && D.onRec) D.onRec((o) => { recSt = Object.assign({ on: false, file: '', bytes: 0 }, o); if (o && o.error) toast(T(o.error === 2 ? 'Tej stacji (HLS) nie można nagrywać.' : 'Nie udało się rozpocząć nagrywania.')); if (!$('#dlg').hidden && $('#rc')) toolsDlg(); });
@@ -918,9 +934,7 @@
       <h4>${T('Budzik')}</h4>
       <div class="row"><input id="al" type="time" value="${alarm ? String(alarm.h).padStart(2, '0') + ':' + String(alarm.m).padStart(2, '0') : '07:00'}"><button type="button" class="btn s" id="as">${T('Ustaw budzik')}</button>${alarm ? `<button type="button" class="btn s off" id="ax">${T('Wyłącz budzik')}</button>` : ''}</div>
       <p class="mut">${alarm ? `${T('Budzik gra stację:')} ${esc(alarm.st.name)}` : T('Budzik włączy aktualną stację codziennie o wybranej godzinie.')}</p>
-      ${desktop && D.castScan ? `<h4>${T('Przesyłanie')}</h4>
-      <div class="row" id="cl"></div>
-      ${castTo ? `<div class="row"><button type="button" class="btn s off" id="cx">${T('Zakończ przesyłanie')}</button></div><p class="mut">${T('Odtwarzanie na:')} ${esc(castTo.name)}</p>` : ''}` : ''}
+      ${K ? `<h4>${T('Przesyłanie')}</h4><div class="row"><button type="button" class="btn s" id="ct2">${T('Prześlij na urządzenie')}</button></div>` : ''}
       ${webCast ? `<h4>${T('Przesyłanie')}</h4><div class="row"><button type="button" class="btn s" id="wc">${T('Prześlij na urządzenie')}</button></div>` : ''}
       ${desktop || android ? `<h4>${T('Dźwięk')}</h4>
       <div class="row"><select id="se">${[['flat', 'Płaski'], ['bass', 'Bas'], ['voice', 'Wokal'], ['bright', 'Jasny']].map((e) => `<option value="${e[0]}"${snd.eq === e[0] ? ' selected' : ''}>${T(e[1])}</option>`).join('')}</select><label class="chk"><input type="checkbox" id="sn"${snd.norm ? ' checked' : ''}> ${T('Wyrównaj głośność')}</label></div>` : ''}
@@ -955,8 +969,7 @@
     const se = $('#se'); if (se) { const ap = () => { const was = snd.eq !== 'flat' || snd.norm; snd = { eq: se.value, norm: $('#sn').checked }; store.set('snd', snd); applySound(); }; se.onchange = ap; $('#sn').onchange = ap; }
     const tc = $('#tsc'); if (tc) tc.onchange = () => { tsOn = tc.checked; store.set('ts', tsOn); if (!tsOn && D.tsStop) D.tsStop(); if (cur && (playing || buffering)) start(cur.url); toolsDlg(); };
     document.querySelectorAll('[data-tb]').forEach((b) => { b.onclick = () => { const n = +b.dataset.tb; tsSeek(n === 0 ? 0 : tsBehind + n); }; });
-    const cl = $('#cl'); if (cl) { drawCast(cl); D.castScan(); }
-    const cx = $('#cx'); if (cx) cx.onclick = () => { stopCast(); toolsDlg(); };
+    const ct2 = $('#ct2'); if (ct2) ct2.onclick = castDlg;
     const wc = $('#wc'); if (wc) wc.onclick = () => { try { if (audio.remote && audio.remote.prompt) audio.remote.prompt().catch(() => toast(T('Nie udało się przesłać.'))); else audio.webkitShowPlaybackTargetPicker(); } catch (e) { toast(T('Nie udało się przesłać.')); } };
     const rc = $('#rc'); if (rc) rc.onclick = () => { if (recSt.on) D.recStop(); else D.recStart(cur.url, cur.name); };
     const rf = $('#rf'); if (rf) rf.onclick = () => D.showFile(recSt.file);
@@ -1156,7 +1169,8 @@
   /* ====================== start ====================== */
   if (android && A.current) {
     /* program wznowiony, a radio gra dalej w tle */
-    try { const st = JSON.parse(A.current() || 'null'); if (st && st.station) { cur = full(st.station); playing = !!st.playing; active = playing; nowTitle = C.tidyTitle(st.title || ''); } } catch (e) { /* brak */ }
+    try { const on = JSON.parse((A.castState && A.castState()) || 'null'); if (on && on.host) castTo = on; } catch (e) { /* brak */ }
+    try { const st = JSON.parse(A.current() || 'null'); if (st && st.station) { cur = full(st.station); playing = !!st.playing || !!castTo; active = playing; nowTitle = C.tidyTitle(st.title || ''); } } catch (e) { /* brak */ }
   }
   /* Android (też radio w samochodzie) i komputer: po uruchomieniu wznów ostatnią stację, jeśli nic jeszcze nie gra */
   const resumeLast = (desktop || android) && !playing && (desktop || store.get('welcomed', false)) && (cur || recent[0]);

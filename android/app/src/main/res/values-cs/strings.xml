@@ -6,4 +6,7 @@
     <string name="auto_recent">Poslední</string>
     <string name="auto_popular">Populární</string>
     <string name="auto_empty">Zatím prázdné – zobrazit populární stanice</string>
+    <string name="cast">Přenos</string>
+    <string name="cast_on">Přehrává se na:</string>
+    <string name="cast_end">Ukončit přenos</string>
 </resources>

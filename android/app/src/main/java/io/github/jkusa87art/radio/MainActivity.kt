@@ -115,6 +115,7 @@ class MainActivity : Activity() {
             stationName = try { JSONObject(st).optString("name") } catch (e: Exception) { "" }
             web.evaluateJavascript("window.Radio&&Radio.onStation&&Radio.onStation(${JSONObject.quote(st)},${JSONObject.quote(line)})", null)
         } }
+        Caster.onEvent = { o -> js("window.Radio&&Radio.onCast&&Radio.onCast(${JSONObject.quote(o.toString())})") }
         web.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? = loader.shouldInterceptRequest(request.url)
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
@@ -268,7 +269,7 @@ class MainActivity : Activity() {
     private fun silence() = withController { c -> c.stop(); c.clearMediaItems() }
 
     override fun onDestroy() {
-        PlaybackService.onStep = null; PlaybackService.onStation = null
+        PlaybackService.onStep = null; PlaybackService.onStation = null; Caster.onEvent = null
         ear?.destroy(); ear = null; if (voiceVolume >= 0) { controller?.volume = voiceVolume; voiceVolume = -1f }
         pending.clear(); sleepHandler.removeCallbacksAndMessages(null)
         eqFx?.release(); loudFx?.release()
@@ -286,6 +287,8 @@ class MainActivity : Activity() {
             }
             return true
         }
+        // w czasie przesyłania przyciski głośności działają na głośnik lub telewizor
+        if (Caster.target != null && (event.keyCode == KeyEvent.KEYCODE_VOLUME_UP || event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN)) { if (event.action == KeyEvent.ACTION_DOWN) Caster.nudge(if (event.keyCode == KeyEvent.KEYCODE_VOLUME_UP) 0.05f else -0.05f); return true }
         // przycisk szukania na pilocie albo klawiaturze
         if (event.keyCode == KeyEvent.KEYCODE_SEARCH) { if (event.action == KeyEvent.ACTION_UP) js("window.Radio&&Radio.voice&&Radio.voice()"); return true }
         if (event.action == KeyEvent.ACTION_UP) {
@@ -314,6 +317,15 @@ class MainActivity : Activity() {
         @JavascriptInterface fun canVoice(): Boolean = try { voiceWindow() || android.speech.SpeechRecognizer.isRecognitionAvailable(this@MainActivity) } catch (e: Exception) { false }
         /** Rozpoznawanie mowy (drugie wywołanie je przerywa); wynik wraca do Radio.onVoice. */
         @JavascriptInterface fun voice(lang: String, prompt: String) { runOnUiThread { voiceArgs = arrayOf(lang, prompt); voiceStart() } }
+        /* Przesyłanie na Chromecast i DLNA; odpowiedzi wracają do Radio.onCast. */
+        @JavascriptInterface fun castScan() { Caster.scan(this@MainActivity) }
+        @JavascriptInterface fun castPlay(id: String, url: String, name: String, logo: String, codec: String, json: String) {
+            if (json.length <= 65536) PlaybackService.stationJson = json
+            stationName = name; runOnUiThread { askNotifications(); Caster.play(this@MainActivity, id, url, name, logo, codec) }
+        }
+        @JavascriptInterface fun castStop() { runOnUiThread { Caster.stop(this@MainActivity) } }
+        @JavascriptInterface fun castVolume(v: Float) { if (v.isFinite()) Caster.volume(v) }
+        @JavascriptInterface fun castState(): String = Caster.state()
         @JavascriptInterface fun setLang(code: String) {
             val cfg = Configuration(resources.configuration); cfg.setLocale(Locale.forLanguageTag(code)); texts = createConfigurationContext(cfg)
         }

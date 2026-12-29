@@ -6,4 +6,7 @@
     <string name="auto_recent">Recent</string>
     <string name="auto_popular">Populair</string>
     <string name="auto_empty">Nog leeg – bekijk populaire zenders</string>
+    <string name="cast">Casten</string>
+    <string name="cast_on">Speelt af op:</string>
+    <string name="cast_end">Casten stoppen</string>
 </resources>

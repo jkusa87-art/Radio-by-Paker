@@ -6,4 +6,7 @@
     <string name="auto_recent">Останні</string>
     <string name="auto_popular">Популярні</string>
     <string name="auto_empty">Поки порожньо – переглянути популярні станції</string>
+    <string name="cast">Трансляція</string>
+    <string name="cast_on">Грає на:</string>
+    <string name="cast_end">Зупинити трансляцію</string>
 </resources>

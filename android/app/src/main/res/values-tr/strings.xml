@@ -6,4 +6,7 @@
     <string name="auto_recent">Son dinlenenler</string>
     <string name="auto_popular">Popüler</string>
     <string name="auto_empty">Henüz boş – popüler istasyonlara bakın</string>
+    <string name="cast">Yayınlama</string>
+    <string name="cast_on">Çalınan cihaz:</string>
+    <string name="cast_end">Yayını durdur</string>
 </resources>
