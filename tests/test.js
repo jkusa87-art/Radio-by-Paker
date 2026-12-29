@@ -73,4 +73,15 @@ const at = (name, o) => { const p = C.place(Object.assign({ name, cc: 'PL', tags
 assert.strictEqual(at('ESKA POZNAŃ '), 'Poznań'); assert.strictEqual(at('Radio Afera', { state: 'Wielkopolskie' }), 'Poznań'); assert.strictEqual(at('Eska', { home: 'https://www.eska.pl/zielona-gora/' }), 'Zielona Góra'); assert.strictEqual(at('Radio Warsaw'), 'Warszawa');
 assert.strictEqual(at('RMF FM'), null); assert.strictEqual(at('Radio Police'), null); assert.strictEqual(at('Radio Mors', { lat: 51.9194, lng: 19.1451 }), null); assert.strictEqual(at('X', { lat: 50, lng: 20 }), '50,20'); assert.strictEqual(at('Bayern 1', { cc: 'DE', state: 'Munich' }), 'München'); assert.strictEqual(at('Радио Москва', { cc: 'RU' }), 'Moscow'); assert.strictEqual(at('Radio Poznań', { cc: 'XX' }), null);
 assert.strictEqual(C.countriesIn([49, 14, 55, 24], 6)[0], 'PL');
+/* Loga: marka, gdy katalog nie ma swojego; potem ikona strony stacji; ta sama lista w Catalog.kt */
+{
+  const b = (name, cc = 'PL') => (C.brandLogo({ name, cc }).match(/^https:\/\/([^/]+)/) || [])[1] || '';
+  for (const [n, h] of [['Radio ZET', 'gfx.radiozet.pl'], [' Radio ZET Chilli ', 'gfx-player.chillizet.pl'], ['radio złote przeboje', 'gfx.zloteprzeboje.pl'], ['Zloteprzeboje', 'gfx.zloteprzeboje.pl'], ['Radio Nowy Świat', 'nowyswiat.online'], ['357', 'radio357.pl'], ['RMF Classic', 'www.rmfon.pl'], ['Radio RMF MAXX Warszawa', 'www.rmfmaxx.pl'], ['RMF MAXXX Szczecin', 'www.rmfmaxx.pl'], ['Radio RMF24.pl', 'www.rmf24.pl'], ['rmf', 'www.rmf.fm'], ['ESKA ROCK', 'cdn.radios.smcloud.net'], ['Radio Eska 2 Kultowe Polskie', 'player2.eska.pl'], ['ESKA POZNAŃ ', 'www.eska.pl'], ['PR TRÓJKA', 'static2.mytuner.mobi'], ['Polskie Radio 24', 'www.polskieradio.pl'], ['Polskie Radio Program 2', 'www.polskieradio.pl'], ['JEDYNKA ', 'www.polskieradio.pl'], ['Melo Radio Śląsk (Katowice)', 'gfx.meloradio.pl'],
+    ['Polskie Radio Poznań', ''], ['Radio Afera', ''], ['Radio Pluszak', ''], ['Radio Zetor', '']]) assert.strictEqual(b(n), h, n);
+  assert.strictEqual(b('Radio Plus', 'FR'), '');
+  const l = C.logos({ name: 'Radio Afera', cc: 'PL', logo: 'http://x/a.png', home: 'http://www.afera.com.pl/x' }).map((x) => x[0]); assert.deepStrictEqual(l, ['http://x/a.png', 'https://www.afera.com.pl/apple-touch-icon.png', 'https://www.afera.com.pl/favicon.ico']);
+  assert.deepStrictEqual(C.logos({ name: 'X', cc: 'PL', logo: 'http://x/a.png', home: 'https://www.facebook.com/x' }, true), []);
+  const src = (f) => require('fs').readFileSync(require('path').join(__dirname, '..', f), 'utf8'), js = [...src('shared/core.js').matchAll(/^    \['(.*)', '(https:.*)'\],$/gm)].map((m) => m[1] + m[2]), kt = [...src('android/app/src/main/java/io/github/jkusa87art/radio/Catalog.kt').matchAll(/^        \"{3}(.*)\"{3} to "(https:.*)",$/gm)].map((m) => m[1].replace(/\$\{'\$'\}/g, '$') + m[2]);
+  assert.ok(js.length > 20); assert.deepStrictEqual(kt, js);
+}
 console.log('testy OK');

@@ -1,6 +1,5 @@
-## radio 1.9.48
+## radio 1.9.49
 
-- Mapa pokazuje dużo więcej stacji: leżą w swoich miastach także wtedy, gdy katalog nie podaje położenia (np. „Eska Poznań” w Poznaniu). Im większa kropka, tym więcej stacji w mieście, a kliknięcie pokazuje ich listę.
-- Nowa stacja: Radio Meteor UAM z Poznania.
+- Dużo więcej stacji ma swoje logo zamiast liter: gdy katalog nie podaje obrazka albo link nie działa, program bierze logo sieci (m.in. Radio ZET, Złote Przeboje, Nowy Świat, RMF, ESKA, Polskie Radio) albo ikonę ze strony stacji. Litery zostają tylko tam, gdzie żadnego obrazka nie ma.
 
-The map shows many more stations: they are placed in their cities even when the directory gives no position. A bigger dot means more stations in the city; click it to see the list. New station: Radio Meteor UAM from Poznań.
+Many more stations show a logo instead of letters: when the directory has no working picture, the program uses the network’s logo or the icon from the station’s own website.

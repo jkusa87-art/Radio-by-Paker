@@ -40,10 +40,39 @@ internal object Catalog {
             val id = s.optString("stationuuid"); val name = s.optString("name").replace(Regex("\\s+"), " ").trim()
             val url = s.optString("url_resolved").trim().ifEmpty { s.optString("url").trim() }
             if (id.isEmpty() || name.isEmpty() || !ok(url) || !seen.add(name.lowercase(Locale.ROOT) + "|" + url.substringAfter("://").trimEnd('/').lowercase(Locale.ROOT))) continue
-            out.add(JSONObject().put("id", id).put("name", name).put("url", url).put("logo", s.optString("favicon").trim()).put("cc", s.optString("countrycode").uppercase(Locale.ROOT)).put("state", s.optString("state").trim().take(60)).put("tags", s.optString("tags").take(200)).put("clicks", s.optInt("clickcount")))
+            out.add(JSONObject().put("id", id).put("name", name).put("url", url).put("logo", s.optString("favicon").trim().ifEmpty { brandLogo(name, s.optString("countrycode")) }).put("cc", s.optString("countrycode").uppercase(Locale.ROOT)).put("state", s.optString("state").trim().take(60)).put("tags", s.optString("tags").take(200)).put("clicks", s.optInt("clickcount")))
         }
         return out
     }
+    /** Loga polskich sieci, gdy katalog nie podał logo. Ta sama lista co BRANDS w core.js. */
+    private val BRANDS = listOf(
+        """ chilli ?zet | zet chilli | chillizet """ to "https://gfx-player.chillizet.pl/design/player_chillizet/images/favicon/apple-touch-icon.png",
+        """ anty ?radio """ to "https://gfx.antyradio.pl/design/antyradio/src/images/favicon/favicon_180x180.png",
+        """ melo ?radio """ to "https://gfx.meloradio.pl/extension/meloradio/design/standard/images/favicon/apple-touch-icon.png",
+        """ zlote ?prze?boje """ to "https://gfx.zloteprzeboje.pl/extension/zloteprzeboje/design/standard/images/favicon/apple-touch-icon.png",
+        """ radio pogoda """ to "https://gfx.radiopogoda.pl/extension/radiopogoda/design/standard/images/favicon/apple-touch-icon.png",
+        """ radio nowy swiat """ to "https://nowyswiat.online/assets/favicons/android-icon-192x192.png",
+        """^ (radio )?357 """ to "https://radio357.pl/wp-content/uploads/2022/04/c5399c0d-1b8e-43d5-b23b-e5cef1857856.png",
+        """ rmf ?24 """ to "https://www.rmf24.pl/i/2022/favicon/apple-icon-120x120.png",
+        """ rmf ?maxx* """ to "https://www.rmfmaxx.pl/assets-22/images/favicons/apple-touch-icon.png",
+        """ rmf fm |^ (radio )?rmf ${'$'}""" to "https://www.rmf.fm/assets/images/favicon/apple-icon-120x120.png?3",
+        """ rmf """ to "https://www.rmfon.pl/assets/images/favicon/apple-touch-icon.png",
+        """ radio zet |^ zet """ to "https://gfx.radiozet.pl/extension/radiozet/design/standard/images/favicon/apple-touch-icon.png",
+        """ vox fm | radio vox """ to "https://www.voxfm.pl/apple-touch-icon.png",
+        """ eska rock """ to "https://cdn.radios.smcloud.net/t/radios/ESKA_ROCK500_rp-ew5e-TH25-89A9_500x500.jpg",
+        """ eska ?2 """ to "https://player2.eska.pl/apple-touch-icon.png",
+        """ eska """ to "https://www.eska.pl/apple-touch-icon.png",
+        """ tok ?fm """ to "https://static.tokfm.pl/prodstatic360/img/logo_tokfm_fb.png",
+        """ (polskie radio|pr|radio) (program )?(trojka|3|iii) """ to "https://static2.mytuner.mobi/media/tvos_radios/260/polskie-radio-program-iii-pr3-trojka.00c2edf5.png",
+        """ polskie radio (${'$'}|program |[1-4] |24 |jedynka |dwojka |czworka |chopin |kierowcow )| polskiego radia |^ (radio |pr )?(jedynka|dwojka|czworka|kierowcow) """ to "https://www.polskieradio.pl/favicon.ico",
+        """ radio maryja """ to "https://www.radiomaryja.pl/wp-content/uploads/2021/08/radio-logo.jpg",
+        """ radio plus """ to "https://www.radioplus.pl/apple-touch-icon.png",
+        """^ rock radio """ to "https://covers.tuba.pl/tuba3/_js/player_2020/assets/img/brands/rr/logo-rr.svg",
+        """^ radio gdansk """ to "https://radiogdansk.pl/wp-content/uploads/2020/12/radio-gdansk-logo.svg",
+        """ disco party """ to "https://discoparty.pl/wp-content/uploads/2023/01/cropped-logotyp-180x180.png",
+        """^ (radio )?italo4you """ to "https://cdn-radiotime-logos.tunein.com/s98663q.png",
+    ).map { Regex(it.first) to it.second }
+    internal fun brandLogo(name: String, cc: String): String { if (cc.isNotEmpty() && !cc.equals("PL", true)) return ""; val n = fold(name); return BRANDS.firstOrNull { it.first.containsMatchIn(n) }?.second ?: "" }
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
     private const val TOP = "/json/stations/search?hidebroken=true&order=clickcount&reverse=true"
 
