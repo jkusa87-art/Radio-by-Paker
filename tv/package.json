@@ -1,0 +1,15 @@
+{
+  "name": "radio-by-paker-tv",
+  "private": true,
+  "scripts": {
+    "build": "node build.js"
+  },
+  "devDependencies": {
+    "@webos-tools/cli": "3.2.6",
+    "abortcontroller-polyfill": "1.7.8",
+    "acorn": "8.19.2",
+    "core-js-bundle": "3.44.0",
+    "esbuild": "0.28.2",
+    "regexpu-core": "6.6.0"
+  }
+}

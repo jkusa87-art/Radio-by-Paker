@@ -4,7 +4,8 @@
   'use strict';
   const C = window.PakerRadio, I = window.PakerI18n;
   const A = window.PakerAndroid || null, D = window.paker || null;
-  const android = !!A, desktop = !!D, web = !android && !desktop;
+  const TV = window.PakerTvApp || null; // program na telewizor Samsung albo LG (tv/)
+  const android = !!A, desktop = !!D, web = !android && !desktop && !TV;
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -12,7 +13,7 @@
     get(k, d) { try { const v = localStorage.getItem('paker-radio-' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem('paker-radio-' + k, JSON.stringify(v)); } catch (e) { /* brak miejsca */ } if (k === 'favs' || k === 'recent' || k === 'line') { if (A && A.lists) { try { A.lists(k, JSON.stringify(v.slice(0, k === 'line' ? 300 : 60).map((x) => ({ id: x.id, name: x.name, url: x.url, logo: x.logo || '', cc: x.cc || '' })))); } catch (e) { /* ignoruj */ } } if (store.onChange && k !== 'line') store.onChange(); } },
   };
-  const VERSION = (D && D.version && D.version()) || (A && A.version && A.version()) || '1.9.26';
+  const VERSION = (D && D.version && D.version()) || (A && A.version && A.version()) || (TV && TV.version) || '1.9.26';
   const REPO = 'jkusa87-art/Radio-by-Paker';
   const SITE = 'https://jkusa87-art.github.io/';
   if (android) document.documentElement.classList.add('and');
@@ -186,7 +187,7 @@
   /* ====================== odtwarzacz ====================== */
   const audio = android ? null : new Audio();
   let hls = null, titleTimer = null, retried = false, weak = false, heard = false, tries = 0, sinceLost = 0, againT = 0, stallT = 0, playSeq = 0, titleSeq = 0, active = false;
-  let allowHttp = C.httpEnabled(desktop, android, store.get('allowHttpStreams', undefined));
+  let allowHttp = C.httpEnabled(desktop || !!TV, android, store.get('allowHttpStreams', undefined));
   if (A && A.setHttpAllowed) A.setHttpAllowed(allowHttp);
   if (audio) {
     audio.preload = 'none';
@@ -413,6 +414,7 @@
       if (Array.isArray(l) && l.length) setLine(l.map(full), cur);
       renderPlayer(); markPlaying(); if (view === 'fav') render();
     },
+    on: () => playing || buffering,
     key(k) {
       if (k === 'back') { // Wstecz cofa o jeden krok: okno na wierzchu, potem wyniki szukania; dopiero na ekranie głównym wychodzi z programu
         const ask = $('#paker-wersja'); if (ask) { ask.dispatchEvent(new Event('cancel', { cancelable: true })); return 'ok'; }
@@ -794,7 +796,7 @@
   }
   function openUrl(u) {
     if (!/^https?:\/\//i.test(u)) return;
-    if (A && A.openUrl) A.openUrl(u); else if (D && D.openUrl) D.openUrl(u); else window.open(u, '_blank', 'noopener');
+    if (A && A.openUrl) A.openUrl(u); else if (D && D.openUrl) D.openUrl(u); else if (TV) toast(u.split('?')[0]); /* telewizor: adres do wpisania w telefonie */ else window.open(u, '_blank', 'noopener');
   }
   async function copy(t) {
     try { if (A && A.copy) A.copy(t); else await navigator.clipboard.writeText(t); toast(T('Skopiowano.')); } catch (e) { /* brak schowka */ }
@@ -1229,7 +1231,7 @@
     try { const st = JSON.parse(A.current() || 'null'); if (st && st.station) { cur = full(st.station); playing = !!st.playing || !!castTo; active = playing; nowTitle = C.tidyTitle(st.title || ''); if (st.cover) setCover(nowTitle, st.cover); } } catch (e) { /* brak */ }
   }
   /* Android (też radio w samochodzie) i komputer: po uruchomieniu wznów ostatnią stację, jeśli nic jeszcze nie gra */
-  const resumeLast = (desktop || android) && !playing && (desktop || store.get('welcomed', false)) && (cur || recent[0]);
+  const resumeLast = (desktop || android || TV) && !playing && (desktop || TV || store.get('welcomed', false)) && (cur || recent[0]);
   renderTabs(); renderPlayer();
   if (resumeLast) setTimeout(() => { if (!playing && !buffering) play(cur || recent[0]); }, 900);
   requestAnimationFrame(() => { load(false); });

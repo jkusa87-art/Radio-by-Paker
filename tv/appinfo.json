@@ -1,0 +1,14 @@
+{
+  "id": "com.pakersoft.radio",
+  "version": "__VERSION__",
+  "vendor": "PakerSoft",
+  "type": "web",
+  "main": "index.html",
+  "title": "Radio by Paker",
+  "icon": "icon80.png",
+  "largeIcon": "icon130.png",
+  "bgColor": "#0d1526",
+  "resolution": "1280x720",
+  "disableBackHistoryAPI": true,
+  "requiredACG": []
+}

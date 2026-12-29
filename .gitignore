@@ -12,3 +12,4 @@ desktop/app/
 android/app/src/main/assets/
 desktop/package-lock.json
 desktop/dist-win7/
+tv/out/

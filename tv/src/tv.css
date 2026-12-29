@@ -1,0 +1,18 @@
+/* Telewizor: ogląda się go z kilku metrów, więc wszystko jest większe (układ jak na ekranie 1280 × 720), a brzegi zostają wolne */
+body { overflow: hidden; }
+#howTo, #hw { display: none !important; }
+/* 2018 rok (Chromium 53 i 56) nie zna siatki: to samo rozłożenie zwykłymi wierszami */
+@supports not (display: grid) {
+  #grid { display: flex; flex-wrap: wrap; align-content: flex-start; margin: 0 -5px; padding: 1px 16px 0; overflow: hidden; }
+  #grid > .st { flex: none; width: calc(100% / var(--cols, 4) - 10px); height: var(--station-row, 72px); margin: 5px; }
+  #grid > .empty { flex: 1 1 100%; }
+  .list, .langs { display: flex; flex-wrap: wrap; align-content: flex-start; }
+  .list > .ci { flex: none; width: calc(33.33% - 4px); margin: 2px; }
+  .langs > .lb { flex: none; width: calc(50% - 8px); margin: 4px; }
+  #paker-set .ps-grid { display: flex; flex-wrap: wrap; }
+  #paker-set .ps-grid > * { flex: none; width: calc(50% - 6px); margin: 3px; }
+}
+/* okno ustawień (paker-theme.js) używa barwy systemowej Canvas i min(), których starsze telewizory nie znają */
+#paker-set .ps-box { width: 460px !important; max-height: 690px !important; background: var(--bg2) !important; color: var(--tx) !important; }
+html.nogap #paker-set .ps-seg button > * + *, html.nogap #paker-set .ps-grid button > * + * { margin-left: 7px; }
+html.nogap #paker-set .ps-seg > * + * { margin-left: 6px; }
