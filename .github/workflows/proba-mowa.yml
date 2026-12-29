@@ -13,15 +13,15 @@ jobs:
         with: { name: w, path: w }
   mowa:
     needs: nagrania
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
+    runs-on: windows-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: w, path: w }
+      - uses: LABSN/sound-ci-helpers@v1
       - run: |
-          sudo apt-get update -q >/dev/null; sudo apt-get install -y -q pulseaudio pulseaudio-utils >/dev/null
-          pulseaudio --start --exit-idle-time=-1; sleep 2
-          pactl load-module module-null-sink sink_name=mik; pactl load-module module-remap-source master=mik.monitor source_name=mikrofon; pactl set-default-source mikrofon; pactl list short sources
-          ls /usr/bin | grep -i edge || true
-          xvfb-run -a node tests/puls.cjs w
+          Get-CimInstance Win32_SoundDevice | Format-Table Name, Status
+          reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone" /v Value /d Allow /f
+          reg add "HKCU\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone" /v Value /d Allow /f
+          node tests/puls.cjs w
