@@ -21,10 +21,15 @@ const st = (n) => ({ stationuuid: 's' + n, name: 'Stacja ' + n, url: `https://x.
   await p.evaluate(([s, l]) => { window.PakerAndroid.carPlayed = () => { window.PakerAndroid.carPlayed = () => '[]'; return JSON.stringify([s]); }; window.Radio.onStation(JSON.stringify(s), JSON.stringify(l)); }, [car(1), [car(1), car(2), car(3)]]);
   assert.strictEqual(await p.evaluate(() => window.__plays.length), before); assert.strictEqual(await p.locator('#player .now b').textContent(), 'Auto 1');
   assert.strictEqual(await p.evaluate(() => window.__lists.recent[0].id), 'a1'); assert.strictEqual(await key('next'), 102); assert.strictEqual(await key('prev'), 101);
+  // Wstecz zamyka ustawienia, a nie program; po wyszukiwaniu wraca do listy
+  const back = () => p.evaluate(() => window.Radio.key('back'));
+  await p.locator('#paker-settings').click(); assert.strictEqual(await p.locator('#paker-set').count(), 1); assert.strictEqual(await back(), 'ok'); assert.strictEqual(await p.locator('#paker-set').count(), 0); assert.strictEqual(await back(), 'none');
+  await p.evaluate(() => { const d = document.createElement('dialog'); d.id = 'paker-wersja'; d.addEventListener('cancel', () => d.remove()); document.body.append(d); }); assert.strictEqual(await back(), 'ok'); assert.strictEqual(await p.locator('#paker-wersja').count(), 0);
   // wyszukiwanie głosowe
   assert.ok(await p.locator('#qm').isVisible()); await p.locator('#qm').click(); assert.deepStrictEqual(await p.evaluate(() => window.__voice), ['pl-PL', 'Powiedz nazwę stacji']);
   await p.evaluate(() => window.Radio.onVoice('listen', '[]')); assert.strictEqual(await p.locator('#q').getAttribute('placeholder'), 'Słucham…');
   await p.evaluate(() => window.Radio.onVoice('text', JSON.stringify(['Włącz radio Zet.', 'radio set']))); await p.waitForTimeout(600); assert.strictEqual(await p.locator('#q').inputValue(), 'radio Zet'); assert.ok(await p.locator('#grid .st').count());
+  assert.strictEqual(await back(), 'ok'); assert.strictEqual(await p.locator('#q').inputValue(), ''); assert.strictEqual(await back(), 'none');
   // na telewizorze mikrofon jest też na klawiaturze pilota
   await p.evaluate(() => { window.PakerTv = true; window.__voice = null; window.PakerKlawiatura.open(document.querySelector('#q')); }); const mic = p.locator('[data-klawiatura=okno] [data-k=mic]'); await mic.click();
   await p.waitForTimeout(150); assert.deepStrictEqual(await p.evaluate(() => [!!window.__voice, window.PakerKlawiatura.active]), [true, false]);

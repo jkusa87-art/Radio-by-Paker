@@ -1,5 +1,5 @@
-## radio 1.9.35
+## radio 1.9.36
 
-Wyszukiwanie głosowe stacji: naciśnij mikrofon przy polu „Szukaj stacji” i powiedz nazwę, np. „Radio Zet”. Działa na telefonie i telewizorze z Androidem, które mają rozpoznawanie mowy, oraz w przeglądarce Chrome. Na telewizorze mikrofon jest też na klawiaturze pilota. Radio milknie na czas mówienia.
+Android i telewizor: przycisk Wstecz w ustawieniach zamyka tylko ustawienia, a nie cały program. Tak samo zamyka pytanie o nową wersję, a z wyników szukania wraca do listy stacji. Program wyłącza się dopiero na ekranie głównym.
 
-Voice search for stations: press the microphone next to “Search stations” and say the name. It works on Android phones and TVs that have speech recognition, and in the Chrome browser. On a TV the microphone is also on the remote-control keyboard. The radio goes quiet while you speak.
+Android and TV: the Back button in settings now closes only the settings, not the whole program. It also closes the new-version question and returns from search results to the station list. The program exits only from the main screen.

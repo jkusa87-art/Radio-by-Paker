@@ -380,7 +380,17 @@
       renderPlayer(); markPlaying(); if (view === 'fav') render();
     },
     key(k) {
-      if (k === 'back') { if (closeDialog()) return 'ok'; return 'none'; }
+      if (k === 'back') { // Wstecz cofa o jeden krok: okno na wierzchu, potem wyniki szukania; dopiero na ekranie głównym wychodzi z programu
+        const ask = $('#paker-wersja'); if (ask) { ask.dispatchEvent(new Event('cancel', { cancelable: true })); return 'ok'; }
+        if ($('#paker-set, #paker-lang-pop')) {
+          document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+          const g = $('#paker-settings'); if (g) { if (window.PakerPilot && window.PakerPilot.active()) window.PakerPilot.focus(g); else g.focus(); }
+          return 'ok';
+        }
+        if (closeDialog()) return 'ok';
+        if (view === 'search' && $('#splash').hidden) { clearTimeout(qt); setView(store.get('view', 'country')); renderTabs(); return 'ok'; }
+        return 'none';
+      }
       if (k === 'next') { step(1); return 'ok'; }
       if (k === 'prev') { step(-1); return 'ok'; }
       if (k === 'toggle' && cur) { if (playing || buffering) stop(); else play(cur); return 'ok'; }
