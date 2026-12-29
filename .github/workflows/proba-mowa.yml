@@ -2,17 +2,22 @@ name: Próba mowy
 on: { push: { branches: ['proba-mowa'] } }
 permissions: { contents: read }
 jobs:
-  mowa:
+  nagrania:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    steps:
+      - run: |
+          pip install -q piper-tts; sudo apt-get install -y -q ffmpeg > /dev/null
+          for v in pl/pl_PL/gosia/medium/pl_PL-gosia-medium pl/pl_PL/darkman/medium/pl_PL-darkman-medium; do for e in onnx onnx.json; do curl -sSLO "https://huggingface.co/rhasspy/piper-voices/resolve/main/$v.$e"; done; done
+          mkdir w; printf '%s\n' "RMF FM" "Radio Zet" "Radio Eska" "Eska Rock" "Antyradio" "Polskie Radio Jedynka" "Radio Maryja" "TOK FM" "Radio Nowy Świat" "Radio 357" "Meloradio" "VOX FM" "Radio Plus" "Złote Przeboje" "Radio Katowice" "BBC Radio 1" | while read -r s; do for v in gosia darkman; do echo "$s" | piper -m pl_PL-$v-medium.onnx -f x.wav 2>/dev/null; ffmpeg -nostdin -y -loglevel error -i x.wav -af "adelay=2500,apad=pad_dur=6" -ar 48000 -ac 1 "w/$s ~$v.wav"; done; done; ls w | wc -l
+      - uses: actions/upload-artifact@v4
+        with: { name: w, path: w }
+  mowa:
+    needs: nagrania
+    strategy: { fail-fast: false, matrix: { os: [windows-latest, ubuntu-latest] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - run: |
-          set -x
-          pip install -q piper-tts
-          for v in pl/pl_PL/gosia/medium/pl_PL-gosia-medium pl/pl_PL/darkman/medium/pl_PL-darkman-medium; do for e in onnx onnx.json; do curl -sSLO "https://huggingface.co/rhasspy/piper-voices/resolve/main/$v.$e"; done; done
-          git clone -q --depth 1 --branch v1.7.6 https://github.com/ggml-org/whisper.cpp w && cmake -S w -B w/b -DCMAKE_BUILD_TYPE=Release -DWHISPER_BUILD_TESTS=OFF > /dev/null && cmake --build w/b -j4 --target whisper-cli > /dev/null
-          for m in tiny-q5_1 base-q5_1 small-q5_1; do curl -sSL -o ggml-$m.bin "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-$m.bin"; done
-          ls -l ggml-*; sha256sum ggml-*; ldd w/b/bin/whisper-cli; du -sh w/b/bin
-          sudo apt-get install -y -q ffmpeg > /dev/null
-          python3 proba/p.py
+      - uses: actions/download-artifact@v4
+        with: { name: w, path: w }
+      - run: ${{ matrix.os == 'ubuntu-latest' && 'xvfb-run -a ' || '' }}node tests/mowa-przegladarka.cjs w
