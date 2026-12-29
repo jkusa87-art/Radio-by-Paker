@@ -901,7 +901,7 @@
   armAlarm();
 
 
-  /* ---------- dźwięk: korektor i wyrównanie głośności; nagrywanie (komputer) ---------- */
+  /* ---------- dźwięk: korektor i wyrównanie głośności; nagrywanie (komputer i Android) ---------- */
   const EQ = { flat: [0, 0, 0], bass: [8, 1, -1], voice: [-3, 5, 2], bright: [-2, 0, 8] }; // dB: niskie, średnie, wysokie
   let snd = store.get('snd', { eq: 'flat', norm: false });
   let actx = null, gLow, gMid, gHigh, gComp;
@@ -961,7 +961,16 @@
     K.stop(castTo.host); castTo = null; active = false; playing = false; renderPlayer(); markPlaying();
   }
   let recSt = { on: false, file: '', bytes: 0 };
-  if (desktop && D.onRec) D.onRec((o) => { recSt = Object.assign({ on: false, file: '', bytes: 0 }, o); if (o && o.error) toast(T(o.error === 2 ? 'Tej stacji (HLS) nie można nagrywać.' : 'Nie udało się rozpocząć nagrywania.')); if (!$('#dlg').hidden && $('#rc')) toolsDlg(); });
+  const canRec = android ? !!A.recStart : desktop && !!D.onRec;
+  function onRec(o) {
+    recSt = Object.assign({ on: false, file: '', bytes: 0 }, o);
+    if (o && o.error) toast(o.error === 2 ? T('Tej stacji (HLS) nie można nagrywać.') : o.error === 3 ? T('Tej stacji nie można teraz nagrać.') : o.error === 4 ? T('Nagrywanie przerwane, sprawdź wolne miejsce.') : T('Nie udało się rozpocząć nagrywania.'));
+    else if (android && o) toast((o.on ? T('Nagrywanie') + ':' : T('Nagranie zapisane:')) + ' ' + o.file);
+    if (!$('#dlg').hidden && $('#rc')) toolsDlg();
+  }
+  if (desktop && canRec) D.onRec(onRec);
+  window.Radio.onRec = (json) => { try { onRec(JSON.parse(json)); } catch (e) { /* brak */ } };
+  if (android && canRec) try { recSt = Object.assign(recSt, JSON.parse(A.recState())); } catch (e) { /* bez nagrania */ }
 
   function toolsDlg() {
     const left = sleepAt ? Math.max(1, Math.ceil((sleepAt - Date.now()) / 60000)) : 0;
@@ -981,9 +990,10 @@
       <div class="row"><label class="chk"><input type="checkbox" id="tsc"${tsOn ? ' checked' : ''}> ${T('Włącz bufor (pauza i cofanie)')}</label></div>
       ${tsOn && cur && !cur.hls ? `<div class="row" id="tsb">${[30, 120, 600].map((n) => `<button type="button" class="btn s" data-tb="${n}">−${n < 60 ? n + ' s' : n / 60 + ' ' + T('min')}</button>`).join('')}<button type="button" class="btn s${tsBehind ? '' : ' off'}" data-tb="0">${T('Na żywo')}</button></div>
       <p class="mut">${tsBehind ? T('Opóźnienie:') + ' ' + tsBehind + ' s' : T('Słuchasz na żywo. Przycisk pauzy zatrzymuje transmisję bez utraty dźwięku.')}</p>` : `<p class="mut">${T('Po włączeniu przycisk pauzy zatrzymuje transmisję bez utraty dźwięku, a przyciski pozwalają cofnąć się nawet o 10 minut.')}</p>`}` : ''}
-      ${desktop && cur && !cur.hls ? `<h4>${T('Nagrywanie')}</h4>
-      <div class="row"><button type="button" class="btn s${recSt.on ? ' off' : ''}" id="rc">${recSt.on ? T('Zatrzymaj nagrywanie') : T('Nagrywaj stację')}</button>${recSt.file ? `<button type="button" class="btn s off" id="rf">${T('Pokaż plik')}</button>` : ''}</div>
-      <p class="mut">${recSt.file ? esc(recSt.file) : T('Nagranie trafia do folderu Muzyka/Radio by Paker.')}</p>` : ''}
+      ${canRec && cur && !cur.hls && !castTo ? `<h4>${T('Nagrywanie')}</h4>
+      <div class="row"><button type="button" class="btn s${recSt.on ? ' off' : ''}" id="rc">${recSt.on ? T('Zatrzymaj nagrywanie') : T('Nagrywaj stację')}</button>${recSt.file ? `<button type="button" class="btn s off" id="rf">${android ? T('Odtwórz nagranie') : T('Pokaż plik')}</button>` : ''}</div>
+      <p class="mut">${recSt.file ? esc(recSt.file) : T('Nagranie trafia do folderu Muzyka/Radio by Paker.')}</p>
+      <p class="mut">${T('Nagrywaj tylko na własny użytek. Nie publikuj nagrań bez zgody.')}</p>` : ''}
       <h4>${T('Filtry')}</h4>
       <div class="row"><select id="fl"><option value="">${T('Dowolny język')}</option>${FLANG.map((c) => `<option value="${c[1]}"${flt.lang === c[1] ? ' selected' : ''}>${esc(I.NAMES[c[0]])}</option>`).join('')}</select>
       <select id="fb"><option value="0">${T('Dowolna jakość')}</option>${[64, 128, 192].map((b) => `<option value="${b}"${flt.br === b ? ' selected' : ''}>≥ ${b} kb/s</option>`).join('')}</select></div>
@@ -1012,8 +1022,8 @@
     $('#cov').onchange = (e) => { covers = e.target.checked; store.set('covers', covers); if (A && A.setCovers) A.setCovers(covers); if (covers) findCover(nowTitle); else cover = ''; renderPlayer(); mediaSession(); };
     const ct2 = $('#ct2'); if (ct2) ct2.onclick = castDlg;
     const wc = $('#wc'); if (wc) wc.onclick = () => { try { if (audio.remote && audio.remote.prompt) audio.remote.prompt().catch(() => toast(T('Nie udało się przesłać.'))); else audio.webkitShowPlaybackTargetPicker(); } catch (e) { toast(T('Nie udało się przesłać.')); } };
-    const rc = $('#rc'); if (rc) rc.onclick = () => { if (recSt.on) D.recStop(); else D.recStart(cur.url, cur.name); };
-    const rf = $('#rf'); if (rf) rf.onclick = () => D.showFile(recSt.file);
+    const rc = $('#rc'); if (rc) rc.onclick = () => { if (recSt.on) (android ? A : D).recStop(); else if (!android) D.recStart(cur.url, cur.name); else if (playing) A.recStart(); else toast(T('Najpierw włącz stację.')); };
+    const rf = $('#rf'); if (rf) rf.onclick = () => { if (android) A.recPlay(); else D.showFile(recSt.file); };
     $('#as').onclick = () => {
       const st = cur || recent[0] || favs[0];
       if (!st) { toast(T('Najpierw wybierz stację.')); return; }

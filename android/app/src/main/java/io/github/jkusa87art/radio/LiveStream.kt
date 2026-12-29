@@ -24,6 +24,8 @@ internal class LiveReader(
     private val sleep: (Long) -> Unit = { Thread.sleep(it) },
     private val now: () -> Long = { SystemClock.elapsedRealtime() },
     private val maxOutageMs: Long = 60 * 60_000L,
+    /** Sam dźwięk (bez tytułów) dla nagrywania. */
+    private val tap: ((ByteArray, Int, Int) -> Unit)? = null,
 ) {
     interface Conn {
         val metaInt: Int
@@ -113,11 +115,11 @@ internal class LiveReader(
     }
 
     private fun consume(b: ByteArray, start: Int, count: Int) {
-        if (metaInt <= 0) return
+        if (metaInt <= 0) { tap?.invoke(b, start, count); return }
         var off = start; var n = count
         while (n > 0) {
             if (metaLeft > 0) { val k = minOf(n, metaLeft); metaLeft -= k; off += k; n -= k; if (metaLeft == 0) audioLeft = metaInt }
-            else if (audioLeft > 0) { val k = minOf(n, audioLeft); audioLeft -= k; off += k; n -= k }
+            else if (audioLeft > 0) { val k = minOf(n, audioLeft); tap?.invoke(b, off, k); audioLeft -= k; off += k; n -= k }
             else { metaLeft = (b[off].toInt() and 255) * 16; off++; n--; if (metaLeft == 0) audioLeft = metaInt }
         }
     }
@@ -154,11 +156,12 @@ internal class LiveDataSource(private val factory: DataSource.Factory, private v
             Regex("audio/(mpeg|mp3|aac|aacp|x-aac|x-mpeg)\\b", RegexOption.IGNORE_CASE).containsMatchIn(header(headers, "Content-Type"))
         if (live) {
             val rate = (Regex("\\d+").find(header(headers, "icy-br"))?.value?.toIntOrNull() ?: 128).coerceIn(32, 320); val ms = reserveMs()
+            val rec = Recorder.opened(spec.uri.toString(), header(headers, "Content-Type"), Regex("\\d+").find(header(headers, "icy-br"))?.value?.toIntOrNull() ?: 0)
             reader = LiveReader({
                 val n = create()
                 try { n.open(spec) } catch (e: HttpDataSource.InvalidResponseCodeException) { closeQuietly(n); throw LiveReader.Refused(e) } catch (e: IOException) { closeQuietly(n); throw e }
                 HttpConn(n)
-            }).also { it.start(HttpConn(d), rate * 125 * (ms / 1000), ms * 3L / 2) }
+            }, tap = { b, off, n -> Recorder.feed(rec, b, off, n) }).also { it.start(HttpConn(d), rate * 125 * (ms / 1000), ms * 3L / 2) }
         }
         return length
     }

@@ -260,6 +260,12 @@ class PlaybackService : MediaLibraryService() {
         recovery = Recovery(player, { getSharedPreferences("radio", 0).getInt("reserve", 0) }) { online() }.also { player.addListener(it) }
         try { (getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager).registerDefaultNetworkCallback(network) } catch (e: Exception) { /* bez powiadomień o sieci */ }
         player.addListener(SongTitles(player, { try { JSONObject(stationJson).optString("cc") } catch (e: Exception) { "" } }, ::findCover) { try { val o = JSONObject(stationJson); LogoProvider.uri(this, o.optString("name"), o.optString("logo")) } catch (e: Exception) { null } })
+        Recorder.rescue(this)
+        player.addListener(object : Player.Listener { // nagranie kończy się razem ze słuchaniem stacji, ale nie przy chwilowym braku zasięgu
+            override fun onMediaItemTransition(item: MediaItem?, reason: Int) { Recorder.stop() }
+            override fun onPlayWhenReadyChanged(on: Boolean, reason: Int) { if (!on) Recorder.stop() }
+            override fun onPlaybackStateChanged(state: Int) { if (state == Player.STATE_IDLE && recovery?.active != true) Recorder.ended() }
+        })
         stopPlayback = { player.stop() }
         audioSession = player.audioSessionId
         player.addAnalyticsListener(object : androidx.media3.exoplayer.analytics.AnalyticsListener {
@@ -306,7 +312,7 @@ class PlaybackService : MediaLibraryService() {
     override fun onDestroy() {
         timer.removeCallbacksAndMessages(null); stopPlayback = null; onList = null; work.shutdown()
         try { (getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager).unregisterNetworkCallback(network) } catch (e: Exception) { /* nie było zgłoszone */ }
-        recovery?.release(); recovery = null
+        recovery?.release(); recovery = null; Recorder.ended()
         session?.run { player.release(); release() }
         basePlayer = null; audioSession = 0
         session = null

@@ -43,5 +43,11 @@ const st = (n) => ({ stationuuid: 's' + n, name: 'Stacja ' + n, url: `https://x.
   // na telewizorze mikrofon jest też na klawiaturze pilota
   await p.evaluate(() => { window.PakerTv = true; window.__voice = null; window.PakerKlawiatura.open(document.querySelector('#q')); }); const mic = p.locator('[data-klawiatura=okno] [data-k=mic]'); await mic.click();
   await p.waitForTimeout(150); assert.deepStrictEqual(await p.evaluate(() => [!!window.__voice, window.PakerKlawiatura.active]), [true, false]);
+  // nagrywanie na Androidzie: przycisk, informacja o własnym użytku, odtworzenie pliku
+  await p.evaluate(() => { document.querySelectorAll('#grid .st')[1].click(); const l = window.__rec = []; Object.assign(window.PakerAndroid, { recStart: () => { l.push('start'); window.Radio.onRec('{"on":true,"file":"Music/Radio by Paker/a.mp3"}'); }, recStop: () => { l.push('stop'); window.Radio.onRec('{"on":false,"file":"Music/Radio by Paker/a.mp3","bytes":9}'); }, recPlay: () => l.push('play') }); });
+  await p.waitForTimeout(200); await p.locator('#tl').click(); assert.ok(await p.locator('#dlg', { hasText: 'Nagrywaj tylko na własny użytek' }).count());
+  if (process.env.SHOT) { await p.setViewportSize({ width: 400, height: 860 }); await p.locator('#rc').scrollIntoViewIfNeeded(); await p.screenshot({ path: process.env.SHOT }); }
+  await p.locator('#rc').click(); assert.strictEqual(await p.locator('#rc').textContent(), 'Zatrzymaj nagrywanie'); await p.locator('#rc').click(); await p.locator('#rf').click();
+  assert.deepStrictEqual(await p.evaluate(() => window.__rec), ['start', 'stop', 'play']);
   assert.deepStrictEqual(errors, []); await b.close(); srv.close(); console.log('PASS stacje po kolei i powrót po błędzie');
 })().catch((e) => { console.error(e); process.exit(1); });

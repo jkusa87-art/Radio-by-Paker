@@ -116,6 +116,7 @@ class MainActivity : Activity() {
             web.evaluateJavascript("window.Radio&&Radio.onStation&&Radio.onStation(${JSONObject.quote(st)},${JSONObject.quote(line)})", null)
         } }
         PlaybackService.onCover = { t, u -> js("window.Radio&&Radio.onCover&&Radio.onCover(${JSONObject.quote(t)},${JSONObject.quote(u)})") }
+        Recorder.onChange = { o -> js("window.Radio&&Radio.onRec&&Radio.onRec(${JSONObject.quote(o.toString())})") }
         Caster.onEvent = { o -> js("window.Radio&&Radio.onCast&&Radio.onCast(${JSONObject.quote(o.toString())})") }
         web.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? = loader.shouldInterceptRequest(request.url)
@@ -259,6 +260,7 @@ class MainActivity : Activity() {
     }
     override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, results: IntArray) {
         super.onRequestPermissionsResult(code, permissions, results)
+        if (code == 9) { if (results.firstOrNull() == PackageManager.PERMISSION_GRANTED) record() else js("window.Radio&&Radio.onRec&&Radio.onRec('{\"on\":false,\"error\":1}')"); return }
         if (code == 8) { if (results.firstOrNull() == PackageManager.PERMISSION_GRANTED) voiceStart() else emitVoice("off") }
     }
     @Deprecated("Deprecated in Java")
@@ -267,10 +269,21 @@ class MainActivity : Activity() {
         if (code == 8) voiceEnd(if (result == RESULT_OK) data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS).orEmpty() else null)
     }
 
+    /** Zgoda na zapis jest potrzebna tylko do Androida 9; nowsze zapisują do folderu Muzyka bez niej. */
+    private fun record() {
+        if (Build.VERSION.SDK_INT in 23..28 && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) { requestPermissions(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), 9); return }
+        withController { c ->
+            val ahead = c.totalBufferedDuration
+            val rate = try { c.currentTracks.groups.firstOrNull()?.getTrackFormat(0)?.bitrate ?: 0 } catch (e: Exception) { 0 }
+            val name = stationName
+            Thread { Recorder.start(applicationContext, name, ahead, rate / 1000) }.start()
+        }
+    }
+
     private fun silence() = withController { c -> c.stop(); c.clearMediaItems() }
 
     override fun onDestroy() {
-        PlaybackService.onStep = null; PlaybackService.onStation = null; Caster.onEvent = null; PlaybackService.onCover = null
+        PlaybackService.onStep = null; PlaybackService.onStation = null; Caster.onEvent = null; PlaybackService.onCover = null; Recorder.onChange = null
         ear?.destroy(); ear = null; if (voiceVolume >= 0) { controller?.volume = voiceVolume; voiceVolume = -1f }
         pending.clear(); sleepHandler.removeCallbacksAndMessages(null)
         eqFx?.release(); loudFx?.release()
@@ -369,6 +382,14 @@ class MainActivity : Activity() {
             w.edit().remove("car").apply(); return s
         }
         @JavascriptInterface fun stop() { silence() }
+        /* Nagrywanie stacji; zmiany wracają do Radio.onRec. */
+        @JavascriptInterface fun recStart() { runOnUiThread { record() } }
+        @JavascriptInterface fun recStop() { Recorder.stop() }
+        @JavascriptInterface fun recState(): String = Recorder.state().toString()
+        @JavascriptInterface fun recPlay() {
+            val u = Recorder.recording() ?: return
+            runOnUiThread { try { startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(u, "audio/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) } catch (e: Exception) { toast(tr(R.string.no_app)) } }
+        }
         @JavascriptInterface fun setVolume(v: Float) { withController { c -> if (v.isFinite()) c.volume = v.coerceIn(0f, 1f) } }
         /** Stan po ponownym otwarciu programu: {station, playing, title} */
         @JavascriptInterface fun current(): String {
