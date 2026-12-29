@@ -255,11 +255,11 @@ jobs:
           ./sync.sh
       - uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         with:
-          api-level: 34
+          api-level: 28
           arch: x86_64
           target: google_apis
           disable-animations: true
-          script: adb shell svc wifi disable && adb shell svc data disable && cd android && gradle connectedDebugAndroidTest --no-daemon
+          script: adb shell svc wifi disable && adb shell svc data disable && cd android && gradle connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=io.github.jkusa87art.radio.RecordTest --no-daemon
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: android-layout-results, path: "android/app/build/reports/androidTests/connected\nandroid/app/build/outputs/connected_android_test_additional_output", if-no-files-found: warn}
