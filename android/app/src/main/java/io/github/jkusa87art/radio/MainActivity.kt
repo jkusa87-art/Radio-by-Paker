@@ -260,7 +260,7 @@ class MainActivity : Activity() {
     }
     override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, results: IntArray) {
         super.onRequestPermissionsResult(code, permissions, results)
-        if (code == 9) { if (results.firstOrNull() == PackageManager.PERMISSION_GRANTED) record() else js("window.Radio&&Radio.onRec&&Radio.onRec('{\"on\":false,\"error\":1}')"); return }
+        if (code == 9) { if (results.isNotEmpty() && results.all { it == PackageManager.PERMISSION_GRANTED }) record() else js("window.Radio&&Radio.onRec&&Radio.onRec('{\"on\":false,\"error\":1}')"); return }
         if (code == 8) { if (results.firstOrNull() == PackageManager.PERMISSION_GRANTED) voiceStart() else emitVoice("off") }
     }
     @Deprecated("Deprecated in Java")
@@ -271,7 +271,9 @@ class MainActivity : Activity() {
 
     /** Zgoda na zapis jest potrzebna tylko do Androida 9; nowsze zapisują do folderu Muzyka bez niej. */
     private fun record() {
-        if (Build.VERSION.SDK_INT in 23..28 && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) { requestPermissions(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), 9); return }
+        // bez zgody na odczyt Android 9 i starsze nie dopuszczają też do zapisu
+        val need = arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        if (Build.VERSION.SDK_INT in 23..28 && need.any { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }) { requestPermissions(need, 9); return }
         withController { c ->
             val ahead = c.totalBufferedDuration
             val rate = try { c.currentTracks.groups.firstOrNull()?.getTrackFormat(0)?.bitrate ?: 0 } catch (e: Exception) { 0 }

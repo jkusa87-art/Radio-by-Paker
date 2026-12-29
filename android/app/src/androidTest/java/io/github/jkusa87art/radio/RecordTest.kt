@@ -28,7 +28,7 @@ class RecordTest {
 
     private fun play(body: (WeakSignalTest.Station, ByteArray, (String) -> Unit, MediaController) -> Unit) {
         inst.targetContext.getSharedPreferences("radio", Context.MODE_PRIVATE).edit().putBoolean("allowHttp", true).putBoolean("askedNotif", true).commit()
-        if (Build.VERSION.SDK_INT in 23..28) inst.uiAutomation.executeShellCommand("pm grant ${inst.targetContext.packageName} android.permission.WRITE_EXTERNAL_STORAGE").use { android.os.ParcelFileDescriptor.AutoCloseInputStream(it).readBytes() }
+        if (Build.VERSION.SDK_INT in 23..28) for (p in listOf("READ", "WRITE")) inst.uiAutomation.executeShellCommand("pm grant ${inst.targetContext.packageName} android.permission.${p}_EXTERNAL_STORAGE").use { android.os.ParcelFileDescriptor.AutoCloseInputStream(it).readBytes() }
         val sound = inst.context.assets.open("ton.mp3").use { it.readBytes() }
         val s = WeakSignalTest.Station(sound); val url = "http://127.0.0.1:${s.port}/radio"
         StreamPolicy.testStation = url
