@@ -5,7 +5,7 @@ const http = require('http'), fs = require('fs'), path = require('path'), { spaw
 const PORTS = [47813, 47823, 47833];
 function browsers() {
   const e = process.env, P = process.platform, l = [];
-  if (P === 'win32') for (const [p, n] of [['Microsoft\\Edge\\Application\\msedge.exe', 'edge'], ['Google\\Chrome\\Application\\chrome.exe', 'chrome']]) for (const d of [e['ProgramFiles(x86)'], e.ProgramFiles, e.ProgramW6432, e.LOCALAPPDATA]) if (d) l.push([path.join(d, p), n]);
+  if (P === 'win32') for (const [p, n] of [['Google\\Chrome\\Application\\chrome.exe', 'chrome'], ['Microsoft\\Edge\\Application\\msedge.exe', 'edge']]) for (const d of [e['ProgramFiles(x86)'], e.ProgramFiles, e.ProgramW6432, e.LOCALAPPDATA]) if (d) l.push([path.join(d, p), n]);
   if (P === 'darwin') l.push(['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', 'chrome'], ['/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge', 'edge']);
   if (P === 'linux') l.push(['/usr/bin/google-chrome-stable', 'chrome'], ['/usr/bin/google-chrome', 'chrome'], ['/opt/google/chrome/chrome', 'chrome'], ['/usr/bin/microsoft-edge-stable', 'edge'], ['/usr/bin/microsoft-edge', 'edge']); // zwykłe Chromium nie ma usługi rozpoznawania mowy
   const seen = new Set(); return l.filter(([f, n]) => !seen.has(n) && fs.existsSync(f) && seen.add(n));
@@ -14,13 +14,14 @@ const page = (t, lang, nonce) => `<!doctype html><html lang="${lang.slice(0, 2)}
 :root{color-scheme:light dark;--bg:#f4f6fb;--tx:#172033;--mu:#55627a}@media(prefers-color-scheme:dark){:root{--bg:#0d1526;--tx:#eef3fb;--mu:#a9b8d0}}body{margin:0;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:var(--bg);color:var(--tx);font:18px/1.4 "Segoe UI",system-ui,sans-serif;text-align:center}
 i{width:72px;height:72px;border-radius:50%;background:#c2570c;display:grid;place-items:center}i.on{animation:p 1.2s infinite}@keyframes p{50%{box-shadow:0 0 0 16px rgba(230,120,20,.25)}}@media(prefers-reduced-motion:reduce){i.on{animation:none}}svg{width:36px;height:36px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round}b{min-height:1.4em;padding:0 16px;overflow-wrap:anywhere}small{color:var(--mu);padding:0 16px}</style></head>
 <body><i id="i"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/></svg></i><b id="t" role="status"></b><small id="s"></small><script nonce="${nonce}">
-(function(){var T=${JSON.stringify(t).replace(/</g, '\\u003c')},g=function(x){return document.getElementById(x)},R=window.SpeechRecognition||window.webkitSpeechRecognition,sent=false,last='';
+(function(){var T=${JSON.stringify(t).replace(/</g, '\\u003c')},g=function(x){return document.getElementById(x)},R=window.SpeechRecognition||window.webkitSpeechRecognition,sent=false,last='',t0=Date.now(),tr=null;
 function send(o){if(sent)return;sent=true;fetch(location.pathname,{method:'POST',body:JSON.stringify(o),keepalive:true}).then(function(){window.close()},function(){window.close()})}
 g('s').textContent=T.say;if(!R){send({err:'missing'});return}var r=new R();r.lang=${JSON.stringify(lang)};r.maxAlternatives=5;r.interimResults=true;g('t').textContent=T.allow;
 r.onstart=r.onaudiostart=function(){g('i').className='on';if(!last)g('t').textContent=T.listen};
-r.onresult=function(e){var x=e.results[e.results.length-1],l=[].map.call(x,function(a){return a.transcript});last=l[0];g('t').textContent=last;if(x.isFinal)send({texts:l})};
-r.onerror=function(e){send(last?{texts:[last]}:{err:e.error})};r.onend=function(){send(last?{texts:[last]}:{err:'no-speech'})};
-document.addEventListener('keydown',function(e){if(e.key==='Escape')send({err:'aborted'})});window.addEventListener('pagehide',function(){if(!sent)navigator.sendBeacon(location.pathname,JSON.stringify({err:'aborted'}))});try{if(T.track)navigator.mediaDevices.getUserMedia({audio:true}).then(function(m){r.start(m.getAudioTracks()[0])}).catch(function(x){send({err:'start '+x})});else r.start()}catch(x){send({err:'missing'})}})();
+r.onresult=function(e){var x=e.results[e.results.length-1],l=[].map.call(x,function(a){return a.transcript.trim()}).filter(Boolean);if(!l.length)return;last=l[0];g('t').textContent=last;if(x.isFinal)send({texts:l})};
+r.onerror=function(e){if(e.error==='no-speech'&&!last)return;send(last?{texts:[last]}:{err:e.error})};r.onend=function(){if(last)send({texts:[last]});else if(Date.now()-t0<15000)setTimeout(go,150);else send({err:'no-speech'})}; /* Edge kończy nasłuch przy ciszy: słuchamy dalej, do 15 sekund */
+document.addEventListener('keydown',function(e){if(e.key==='Escape')send({err:'aborted'})});window.addEventListener('pagehide',function(){if(!sent)navigator.sendBeacon(location.pathname,JSON.stringify({err:'aborted'}))});function go(){if(sent)return;try{if(tr)r.start(tr);else r.start()}catch(x){send({err:'missing'})}}
+if(T.track)navigator.mediaDevices.getUserMedia({audio:true}).then(function(m){tr=m.getAudioTracks()[0];go()}).catch(function(x){send({err:'start '+x})});else go()})();
 </script></body></html>`;
 let now = null;
 function stop() { if (now) now({ err: 'aborted' }); }
