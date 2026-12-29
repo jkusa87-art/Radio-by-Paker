@@ -98,6 +98,10 @@
     const t = clean(q);
     return [...new Set([t, t.replace(/ /g, ''), t.replace(/^radio(?=\S{3})/i, 'radio ')])].filter(Boolean);
   }
+  /* Powiedziane „Włącz radio Zet.” -> „radio Zet” */
+  function spoken(t) {
+    return clean(t).replace(/[.,!?。！？…]+$/, '').replace(/^(proszę |please )?(włącz|puść|zagraj|odtwórz|szukaj|wyszukaj|znajdź|otwórz|play|turn on|search for|search|find|open|spiele|spiel|suche|starte|mets|joue|cherche|pon|reproduce|busca|metti|riproduci|cerca|toca|procura|speel|zoek|zapni|pusť|přehraj|najdi|zahraj|увімкни|знайди|включи|найди|播放|搜索|打开)\s*(?=\S{2})/i, (m, a, b, i, s) => (/\s$/.test(m) || /[\u4e00-\u9fff]$/.test(m) ? '' : m)).trim();
+  }
   /* Stacje dodane na prośbę słuchaczy. Gdy katalog już taką ma, zostaje ta z katalogu. */
   const EXTRA = [{ id: 'p-wama', name: 'Radio WaMa', url: 'https://stream.radio7.pl:8002/wama.mp3', logo: 'https://radiowama.pl/assets/radio-wama-logo.png', home: 'https://radiowama.pl/', cc: 'PL', country: 'Poland', tags: [], codec: 'MP3', br: 0, clicks: 0, lat: 0, lng: 0, hls: false, ok: true, custom: true }];
   function withExtra(list, o) {
@@ -138,5 +142,5 @@
     return false;
   }
 
-  return { streamUrl, httpEnabled, SERVERS, LANG_CC, defaultCountry, station, stations, isHttps, query, spellings, withExtra, icyTitle, tidyTitle, icecastTitle, newer };
+  return { streamUrl, httpEnabled, SERVERS, LANG_CC, defaultCountry, station, stations, isHttps, query, spellings, spoken, withExtra, icyTitle, tidyTitle, icecastTitle, newer };
 });

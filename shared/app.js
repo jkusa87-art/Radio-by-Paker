@@ -426,6 +426,7 @@
     globe: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/></svg>',
     pin: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>',
     tag: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg>',
+    mic: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>',
     search: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>',
     x: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
     left: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
@@ -458,7 +459,7 @@
   <header>
     <button id="about" class="brand" type="button"><img class="anim" src="icon-anim.webp" alt=""><span id="appname"></span></button>
     <nav id="tabs"></nav>
-    <label class="search">${ICO.search}<input id="q" type="search" autocomplete="off" spellcheck="false"><button id="qx" type="button" hidden>${ICO.x}</button></label>
+    <label class="search">${ICO.search}<input id="q" type="search" autocomplete="off" spellcheck="false"><button id="qx" type="button" hidden>${ICO.x}</button><button id="qm" type="button" hidden>${ICO.mic}</button></label>
   </header>
   <div id="bar"><div id="crumbs"></div><div id="pager"><button id="pp" type="button">${ICO.left}</button><span id="pn"></span><button id="pnx" type="button">${ICO.right}</button></div></div>
   <div id="recent" hidden></div>
@@ -676,6 +677,40 @@
   });
   $('#q').addEventListener('keydown', (e) => { if (e.key === 'Escape') { $('#q').value = ''; $('#q').dispatchEvent(new Event('input')); } });
   $('#qx').onclick = () => { $('#q').value = ''; $('#q').dispatchEvent(new Event('input')); $('#q').focus(); };
+
+  /* ---------- wyszukiwanie głosowe: Android (telefon, telewizor) i przeglądarki, które rozpoznają mowę ---------- */
+  const Ear = web && (window.SpeechRecognition || window.webkitSpeechRecognition);
+  let ear = null;
+  const canVoice = () => { try { return !!Ear || !!(A && A.canVoice && A.canVoice() === true); } catch (e) { return false; } };
+  function hearing(on) { $('#qm').classList.toggle('on', on); $('#q').placeholder = T(on ? 'Słucham…' : 'Szukaj stacji…'); }
+  function voice() {
+    if (!canVoice()) return;
+    const l = sysLangs.find((x) => String(x).slice(0, 2).toLowerCase() === LANG && x.length > 2) || LANG + '-' + (LANG === 'en' ? 'US' : C.LANG_CC[LANG] || '');
+    if (!Ear) { A.voice(l, T('Powiedz nazwę stacji')); return; }
+    if (ear) { ear.abort(); return; }
+    const was = audio.volume; let got = false; ear = new Ear(); ear.lang = l; ear.maxAlternatives = 5; hearing(true); audio.volume = 0;
+    ear.onresult = (e) => { got = true; heardText(Array.from(e.results[0]).map((x) => x.transcript)); };
+    ear.onerror = (e) => { if (e.error !== 'aborted' && !got) { got = true; toast(T(e.error === 'not-allowed' ? 'Zezwól na mikrofon, aby szukać głosem.' : 'Nie usłyszałem nazwy stacji. Spróbuj jeszcze raz.')); } };
+    ear.onend = () => { ear = null; hearing(false); audio.volume = was; };
+    try { ear.start(); } catch (e) { ear.onend(); }
+  }
+  /* Z kilku odczytań tego, co powiedziano, bierzemy pierwsze, które jest w katalogu */
+  async function heardText(list) {
+    const say = [...new Set(list.map(C.spoken).filter((x) => x.length >= 2))]; if (!say.length) return;
+    const show = (v) => { $('#q').value = v; $('#qx').hidden = false; };
+    show(say[0]); let pick = say[0];
+    for (const v of [...new Set(say.concat(say.map((x) => x.replace(/^(radio|радио|радіо|rádio|radyo)\s+(?=\S{2})/i, ''))))].slice(0, 8)) {
+      try { let hit = C.withExtra([], { q: v }).length; for (const s of C.spellings(v)) if (!hit) hit = (await api(C.query({ name: s, limit: 1, https: web }), 5000)).length; if (hit) { pick = v; break; } } catch (e) { break; }
+    }
+    show(pick); clearTimeout(qt); q = pick; view = 'search'; page = 0; renderTabs(); load(false);
+  }
+  Object.assign(window.Radio, { voice, onVoice(state, texts) {
+    hearing(state === 'listen');
+    if (state === 'text') { try { heardText(JSON.parse(texts)); } catch (e) { /* brak */ } }
+    else if (state === 'none') toast(T('Nie usłyszałem nazwy stacji. Spróbuj jeszcze raz.'));
+    else if (state === 'missing') toast(T('To urządzenie nie ma rozpoznawania mowy.'));
+  } });
+  if (canVoice()) { $('#qm').hidden = false; $('#qm').title = T('Szukaj głosem'); $('#qm').setAttribute('aria-label', T('Szukaj głosem')); $('#qm').onclick = (e) => { e.preventDefault(); voice(); }; window.PakerMowa = { title: T('Szukaj głosem'), for: (el) => el.id === 'q', start: voice }; }
 
   /* ---------- odtwarzacz na dole ---------- */
   function renderPlayer() {

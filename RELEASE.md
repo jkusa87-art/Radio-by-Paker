@@ -1,5 +1,5 @@
-## radio 1.9.34
+## radio 1.9.35
 
-Android: program pokazuje wykonawcę i tytuł utworu, także w powiadomieniu, na ekranie blokady i w Android Auto. Dotyczy to stacji, które wysyłają te dane. Wyszukiwarka radzi sobie ze spacjami: „Melo radio” znajdzie Meloradio, a „radiofest” Radio Fest. Dodane Radio WaMa z Olsztyna.
+Wyszukiwanie głosowe stacji: naciśnij mikrofon przy polu „Szukaj stacji” i powiedz nazwę, np. „Radio Zet”. Działa na telefonie i telewizorze z Androidem, które mają rozpoznawanie mowy, oraz w przeglądarce Chrome. Na telewizorze mikrofon jest też na klawiaturze pilota. Radio milknie na czas mówienia.
 
-Android: the app shows the artist and song title, also in the notification, on the lock screen and in Android Auto. This works for stations that send this data. Search copes with spaces: “Melo radio” finds Meloradio and “radiofest” finds Radio Fest. Added Radio WaMa from Olsztyn, Poland.
+Voice search for stations: press the microphone next to “Search stations” and say the name. It works on Android phones and TVs that have speech recognition, and in the Chrome browser. On a TV the microphone is also on the remote-control keyboard. The radio goes quiet while you speak.

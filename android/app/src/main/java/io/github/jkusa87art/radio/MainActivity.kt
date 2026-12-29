@@ -211,12 +211,65 @@ class MainActivity : Activity() {
     override fun onStop() {
         super.onStop()
         val dark = !(getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isInteractive
-        if (isTv && (leaving || isFinishing || dark)) silence()
+        if (isTv && !listening && (leaving || isFinishing || dark)) silence()
     }
+    /* ---------- wyszukiwanie głosowe: okno rozpoznawania mowy z telefonu lub telewizora, a bez niego sama usługa ---------- */
+    private var listening = false
+    private var voiceVolume = -1f
+    private var ear: android.speech.SpeechRecognizer? = null
+    private var voiceArgs = arrayOf("", "")
+    private fun voiceIntent() = Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+        .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_WEB_SEARCH)
+        .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, voiceArgs[0]).putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, voiceArgs[1])
+        .putExtra(android.speech.RecognizerIntent.EXTRA_MAX_RESULTS, 5).putExtra(android.speech.RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName)
+    private fun voiceWindow() = voiceIntent().resolveActivity(packageManager) != null
+    private fun emitVoice(state: String, texts: List<String> = emptyList()) = js("window.Radio&&Radio.onVoice&&Radio.onVoice('$state',${JSONObject.quote(org.json.JSONArray(texts).toString())})")
+    /** Radio milknie na czas mówienia, żeby mikrofon słyszał człowieka, a nie głośnik. */
+    private fun hush(on: Boolean) = withController { c -> if (on) { if (voiceVolume < 0) { voiceVolume = c.volume; c.volume = 0f } } else if (voiceVolume >= 0) { c.volume = voiceVolume; voiceVolume = -1f } }
+    private fun voiceEnd(texts: List<String>?) {
+        if (!listening) return
+        listening = false; ear?.destroy(); ear = null; hush(false)
+        emitVoice(if (texts == null) "off" else if (texts.isEmpty()) "none" else "text", texts.orEmpty())
+    }
+    private fun voiceStart() {
+        if (listening) { voiceEnd(null); return }
+        if (voiceWindow()) try {
+            listening = true; hush(true)
+            @Suppress("DEPRECATION") startActivityForResult(voiceIntent().addFlags(Intent.FLAG_ACTIVITY_NO_USER_ACTION), 8); return
+        } catch (e: Exception) { listening = false; hush(false) }
+        if (!android.speech.SpeechRecognizer.isRecognitionAvailable(this)) { emitVoice("missing"); return }
+        if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 8); return }
+        listening = true; hush(true); emitVoice("listen")
+        ear = android.speech.SpeechRecognizer.createSpeechRecognizer(this).apply {
+            setRecognitionListener(object : android.speech.RecognitionListener {
+                override fun onResults(b: Bundle) = voiceEnd(b.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION).orEmpty())
+                override fun onError(error: Int) = voiceEnd(emptyList())
+                override fun onReadyForSpeech(b: Bundle?) {}
+                override fun onBeginningOfSpeech() {}
+                override fun onRmsChanged(v: Float) {}
+                override fun onBufferReceived(b: ByteArray?) {}
+                override fun onEndOfSpeech() {}
+                override fun onPartialResults(b: Bundle?) {}
+                override fun onEvent(t: Int, b: Bundle?) {}
+            })
+            startListening(voiceIntent())
+        }
+    }
+    override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, results: IntArray) {
+        super.onRequestPermissionsResult(code, permissions, results)
+        if (code == 8) { if (results.firstOrNull() == PackageManager.PERMISSION_GRANTED) voiceStart() else emitVoice("off") }
+    }
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(code: Int, result: Int, data: Intent?) {
+        @Suppress("DEPRECATION") super.onActivityResult(code, result, data)
+        if (code == 8) voiceEnd(if (result == RESULT_OK) data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS).orEmpty() else null)
+    }
+
     private fun silence() = withController { c -> c.stop(); c.clearMediaItems() }
 
     override fun onDestroy() {
         PlaybackService.onStep = null; PlaybackService.onStation = null
+        ear?.destroy(); ear = null; if (voiceVolume >= 0) { controller?.volume = voiceVolume; voiceVolume = -1f }
         pending.clear(); sleepHandler.removeCallbacksAndMessages(null)
         eqFx?.release(); loudFx?.release()
         controller?.removeListener(listener)
@@ -233,6 +286,8 @@ class MainActivity : Activity() {
             }
             return true
         }
+        // przycisk szukania na pilocie albo klawiaturze
+        if (event.keyCode == KeyEvent.KEYCODE_SEARCH) { if (event.action == KeyEvent.ACTION_UP) js("window.Radio&&Radio.voice&&Radio.voice()"); return true }
         if (event.action == KeyEvent.ACTION_UP) {
             val k = when (event.keyCode) {
                 KeyEvent.KEYCODE_MEDIA_NEXT -> "next"
@@ -256,6 +311,9 @@ class MainActivity : Activity() {
             runOnUiThread { try { startActivity(i) } catch (e: android.content.ActivityNotFoundException) { } }; return true
         }
         @JavascriptInterface fun version(): String = try { packageManager.getPackageInfo(packageName, 0).versionName ?: "" } catch (e: Exception) { "" }
+        @JavascriptInterface fun canVoice(): Boolean = try { voiceWindow() || android.speech.SpeechRecognizer.isRecognitionAvailable(this@MainActivity) } catch (e: Exception) { false }
+        /** Rozpoznawanie mowy (drugie wywołanie je przerywa); wynik wraca do Radio.onVoice. */
+        @JavascriptInterface fun voice(lang: String, prompt: String) { runOnUiThread { voiceArgs = arrayOf(lang, prompt); voiceStart() } }
         @JavascriptInterface fun setLang(code: String) {
             val cfg = Configuration(resources.configuration); cfg.setLocale(Locale.forLanguageTag(code)); texts = createConfigurationContext(cfg)
         }
