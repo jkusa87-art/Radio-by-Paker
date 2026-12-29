@@ -547,7 +547,8 @@
     if (v === 'help') return howTo(0);
     if (v === 'tag') return pickTag();
     if (v === 'country' && view === 'country') return pickCountry();
-    clearTimeout(qt); setView(v); // także w trakcie szukania: zakładka pokazuje całą swoją listę, a wpisana nazwa znika renderTabs(); if (v === 'map' && byPilot()) setTimeout(mapEnter, 150); // z pilota od razu wybiera się stacje
+    // także w trakcie szukania: zakładka pokazuje całą swoją listę, a wpisana nazwa znika
+    clearTimeout(qt); setView(v); renderTabs(); if (v === 'map' && byPilot()) setTimeout(mapEnter, 150); // z pilota od razu wybiera się stacje
   });
   $('#mapw').addEventListener('pointerdown', () => mapLeave(false), true);
 
@@ -1176,7 +1177,7 @@
     $('#cq').focus();
     d.querySelector('#cl').addEventListener('click', (e) => {
       const b = e.target.closest('.ci'); if (!b) return;
-      if (cc !== b.dataset.cc) setRegion(null); cc = b.dataset.cc; store.set('cc', cc); if (A && A.country) A.country(cc); closeDialog(); if (view === 'search') searchIn('country'); else setView('country');
+      if (cc !== b.dataset.cc) setRegion(null); cc = b.dataset.cc; store.set('cc', cc); if (A && A.country) A.country(cc); closeDialog(); setView('country');
     });
     const c = cacheGet('countries');
     if (!c || Date.now() - c.at > 7 * 24 * 3600e3) {
