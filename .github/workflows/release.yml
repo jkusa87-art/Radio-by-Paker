@@ -46,7 +46,7 @@ jobs:
         run: |
           node -e "
           globalThis.self=globalThis;require('./shared/miasta.js');const C=require('./shared/core.js');
-          (async()=>{for(const cc of ['PL','DE','CZ','FR','GB','US','IT','ES','UA','BR']){const r=await fetch(C.SERVERS[0]+C.query({cc,limit:1500}),{headers:{'User-Agent':'RadioByPaker/test'}}),raw=await r.json(),l=C.stations(raw),had=l.filter(s=>s.lat||s.lng).length,p=l.map(s=>[s,C.place(s)]),ok=p.filter(x=>x[1]);
+          (async()=>{for(const cc of ['PL','DE','CZ','FR','GB','US','IT','ES','UA','BR']){const r=await fetch('https://'+C.SERVERS[1]+C.query({cc,limit:1500}),{headers:{'User-Agent':'RadioByPaker/test'}}),raw=await r.json(),l=C.stations(raw),had=l.filter(s=>s.lat||s.lng).length,p=l.map(s=>[s,C.place(s)]),ok=p.filter(x=>x[1]);
           console.log('MAPA',cc,'stacji',l.length,'z położeniem w katalogu',had,'na mapie',ok.length,'miejsc',new Set(ok.map(x=>x[1][0].toFixed(2)+','+x[1][1].toFixed(2))).size,'dane KB',Math.round(JSON.stringify(raw).length/1024));
           console.log('  np.',ok.filter(x=>x[1][2]).filter((x,i)=>i%Math.ceil(ok.length/(cc==='PL'?60:14))===0).map(x=>x[0].name+' > '+x[1][2]).join(' | '));}})()"
   desktop-linux:
