@@ -49,4 +49,12 @@ assert.strictEqual(C.spoken('play Rock Antenne'), 'Rock Antenne');
 assert.strictEqual(C.spoken('Playlista FM'), 'Playlista FM');
 assert.strictEqual(C.spoken('Radio Findus'), 'Radio Findus');
 assert.strictEqual(C.spoken('播放音乐之声'), '音乐之声');
+const reg = (k) => C.REGIONS.PL.find((r) => r.key === k), rk = (name, k, state) => C.regionRank({ name, state, tags: [] }, reg(k));
+assert.strictEqual(C.REGIONS.PL.length, 16);
+assert.strictEqual(rk('RMF MAXX Pomorze', 'Mazowieckie'), 2); assert.strictEqual(rk('RMF MAXX Pomorze', 'Pomorskie'), 0);
+assert.strictEqual(rk('ESKA Warszawa', 'Mazowieckie'), 0); assert.strictEqual(rk('Radio ZET', 'Śląskie'), 1); assert.strictEqual(rk('RMF FM', 'Małopolskie', 'Małopolskie'), 0);
+assert.strictEqual(rk('Radio Dolny Śląsk', 'Śląskie'), 2); assert.strictEqual(rk('Radio Dolny Śląsk', 'Dolnośląskie'), 0); assert.strictEqual(rk('Radio Śląsk', 'Śląskie'), 0);
+assert.strictEqual(rk('Pomorze Zachodnie', 'Pomorskie'), 2); assert.strictEqual(rk('X', 'Pomorskie', 'Zachodniopomorskie'), 1); assert.strictEqual(rk('X', 'Łódzkie', 'Łódź'), 0); assert.strictEqual(rk('X', 'Opolskie', 'Małopolskie'), 1); assert.strictEqual(rk('X', 'Pomorskie', 'Kujawsko-Pomorskie'), 1);
+for (const r of C.REGIONS.PL) { assert.strictEqual(rk('X', r.key, r.key), 0, r.key); assert.strictEqual(C.REGIONS.PL.filter((o) => rk('X', o.key, r.key) === 0).length, 1, r.key); }
+assert.deepStrictEqual(C.byRegion([{ name: 'Eska Gdańsk' }, { name: 'RMF' }, { name: 'Eska Łódź' }], reg('Łódzkie')).map((s) => s.name), ['Eska Łódź', 'RMF', 'Eska Gdańsk']);
 console.log('testy OK');

@@ -52,6 +52,10 @@ class PlaybackService : MediaLibraryService() {
             if (!Regex("[A-Z]{2}").matches(cc) || w.getString("cc", null) == cc) return
             w.edit().putString("cc", cc).apply(); main.post { onList?.invoke("popular") }
         }
+        internal fun saveRegion(ctx: android.content.Context, json: String) {
+            val w = ctx.getSharedPreferences("w", 0); if (w.getString("region", "") == json) return
+            w.edit().putString("region", json).apply(); main.post { onList?.invoke("popular") }
+        }
         /** Identyfikator sesji dźwięku (do korektora i wyrównania głośności). */
         @Volatile var audioSession: Int = 0
         private val timer = android.os.Handler(android.os.Looper.getMainLooper())
@@ -124,20 +128,22 @@ class PlaybackService : MediaLibraryService() {
         return r
     }
     private fun country(): String = getSharedPreferences("w", 0).getString("cc", "").orEmpty().ifEmpty { java.util.Locale.getDefault().country }
+    private fun region(): JSONObject? = try { JSONObject(getSharedPreferences("w", 0).getString("region", "").orEmpty()).takeIf { it.optString("cc") == country() } } catch (e: org.json.JSONException) { null }
+    private fun place(): String = country() + "/" + region()?.optString("key").orEmpty()
     @Volatile private var popularFailed = false
     @Volatile private var found: List<JSONObject> = emptyList()
     private fun popularFresh(): Boolean {
         val w = getSharedPreferences("w", 0); val age = System.currentTimeMillis() - w.getLong("popularAt", 0)
-        return w.getString("popularCc", null) == country() && age in 0..6 * 3600_000L && stations("popular").isNotEmpty()
+        return w.getString("popularCc", null) == place() && age in 0..6 * 3600_000L && stations("popular").isNotEmpty()
     }
     /** Popularne stacje w kraju użytkownika; bez zasięgu – ostatnio pobrane. */
     private fun popular(): List<JSONObject> {
         if (popularFresh()) return stations("popular")
-        val cc = country()
+        val at = place()
         try {
-            val l = Catalog.popular(cc) { permitted(it) }
+            val l = Catalog.popular(country(), region()) { permitted(it) }
             if (l.isEmpty()) throw java.io.IOException("empty")
-            getSharedPreferences("w", 0).edit().putString("popular", JSONArray(l).toString()).putString("popularCc", cc).putLong("popularAt", System.currentTimeMillis()).apply()
+            getSharedPreferences("w", 0).edit().putString("popular", JSONArray(l).toString()).putString("popularCc", at).putLong("popularAt", System.currentTimeMillis()).apply()
             popularFailed = false
             return l
         } catch (e: Exception) { popularFailed = true; return stations("popular").ifEmpty { throw e } }

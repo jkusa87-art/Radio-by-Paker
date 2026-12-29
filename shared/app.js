@@ -56,7 +56,12 @@
   }
   carPlayed();
   store.set('favs', favs); store.set('recent', recent);
+  /* Region w wybranym kraju: jego stacje są pierwsze, a wersje dla innych regionów ostatnie. */
+  let reg = store.get('region', null); if (reg && (reg.cc !== cc || !Array.isArray(reg.mine))) reg = null;
+  if (reg && C.REGIONS[cc]) { const r = C.REGIONS[cc].find((x) => x.key === reg.key); reg = r ? Object.assign({ cc }, r) : null; }
+  const tellRegion = () => { if (A && A.region) A.region(reg ? JSON.stringify(reg) : ''); };
   if (A && A.country) A.country(cc);
+  tellRegion();
 
   /* ====================== katalog (Radio Browser) ====================== */
   let server = store.get('server', '');
@@ -89,7 +94,7 @@
   /* ====================== widoki ====================== */
   let flt = store.get('flt', { lang: '', br: 0 });
   const fk = () => '|' + flt.lang + flt.br;
-  function viewKey() { return (view === 'search' ? 's:' + q.toLowerCase() + ':' + tag : view === 'world' ? 'w:' + tag : 'c:' + cc + ':' + tag) + fk(); }
+  function viewKey() { return (view === 'search' ? 's:' + q.toLowerCase() + ':' + tag : view === 'world' ? 'w:' + tag : 'c:' + cc + (reg ? '/' + reg.key : '') + ':' + tag) + fk(); }
   const tagLabel = (t) => String(t || '').split('|')[0];
   function viewQuery(offset, t, name) {
     const o = { offset, limit: 300, tag: t === undefined ? tag : t, https: web, lang: flt.lang, br: flt.br };
@@ -107,8 +112,14 @@
       const [b, ...a] = await Promise.all([api(C.query({ limit: 150, https: web, lang: flt.lang, br: flt.br, tag: q, loose: true })).catch(() => []), ...C.spellings(q).map((name, i) => { const r = api(viewQuery(0, undefined, name)); return i ? r.catch(() => []) : r; })]);
       return C.withExtra(C.stations([].concat(...a, b)), { q });
     }
-    const list = C.stations(await api(viewQuery(offset)));
-    return view === 'country' && !tag && !offset && !flt.lang && !flt.br ? C.withExtra(list, { cc }) : list;
+    const r = view === 'country' ? reg : null, near = { cc, tag, https: web, lang: flt.lang, br: flt.br, limit: 100 };
+    const [main, ...local] = await Promise.all([api(viewQuery(offset))].concat(r && !offset ? r.states.map((state) => Object.assign({ state }, near)).concat(r.names.map((name) => Object.assign({ name }, near))).map((o) => api(C.query(o)).catch(() => [])) : []));
+    let list = C.stations(main);
+    if (view === 'country' && !tag && !offset && !flt.lang && !flt.br) list = C.withExtra(list, { cc });
+    if (!r) return list;
+    const ids = new Set(list.map((s) => s.id)); // stacje regionu spoza pierwszej strony katalogu (x: nie liczą się do dalszych stron)
+    for (const s of C.stations([].concat(...local))) if (!ids.has(s.id) && C.regionRank(s, r) === 0) list.push(Object.assign(s, { x: 1 }));
+    return C.byRegion(offset ? list : list.sort((a, b) => b.clicks - a.clicks), r);
   }
   const playable = (list) => (web ? list.filter(C.isHttps) : list);
   let loadSeq = 0;
@@ -137,7 +148,7 @@
     loading = true; const seq = loadSeq; const key = viewKey();
     try {
       const c = cacheGet(key); const have = c ? c.data : [];
-      const data = await fetchView(have.filter((s) => !s.custom).length);
+      const data = await fetchView(have.filter((s) => !s.custom && !s.x).length);
       if (seq !== loadSeq) return;
       const ids = new Set(have.map((s) => s.id));
       const all = have.concat(data.filter((s) => !ids.has(s.id)));
@@ -574,9 +585,12 @@
     else if (view === 'country') crumb = T('Najpopularniejsze: {c}', { c: regionName(cc) });
     else if (view === 'world') crumb = T('Najpopularniejsze na świecie');
     else crumb = T('Wyniki wyszukiwania: „{q}”', { q });
+    const regChip = view === 'country' ? `<button type="button" class="chip reg${reg ? ' on' : ''}" id="reg">${ICO.pin || ''}${esc(reg ? reg.key : T('Region'))}<i class="dd">▾</i></button>` : '';
     const count = items.length ? `<small>${T('Stacje: {n}', { n: num.format(items.length) + (more ? '+' : '') })}</small>` : '';
     const tagChip = tag && view !== 'fav' ? `<button type="button" class="chip" id="untag">${ICO.tag}${esc(tagLabel(tag))}${ICO.x}</button>` : '';
-    $('#crumbs').innerHTML = `<b>${esc(crumb)}</b>${tagChip}${count}${web && view !== 'fav' ? `<small class="hint" title="${esc(T('W przeglądarce działają tylko stacje z bezpiecznym strumieniem (https). Wszystkie stacje są w programie na komputer i Androida.'))}">https</small>` : ''}`;
+    $('#crumbs').innerHTML = `<b>${esc(crumb)}</b>${regChip}${tagChip}${count}${web && view !== 'fav' ? `<small class="hint" title="${esc(T('W przeglądarce działają tylko stacje z bezpiecznym strumieniem (https). Wszystkie stacje są w programie na komputer i Androida.'))}">https</small>` : ''}`;
+    $('#crumbs').classList.toggle('cv', view === 'country');
+    const rb = $('#reg'); if (rb) rb.onclick = pickRegion;
     const ut = $('#untag'); if (ut) ut.onclick = () => { tag = ''; page = 0; load(false); };
     $('#pn').textContent = T('Strona {a} z {b}', { a: page + 1, b: pc + (more ? '+' : '') });
     $('#pager').style.visibility = pc > 1 || more ? '' : 'hidden';
@@ -1065,13 +1079,30 @@
     $('#cq').focus();
     d.querySelector('#cl').addEventListener('click', (e) => {
       const b = e.target.closest('.ci'); if (!b) return;
-      cc = b.dataset.cc; store.set('cc', cc); if (A && A.country) A.country(cc); closeDialog(); setView('country');
+      if (cc !== b.dataset.cc) setRegion(null); cc = b.dataset.cc; store.set('cc', cc); if (A && A.country) A.country(cc); closeDialog(); setView('country');
     });
     const c = cacheGet('countries');
     if (!c || Date.now() - c.at > 7 * 24 * 3600e3) {
       try { const raw = await api('/json/countries'); const slim = raw.map((x) => ({ cc: (x.iso_3166_1 || '').toUpperCase(), k: x.stationcount })); cachePut('countries', slim); if (!$('#dlg').hidden) fill(slim); }
       catch (e) { if (!list && $('#cl')) $('#cl').innerHTML = `<div class="empty"><p>${T('Brak połączenia z katalogiem stacji. Spróbuj ponownie później.')}</p></div>`; }
     }
+  }
+
+  function setRegion(r) { reg = r ? Object.assign({ cc }, r) : null; store.set('region', reg); tellRegion(); }
+  async function pickRegion() {
+    const d = openDialog(T('Wybierz region'), `<p class="mut rgn">${T('Stacje z regionu będą na początku listy, także w Android Auto.')}</p><div class="list" id="rl"><div class="empty"><span class="spin"></span></div></div>`, 'wide');
+    let list = C.REGIONS[cc];
+    d.addEventListener('click', (e) => { const b = e.target.closest('[data-rg]'); if (!b) return; const i = +b.dataset.rg; setRegion(i < 0 ? null : list[i]); closeDialog(); setView('country'); });
+    if (!list) {
+      const key = 'states:' + cc, c = cacheGet(key), land = (items.find((s) => s.cc === cc && s.country) || {}).country; let names = c && c.data;
+      if (!names) try {
+        const m = new Map(); for (const s of await api('/json/states/' + encodeURIComponent(land || new Intl.DisplayNames(['en'], { type: 'region' }).of(cc)) + '/')) { const n = String(s.name || '').trim(); if (n.length > 2 && n.length < 40) { const k = n.toLowerCase(), x = m.get(k); if (x) x.k += s.stationcount; else m.set(k, { n, k: s.stationcount }); } }
+        names = [...m.values()].filter((x) => x.k > 1).sort((a, b) => b.k - a.k).slice(0, 60).map((x) => x.n).sort((a, b) => a.localeCompare(b, LANG)); cachePut(key, names);
+      } catch (e) { names = []; }
+      list = names.map(C.regionOf);
+    }
+    const el = $('#rl'); if (!el) return;
+    el.innerHTML = `<button type="button" class="ci${reg ? '' : ' on'}" data-rg="-1"><span>${esc(T('Cały kraj'))}</span></button>` + list.map((r, i) => `<button type="button" class="ci${reg && reg.key === r.key ? ' on' : ''}" data-rg="${i}"><span>${esc(r.key)}</span></button>`).join('');
   }
 
   const normK = (n) => String(n).toLowerCase().replace(/[^a-z0-9\u00c0-\uffff]/g, '');

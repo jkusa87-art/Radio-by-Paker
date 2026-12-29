@@ -49,7 +49,7 @@
       logo: /^https?:\/\//i.test(clean(s.favicon)) ? clean(s.favicon) : '',
       home: /^https?:\/\//i.test(clean(s.homepage)) ? clean(s.homepage) : '',
       cc: clean(s.countrycode).toUpperCase(),
-      country: clean(s.country),
+      country: clean(s.country), state: clean(s.state),
       tags: tags.slice(0, 6),
       codec: clean(s.codec).toUpperCase(),
       br: +s.bitrate || 0,
@@ -86,6 +86,7 @@
     if (o.cc) p.set('countrycode', o.cc);
     if (o.tag) { p.set('tag', o.tag); if (!o.loose) p.set('tagExact', 'true'); }
     if (o.name) p.set('name', o.name);
+    if (o.state) p.set('state', o.state);
     if (o.lang) { p.set('language', o.lang); p.set('languageExact', 'true'); }
     if (o.br) p.set('bitrateMin', String(o.br));
     if (o.https) p.set('is_https', 'true');
@@ -102,9 +103,42 @@
   function spoken(t) {
     return clean(t).replace(/[.,!?。！？…]+$/, '').replace(/^(proszę |please )?(włącz|puść|zagraj|odtwórz|szukaj|wyszukaj|znajdź|otwórz|play|turn on|search for|search|find|open|spiele|spiel|suche|starte|mets|joue|cherche|pon|reproduce|busca|metti|riproduci|cerca|toca|procura|speel|zoek|zapni|pusť|přehraj|najdi|zahraj|увімкни|знайди|включи|найди|播放|搜索|打开)\s*(?=\S{2})/i, (m, a, b, i, s) => (/\s$/.test(m) || /[\u4e00-\u9fff]$/.test(m) ? '' : m)).trim();
   }
+  /* Regiony. Polska: nazwa; szukane województwo w katalogu; szukane miasta w nazwach stacji; początki słów, po których poznajemy stację z regionu (bez polskich liter). */
+  const REGIONS = { PL: [
+    'Dolnośląskie;Dolno,Lower Silesia;Wroc,Legnic,Wałbrzych;dolnoslask,wroclaw,legnic,walbrzych,jelenia gora,lubin',
+    'Kujawsko-pomorskie;Kujawsk,Kuyavi;Bydgoszcz,Toru;kujaw,kuyavi,bydgoszcz,torun,wloclaw,grudziadz,inowroclaw',
+    'Lubelskie;Lubelsk,Lublin;Lublin,Zamo;lublin,lubelsk,zamosc,biala podlaska,pulawy',
+    'Lubuskie;Lubusk,Lubusz;Zielona G,Gorz;lubusk,lubusz,zielona gora,gorzow',
+    'Łódzkie;dzkie,Lodz;dź,Piotrk;lodz,piotrkow,belchatow,skierniewic,kutno',
+    'Małopolskie;opolskie,Lesser Poland;Krak,Tarnów,Małopolska;malopolsk,lesser poland,krakow,tarnow ,zakopan,podhal,nowy sacz',
+    'Mazowieckie;Mazow,Masovi;Warszaw,Radom,Mazowsze;mazow,masovi,warszaw,warsaw,radom ,plock,siedlc,ciechanow,ostrolek',
+    'Opolskie;Opolsk,Opole;Opole,Nysa;opole,opolsk,nysa,kedzierzyn',
+    'Podkarpackie;Podkarp,Subcarpath;Rzesz,Przemy;podkarpac,subcarpath,rzeszow,przemysl ,krosno',
+    'Podlaskie;Podlask,Podlachi;Białystok,Suwa;podlask,podlachi,bialystok,suwal,lomza',
+    'Pomorskie;Pomorsk,Pomerani;Gda,Trójmiasto,Pomorze;pomorsk,pomorze,pomerani,gdansk,gdynia,sopot,trojmiast,slupsk',
+    'Śląskie;ląskie,Silesi;Śląsk,Katowic,Częstochow;slask,silesi,katowic,gliwic,czestochow,bielsk,sosnow,rybnik,zabrz,piekary,tarnowskie',
+    'Świętokrzyskie;krzyskie,Holy Cross;Kielc,Ostrowiec;swietokrzysk,holy cross,kielc,ostrowiec',
+    'Warmińsko-mazurskie;Warmi,Masuri;Olsztyn,Elbl;warmi,masuri,mazursk,mazury,olsztyn,elblag',
+    'Wielkopolskie;Wielkopol,Greater Poland;Pozna,Kalisz,Wielkopolska;wielkopolsk,greater poland,poznan,kalisz,konin,leszno,gniezno',
+    'Zachodniopomorskie;Zachodnio,West Pomerani;Szczecin,Koszalin;zachodniopomorsk,szczecin,koszalin,kolobrzeg',
+  ].map((l) => { const [key, st, nm, w] = l.split(';'); return { key, states: st.split(','), names: nm.split(','), mine: w.split(',') }; }) };
+  for (const r of REGIONS.PL) r.others = [].concat(...REGIONS.PL.filter((x) => x !== r).map((x) => x.mine));
+  /* „Dolny Śląsk” nie jest Śląskiem, a „Pomorze Zachodnie” Pomorzem */
+  const fold = (s) => ' ' + clean(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/gi, 'l').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+    .replace(/doln[a-z]* slask[a-z]*|dolno slask[a-z]*|lower silesia[a-z]*/g, 'dolnoslask').replace(/zachodni[a-z]* pomorz[a-z]*|pomorz[a-z]* zachodni[a-z]*|zachodnio pomorsk[a-z]*|west pomerani[a-z]*/g, 'zachodniopomorsk').replace(/kujawsko pomorsk[a-z]*/g, 'kujaw') + ' ';
+  /* 0 – stacja z regionu, 1 – ogólnopolska, 2 – wersja dla innego regionu */
+  function regionRank(s, r) {
+    const hit = (t, l) => { const x = fold(t); return l.some((w) => x.includes(' ' + w)); };
+    if (hit(s.name, r.mine)) return 0; if (hit(s.name, r.others || [])) return 2;
+    return hit((s.state || '') + ' , ' + (s.tags || []).join(' , '), r.mine) ? 0 : 1;
+  }
+  const byRegion = (list, r) => list.map((s, i) => [regionRank(s, r), i, s]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((x) => x[2]);
+  /* Region w kraju bez własnej listy: nazwa z katalogu */
+  const regionOf = (name) => ({ key: name, states: [name], names: [name], mine: [fold(name).trim()], others: [] });
+
   /* Stacje dodane na prośbę słuchaczy. Gdy katalog już taką ma, zostaje ta z katalogu. */
-  const EXTRA = [{ id: 'p-wama', name: 'Radio WaMa', url: 'https://stream.radio7.pl:8002/wama.mp3', logo: 'https://radiowama.pl/assets/radio-wama-logo.png', home: 'https://radiowama.pl/', cc: 'PL', country: 'Poland', tags: [], codec: 'MP3', br: 0, clicks: 0, lat: 0, lng: 0, hls: false, ok: true, custom: true },
-    { id: 'p-dewuradio', name: 'Dewuradio', url: 'https://stream4.nadaje.com:10185/radio', logo: 'https://dewuradio.pl/wp-content/uploads/2024/12/cropped-dr1-270x270.jpg', home: 'https://dewuradio.pl/', cc: 'PL', country: 'Poland', tags: ['rock', 'indie', 'alternative'], codec: 'MP3', br: 160, clicks: 0, lat: 0, lng: 0, hls: false, ok: true, custom: true },
+  const EXTRA = [{ id: 'p-wama', name: 'Radio WaMa', url: 'https://stream.radio7.pl:8002/wama.mp3', logo: 'https://radiowama.pl/assets/radio-wama-logo.png', home: 'https://radiowama.pl/', cc: 'PL', country: 'Poland', state: 'Warmińsko-mazurskie', tags: [], codec: 'MP3', br: 0, clicks: 0, lat: 0, lng: 0, hls: false, ok: true, custom: true },
+    { id: 'p-dewuradio', name: 'Dewuradio', url: 'https://stream4.nadaje.com:10185/radio', logo: 'https://dewuradio.pl/wp-content/uploads/2024/12/cropped-dr1-270x270.jpg', home: 'https://dewuradio.pl/', cc: 'PL', country: 'Poland', state: 'Dolnośląskie', tags: ['rock', 'indie', 'alternative'], codec: 'MP3', br: 160, clicks: 0, lat: 0, lng: 0, hls: false, ok: true, custom: true },
     { id: 'p-red7', name: 'Radio Red7', url: 'https://s.red7.pl/stream256', logo: 'https://red7.pl/img/R7.webp', home: 'https://red7.pl/', cc: 'PL', country: 'Poland', tags: ['club', 'dance'], codec: 'MP3', br: 256, clicks: 0, lat: 0, lng: 0, hls: false, ok: true, custom: true },
     { id: 'p-red7-vibe', name: 'Red7 Vibe', url: 'https://s.red7.pl/edm256', logo: 'https://red7.pl/img/R7.webp', home: 'https://red7.pl/', cc: 'PL', country: 'Poland', tags: ['edm', 'dance'], codec: 'MP3', br: 256, clicks: 0, lat: 0, lng: 0, hls: false, ok: true, custom: true },
     { id: 'p-red7-disco', name: 'Red7 Disco', url: 'https://s.red7.pl/disco256', logo: 'https://red7.pl/img/R7.webp', home: 'https://red7.pl/', cc: 'PL', country: 'Poland', tags: ['disco polo'], codec: 'MP3', br: 256, clicks: 0, lat: 0, lng: 0, hls: false, ok: true, custom: true },
@@ -148,5 +182,5 @@
     return false;
   }
 
-  return { streamUrl, httpEnabled, SERVERS, LANG_CC, defaultCountry, station, stations, isHttps, query, spellings, spoken, withExtra, icyTitle, tidyTitle, icecastTitle, newer };
+  return { streamUrl, httpEnabled, SERVERS, LANG_CC, defaultCountry, station, stations, isHttps, query, spellings, spoken, REGIONS, regionRank, byRegion, regionOf, withExtra, icyTitle, tidyTitle, icecastTitle, newer };
 });

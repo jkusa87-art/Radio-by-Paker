@@ -118,6 +118,13 @@ class AutoTest {
         all.forEachIndexed { i, b -> c.drawBitmap(b, 10f + i % 4 * 340, 10f + i / 4 * 340, null) }
         InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")?.let { d -> java.io.File(d).mkdirs(); java.io.File(d, "logo.png").outputStream().use { sheet.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }
     }
+    @Test fun regionComesFirst() {
+        val mine = listOf("mazow", "warszaw"); val others = listOf("pomorsk", "pomorze", "dolnoslask"); fun r(n: String, state: String = "") = Catalog.rank(JSONObject().put("name", n).put("state", state), mine, others)
+        assertEquals(0, r("ESKA Warszawa")); assertEquals(2, r("RMF MAXX Pomorze")); assertEquals(2, r("Radio Dolny Śląsk")); assertEquals(1, r("Radio ZET")); assertEquals(0, r("Radio ZET", "Mazowieckie")); assertEquals(" zachodniopomorsk ", Catalog.fold("Pomorze Zachodnie"))
+        open("popular"); waitFor(15_000, "popularne") { ids("popular") == listOf("id-Popularna") }
+        PlaybackService.saveRegion(ctx, JSONObject().put("cc", "DE").put("key", "Bayern").put("states", JSONArray()).put("names", JSONArray().put("Bayern 1")).put("mine", JSONArray().put("bayern")).put("others", JSONArray()).toString())
+        waitFor(15_000, "region w samochodzie: ${ids("popular")}") { ids("popular") == listOf("id-Bayern 1", "id-Popularna") }
+    }
     @Test fun titlesAndSpelling() {
         assertEquals("Łzy - Agnieszka już dawno", SongTitles.fromIcy("StreamTitle='Łzy - Agnieszka już dawno';".toByteArray(charset("windows-1250")), "PL"))
         assertEquals("Łzy - Oczy", SongTitles.fromIcy("StreamTitle='Łzy - Oczy';StreamUrl='';".toByteArray(), "PL")); assertEquals("", SongTitles.tidy(" - Unknown - "))

@@ -2167,6 +2167,66 @@
 "Телефон или компьютер и колонка должны быть в одной сети Wi-Fi.",
 "Telefon veya bilgisayar ile hoparlör aynı Wi-Fi ağında olmalıdır.",
 "手机或电脑与音箱必须连接同一 Wi-Fi 网络。"
+],
+"Region": [
+"Region",
+"Region",
+"Région",
+"Región",
+"Regione",
+"Região",
+"Regio",
+"Region",
+"Región",
+"Регіон",
+"Регион",
+"Bölge",
+"地区"
+],
+"Wybierz region": [
+"Choose region",
+"Region wählen",
+"Choisir la région",
+"Elegir región",
+"Scegli la regione",
+"Escolher região",
+"Regio kiezen",
+"Vyberte region",
+"Vyberte región",
+"Виберіть регіон",
+"Выберите регион",
+"Bölge seçin",
+"选择地区"
+],
+"Cały kraj": [
+"Whole country",
+"Ganzes Land",
+"Tout le pays",
+"Todo el país",
+"Tutto il Paese",
+"Todo o país",
+"Hele land",
+"Celá země",
+"Celá krajina",
+"Уся країна",
+"Вся страна",
+"Tüm ülke",
+"全国"
+],
+"Stacje z regionu będą na początku listy, także w Android Auto.": [
+"Stations from the region come first in the list, also in Android Auto.",
+"Sender aus der Region stehen am Anfang der Liste, auch in Android Auto.",
+"Les stations de la région apparaissent en premier, aussi dans Android Auto.",
+"Las emisoras de la región aparecen primero, también en Android Auto.",
+"Le stazioni della regione compaiono per prime, anche in Android Auto.",
+"As estações da região aparecem primeiro, também no Android Auto.",
+"Zenders uit de regio staan bovenaan, ook in Android Auto.",
+"Stanice z regionu budou na začátku seznamu, i v Android Auto.",
+"Stanice z regiónu budú na začiatku zoznamu, aj v Android Auto.",
+"Станції регіону будуть на початку списку, також в Android Auto.",
+"Станции региона будут в начале списка, также в Android Auto.",
+"Bölgedeki istasyonlar listenin başında yer alır, Android Auto’da da.",
+"该地区的电台将排在列表最前面，Android Auto 中也是如此。"
 ]
 };
   function pick(saved, system) {

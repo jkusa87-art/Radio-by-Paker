@@ -358,6 +358,8 @@ class MainActivity : Activity() {
         }
         /** Kraj wybrany w programie – z niego samochód bierze popularne stacje. */
         @JavascriptInterface fun country(cc: String) { PlaybackService.saveCountry(this@MainActivity, cc) }
+        /** Region wybrany w programie (JSON z core.js albo pusty): jego stacje są pierwsze także w samochodzie. */
+        @JavascriptInterface fun region(json: String) { if (json.length <= 8192) PlaybackService.saveRegion(this@MainActivity, json) }
         /** Stacje włączone w samochodzie od ostatniego razu (od najstarszej); program dopisuje je do ostatnio słuchanych. */
         @JavascriptInterface fun carPlayed(): String {
             val w = getSharedPreferences("w", 0); val s = w.getString("car", null) ?: return "[]"

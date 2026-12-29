@@ -25,6 +25,10 @@ const st = (n) => ({ stationuuid: 's' + n, name: 'Stacja ' + n, url: `https://x.
   const back = () => p.evaluate(() => window.Radio.key('back'));
   await p.locator('#paker-settings').click(); assert.strictEqual(await p.locator('#paker-set').count(), 1); assert.strictEqual(await back(), 'ok'); assert.strictEqual(await p.locator('#paker-set').count(), 0); assert.strictEqual(await back(), 'none');
   await p.evaluate(() => { const d = document.createElement('dialog'); d.id = 'paker-wersja'; d.addEventListener('cancel', () => d.remove()); document.body.append(d); }); assert.strictEqual(await back(), 'ok'); assert.strictEqual(await p.locator('#paker-wersja').count(), 0);
+  // region: wybór zostaje zapamiętany, trafia do samochodu i pyta katalog o lokalne stacje
+  await p.evaluate(() => { window.PakerAndroid.region = (j) => { window.__region = j; }; }); await p.locator('#reg').click(); assert.strictEqual(await p.locator('#rl .ci').count(), 17); await p.locator('#rl .ci', { hasText: 'Mazowieckie' }).click(); await p.waitForTimeout(300);
+  assert.ok((await p.locator('#reg').textContent()).includes('Mazowieckie')); assert.strictEqual(JSON.parse(await p.evaluate(() => window.__region)).key, 'Mazowieckie'); assert.ok(await p.locator('#grid .st').count());
+  await p.locator('#reg').click(); await p.locator('#rl .ci').first().click(); await p.waitForTimeout(200); assert.strictEqual(await p.evaluate(() => window.__region), '');
   // przesyłanie na Chromecast / DLNA
   await p.evaluate(() => { const c = window.__cast = []; Object.assign(window.PakerAndroid, { castScan: () => c.push('scan'), castPlay: (h, u, n) => c.push([h, n]), castStop: () => c.push('stop') }); });
   await p.locator('#ct').click(); await p.evaluate(() => window.Radio.onCast(JSON.stringify({ devices: [{ host: 'x|1', name: 'Salon' }] }))); await p.locator('[data-ch]').click();

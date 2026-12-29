@@ -40,16 +40,32 @@ internal object Catalog {
             val id = s.optString("stationuuid"); val name = s.optString("name").replace(Regex("\\s+"), " ").trim()
             val url = s.optString("url_resolved").trim().ifEmpty { s.optString("url").trim() }
             if (id.isEmpty() || name.isEmpty() || !ok(url) || !seen.add(name.lowercase(Locale.ROOT) + "|" + url.substringAfter("://").trimEnd('/').lowercase(Locale.ROOT))) continue
-            out.add(JSONObject().put("id", id).put("name", name).put("url", url).put("logo", s.optString("favicon").trim()).put("cc", s.optString("countrycode").uppercase(Locale.ROOT)))
+            out.add(JSONObject().put("id", id).put("name", name).put("url", url).put("logo", s.optString("favicon").trim()).put("cc", s.optString("countrycode").uppercase(Locale.ROOT)).put("state", s.optString("state").trim().take(60)).put("tags", s.optString("tags").take(200)).put("clicks", s.optInt("clickcount")))
         }
         return out
     }
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
     private const val TOP = "/json/stations/search?hidebroken=true&order=clickcount&reverse=true"
 
-    fun popular(cc: String, ok: (String) -> Boolean): List<JSONObject> {
-        val here = if (cc.isEmpty()) emptyList() else stations(get("$TOP&limit=100&countrycode=" + enc(cc)), ok)
+    fun popular(cc: String, region: JSONObject?, ok: (String) -> Boolean): List<JSONObject> {
+        var here = if (cc.isEmpty()) emptyList() else stations(get("$TOP&limit=100&countrycode=" + enc(cc)), ok)
+        if (region != null && here.isNotEmpty()) {
+            fun words(k: String) = region.optJSONArray(k)?.let { a -> (0 until a.length()).map { a.optString(it) }.filter { it.isNotBlank() } }.orEmpty()
+            val mine = words("mine"); val others = words("others"); val ids = here.map { it.optString("id") }.toHashSet(); val near = ArrayList<JSONObject>()
+            for (q in words("states").map { "state=" + enc(it) } + words("names").map { "name=" + enc(it) })
+                try { for (s in stations(get("$TOP&limit=60&countrycode=" + enc(cc) + "&" + q), ok)) if (rank(s, mine, others) == 0 && ids.add(s.optString("id"))) near.add(s) } catch (e: Exception) { /* wystarczą popularne */ }
+            near.addAll(EXTRA.filter { e -> e.optString("cc") == cc && ok(e.optString("url")) && rank(e, mine, others) == 0 && (here + near).none { it.optString("name").contains(e.optString("name"), true) } })
+            here = (here + near).sortedWith(compareBy<JSONObject> { rank(it, mine, others) }.thenByDescending { it.optInt("clicks") }).take(100)
+        }
         return here.ifEmpty { stations(get("$TOP&limit=100"), ok) }
+    }
+    /** Jak fold i regionRank w core.js: 0 – stacja z regionu, 1 – ogólnokrajowa, 2 – wersja dla innego regionu. */
+    internal fun fold(s: String): String = " " + java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD).replace(Regex("[\\u0300-\\u036f]"), "").lowercase(Locale.ROOT).replace('ł', 'l').replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
+        .replace(Regex("doln[a-z]* slask[a-z]*|dolno slask[a-z]*|lower silesia[a-z]*"), "dolnoslask").replace(Regex("zachodni[a-z]* pomorz[a-z]*|pomorz[a-z]* zachodni[a-z]*|zachodnio pomorsk[a-z]*|west pomerani[a-z]*"), "zachodniopomorsk").replace(Regex("kujawsko pomorsk[a-z]*"), "kujaw") + " "
+    internal fun rank(s: JSONObject, mine: List<String>, others: List<String>): Int {
+        fun hit(t: String, l: List<String>): Boolean { val x = fold(t); return l.any { x.contains(" $it") } }
+        val name = s.optString("name")
+        return if (hit(name, mine)) 0 else if (hit(name, others)) 2 else if (hit(s.optString("state") + " , " + s.optString("tags"), mine)) 0 else 1
     }
     /** Najpierw dokładna nazwa, potem stacje z kraju użytkownika, reszta według popularności. */
     fun search(q: String, cc: String, ok: (String) -> Boolean): List<JSONObject> {
@@ -67,8 +83,8 @@ internal object Catalog {
         return listOf(t, t.replace(" ", ""), Regex("^radio(?=\\S{3})", RegexOption.IGNORE_CASE).replace(t, "radio ")).filter { it.isNotEmpty() }.distinct()
     }
     /** Stacje dodane na prośbę słuchaczy (jak EXTRA w core.js). */
-    private val EXTRA get() = listOf(JSONObject().put("id", "p-wama").put("name", "Radio WaMa").put("url", "https://stream.radio7.pl:8002/wama.mp3").put("logo", "https://radiowama.pl/assets/radio-wama-logo.png").put("cc", "PL"),
-        JSONObject().put("id", "p-dewuradio").put("name", "Dewuradio").put("url", "https://stream4.nadaje.com:10185/radio").put("logo", "https://dewuradio.pl/wp-content/uploads/2024/12/cropped-dr1-270x270.jpg").put("cc", "PL"),
+    private val EXTRA get() = listOf(JSONObject().put("id", "p-wama").put("name", "Radio WaMa").put("url", "https://stream.radio7.pl:8002/wama.mp3").put("logo", "https://radiowama.pl/assets/radio-wama-logo.png").put("cc", "PL").put("state", "Warmińsko-mazurskie"),
+        JSONObject().put("id", "p-dewuradio").put("name", "Dewuradio").put("url", "https://stream4.nadaje.com:10185/radio").put("logo", "https://dewuradio.pl/wp-content/uploads/2024/12/cropped-dr1-270x270.jpg").put("cc", "PL").put("state", "Dolnośląskie"),
         JSONObject().put("id", "p-red7").put("name", "Radio Red7").put("url", "https://s.red7.pl/stream256").put("logo", "https://red7.pl/img/R7.webp").put("cc", "PL"),
         JSONObject().put("id", "p-red7-vibe").put("name", "Red7 Vibe").put("url", "https://s.red7.pl/edm256").put("logo", "https://red7.pl/img/R7.webp").put("cc", "PL"),
         JSONObject().put("id", "p-red7-disco").put("name", "Red7 Disco").put("url", "https://s.red7.pl/disco256").put("logo", "https://red7.pl/img/R7.webp").put("cc", "PL"),
