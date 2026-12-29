@@ -429,11 +429,13 @@
           return 'ok';
         }
         if (closeDialog()) return 'ok';
+        if (mapOn) { mapLeave(true); return 'ok'; }
         if (view === 'search' && $('#splash').hidden) { clearTimeout(qt); setView(store.get('view', 'country')); renderTabs(); return 'ok'; }
         return 'none';
       }
-      if (k === 'next') { step(1); return 'ok'; }
-      if (k === 'prev') { step(-1); return 'ok'; }
+      if (mapOn && (k === 'zoomin' || k === 'zoomout')) { mapZoom(k === 'zoomin' ? 1 : -1); return 'ok'; }
+      if (k === 'zoomin' || k === 'next') { step(1); return 'ok'; }
+      if (k === 'zoomout' || k === 'prev') { step(-1); return 'ok'; }
       if (k === 'toggle' && cur) { if (playing || buffering) stop(); else play(cur); return 'ok'; }
       return 'none';
     },
@@ -546,8 +548,9 @@
     if (v === 'tag') return pickTag();
     if (v === 'country' && (view === 'country' || (view === 'search' && inCountry()))) return pickCountry();
     if (view === 'search' && (v === 'country' || v === 'world')) { searchIn(v); return; }
-    setView(v); renderTabs();
+    setView(v); renderTabs(); if (v === 'map' && byPilot()) setTimeout(mapEnter, 150); // z pilota od razu wybiera się stacje
   });
+  $('#mapw').addEventListener('pointerdown', () => mapLeave(false), true);
 
   /* Ta sama szukana nazwa, inny zakres: wybrany kraj albo cały świat */
   function searchIn(v) { setScope(v); store.set('view', scope); page = 0; load(false); }
@@ -558,7 +561,7 @@
   function showMap() {
     if (!map) {
       map = L.map('map', { worldCopyJump: true, zoomControl: true, attributionControl: true, minZoom: 2, maxZoom: 12 }).setView(mapCenter(), CEN[cc] ? 5 : 3);
-      mapLayer = L.layerGroup().addTo(map);
+      mapLayer = L.layerGroup().addTo(map); map.on('zoomend', mapPaint);
       map.on('moveend', () => { clearTimeout(mapTimer); mapTimer = setTimeout(mapLoad, 400); });
     }
     const st = mapStyle();
@@ -570,6 +573,51 @@
     }
     setTimeout(() => { map.invalidateSize(); mapLoad(); }, 50);
   }
+  /* Pilot na mapie: strzałki przeskakują do następnej kropki w tę stronę (gdy jej nie ma, mapa się przesuwa), OK włącza stację albo pokazuje listę z tego miejsca,
+     kanał + i − przybliża, a Wstecz oddaje strzałki reszcie programu. */
+  let dots = [], mapOn = false, dot = null, dotTip = null;
+  const byPilot = () => !!TV || !!(window.PakerPilot && window.PakerPilot.active());
+  const spot = (d) => map.latLngToContainerPoint([d.s.lat, d.s.lng]);
+  const sameSpot = () => { if (!dot) return []; const a = spot(dot); return dots.filter((d) => a.distanceTo(spot(d)) < 9); }; // na tej skali leżą jedna na drugiej
+  function mapHead() { $('#crumbs').innerHTML = `<b>${esc(T('Mapa stacji'))}</b><small>${esc(mapOn ? T('Strzałki: następna stacja · OK: słuchaj · Kanał + i −: przybliż · Wstecz: wyjdź z mapy') : byPilot() ? T('Naciśnij OK na mapie, aby wybierać stacje strzałkami.') : T('Przesuń mapę i kliknij kropkę, aby posłuchać.'))}</small>`; }
+  function nearest(p) { let best = null, low = Infinity; dots.forEach((d) => { const n = p.distanceTo(spot(d)); if (n < low) { low = n; best = d; } }); return best; }
+  function mapPaint() {
+    if (dotTip) { map.removeLayer(dotTip); dotTip = null; }
+    dots.forEach((d) => { const on = mapOn && d === dot, play1 = cur && cur.id === d.s.id; d.mk.setStyle({ radius: on ? 12 : play1 ? 9 : 6, weight: on ? 4 : 2, fillColor: on || play1 ? '#ff8a1f' : '#2f7bff' }); if (on) d.mk.bringToFront(); });
+    if (!mapOn || !dot) return; const n = sameSpot().length;
+    dotTip = L.tooltip({ permanent: true, direction: spot(dot).y < 70 ? 'bottom' : 'top', offset: [0, spot(dot).y < 70 ? 14 : -14], className: 'mapsel' }).setLatLng([dot.s.lat, dot.s.lng]).setContent(esc(n > 1 ? T('Stacje: {n}', { n }) + ' · ' + dot.s.name : dot.s.name)).addTo(map);
+  }
+  function mapPick(d) {
+    dot = d; mapPaint(); if (!d) return; const p = spot(d), z = map.getSize(), mx = z.x * .15, my = z.y * .2;
+    if (p.x < mx || p.y < my || p.x > z.x - mx || p.y > z.y - my) map.panTo([d.s.lat, d.s.lng], { animate: true });
+  }
+  function mapEnter() {
+    if (mapOn || !map || view !== 'map') return; mapOn = true; window.PakerPilotHold = true; $('#mapw').classList.add('pilot');
+    const e = map.getContainer(); if (document.activeElement && document.activeElement !== e) document.activeElement.blur(); mapHead();
+    const c = map.getSize().divideBy(2), playing1 = cur && dots.find((d) => d.s.id === cur.id); mapPick(playing1 && map.getBounds().contains([playing1.s.lat, playing1.s.lng]) ? playing1 : nearest(c));
+  }
+  function mapLeave(focus) {
+    if (!mapOn) return; mapOn = false; window.PakerPilotHold = false; $('#mapw').classList.remove('pilot'); mapPaint(); if (view === 'map') mapHead();
+    const b = focus && $('#tabs [data-v="map"]'); if (b) { if (window.PakerPilot) window.PakerPilot.focus(b); else b.focus(); }
+  }
+  function mapMove(dx, dy) {
+    const z = map.getSize(), a = dot ? spot(dot) : z.divideBy(2); let best = null, low = Infinity;
+    dots.forEach((d) => { const p = spot(d), along = (p.x - a.x) * dx + (p.y - a.y) * dy, side = Math.abs((p.x - a.x) * dy) + Math.abs((p.y - a.y) * dx); if (d === dot || along < 9 || side > along * 1.3) return; const c = along + side * 1.5; if (c < low) { low = c; best = d; } });
+    if (best && low < Math.max(z.x, z.y) * .9) mapPick(best); else map.panBy([dx * z.x * .4, dy * z.y * .4]); // dalej nic nie ma: przesuń mapę, a po wczytaniu zaznaczy się najbliższa
+  }
+  function mapOk() {
+    const l = sameSpot(); if (!l.length) return; if (l.length === 1) { play(l[0].s); mapPaint(); return; }
+    window.PakerPilotHold = false; const d = openDialog(T('Stacje: {n}', { n: l.length }), `<div class="list">${l.map((x, i) => `<button type="button" class="ci${cur && cur.id === x.s.id ? ' on' : ''}" data-m="${i}"><span>${esc(x.s.name)}</span></button>`).join('')}</div>`);
+    const f = d.querySelector('[data-m]'); if (window.PakerPilot) window.PakerPilot.focus(f); else f.focus();
+    d.querySelector('.list').onclick = (e) => { const b = e.target.closest('[data-m]'); if (!b) return; const x = l[+b.dataset.m]; closeDialog(); dot = x; play(x.s); mapPaint(); };
+  }
+  function mapZoom(n) { if (dot) map.setZoomAround([dot.s.lat, dot.s.lng], map.getZoom() + n); else map.setZoom(map.getZoom() + n); }
+  window.addEventListener('keydown', (e) => {
+    if (view !== 'map' || !map || !$('#dlg').hidden || $('#paker-set, #paker-lang-pop, #paker-wersja')) return; const d = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key];
+    if (!mapOn) { if (e.key === 'Enter' && !e.repeat && document.activeElement === map.getContainer()) { e.preventDefault(); e.stopImmediatePropagation(); mapEnter(); } return; }
+    if (d) mapMove(d[0], d[1]); else if (e.key === 'Enter') { if (!e.repeat) mapOk(); } else if (e.key === 'Escape') mapLeave(true); else return;
+    e.preventDefault(); e.stopImmediatePropagation();
+  }, true);
   const CEN = { PL: [52, 19], DE: [51, 10], GB: [54, -2], FR: [46.6, 2.4], ES: [40, -3.7], IT: [42.8, 12.5], US: [39, -98], CA: [56, -96], BR: [-14, -52], MX: [23, -102], AR: [-34, -64], RU: [60, 90], UA: [49, 32], CZ: [49.8, 15.5], SK: [48.7, 19.5], NL: [52.2, 5.3], BE: [50.6, 4.6], AT: [47.5, 14.5], CH: [46.8, 8.2], SE: [62, 15], NO: [64, 12], FI: [64, 26], DK: [56, 10], PT: [39.6, -8], TR: [39, 35], IN: [22, 79], JP: [36, 138], CN: [35, 103], AU: [-25, 134], ZA: [-29, 24], EG: [26.8, 30.8], GR: [39, 22], HU: [47, 19.5], RO: [46, 25], IE: [53, -8] };
   function mapCenter() { return CEN[cc] || [30, 10]; }
   async function mapLoad() {
@@ -581,13 +629,14 @@
       const parts = await Promise.all((tag ? tag.split('|') : ['']).map((t) => api(C.query({ limit: 250, https: web, lang: flt.lang, br: flt.br, tag: t, geo })).catch(() => [])));
       const data = C.stations([].concat(...parts));
       if (seq !== mapSeq || view !== 'map') return;
-      mapLayer.clearLayers();
+      const was = dot; mapLayer.clearLayers(); dots = [];
       playable(data).forEach((s) => {
         if (!s.lat && !s.lng) return;
-        const mk = L.circleMarker([s.lat, s.lng], { radius: cur && cur.id === s.id ? 9 : 6, weight: 2, color: '#fff', fillColor: cur && cur.id === s.id ? '#ffb020' : '#2f7bff', fillOpacity: 0.9 }).addTo(mapLayer);
+        const mk = L.circleMarker([s.lat, s.lng], { radius: 6, weight: 2, color: '#fff', fillColor: '#2f7bff', fillOpacity: 0.9 }).addTo(mapLayer); dots.push({ s, mk });
         mk.bindTooltip(s.name, { direction: 'top' });
-        mk.on('click', () => play(s));
+        mk.on('click', () => { mapLeave(false); play(s); mapPaint(); });
       });
+      const inside = was && map.getBounds().contains([was.s.lat, was.s.lng]); dot = !was && !mapOn ? null : inside ? dots.find((d) => d.s.id === was.s.id) || nearest(spot(was)) : nearest(map.getSize().divideBy(2)); mapPaint();
     } catch (e) { /* mapa zostaje taka, jak była */ }
   }
 
@@ -611,7 +660,8 @@
     const g = $('#grid');
     const onMap = view === 'map' && window.L;
     $('#mapw').hidden = !onMap; g.hidden = onMap;
-    if (onMap) { $('#pager').style.visibility = 'hidden'; $('#crumbs').innerHTML = `<b>${esc(T('Mapa stacji'))}</b><small>${T('Przesuń mapę i kliknij kropkę, aby posłuchać.')}</small>`; showMap(); return; }
+    if (onMap) { $('#pager').style.visibility = 'hidden'; mapHead(); showMap(); return; }
+    mapLeave(false);
     const pc = pages(); if (page >= pc) page = pc - 1; if (page < 0) page = 0;
     let crumb = '';
     if (view === 'fav') crumb = T('Ulubione');
@@ -1096,7 +1146,7 @@
     const u = `https://pakersoft.com/pomoc/?app=radio&embed=1&g=${g}&lang=${LANG}&theme=${document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'}`;
     openDialog(T('Jak to działa'), `<iframe src="${esc(u)}" title="${esc(T('Jak to działa'))}"></iframe>`, 'guide');
   }
-  function closeDialog() { const d = $('#dlg'); if (d.hidden) return false; d.hidden = true; d.innerHTML = ''; return true; }
+  function closeDialog() { const d = $('#dlg'); if (d.hidden) return false; d.hidden = true; d.innerHTML = ''; if (mapOn) { window.PakerPilotHold = true; if (document.activeElement) document.activeElement.blur(); } return true; }
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && closeDialog()) { e.preventDefault(); return; }
     if (e.target.tagName === 'INPUT') return;

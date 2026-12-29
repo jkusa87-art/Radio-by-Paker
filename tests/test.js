@@ -49,7 +49,8 @@ assert.strictEqual(C.withExtra([{ name: 'Radio ESKA Warszawa', cc: 'PL' }], { q:
 assert.strictEqual(C.withExtra([], { q: 'eska olsztyn', cc: 'PL' }).length, 1);
 assert.deepStrictEqual(C.withExtra([{ name: 'Radio 90FM', cc: 'IL' }, { name: 'Radio 90s', cc: 'DE' }], { q: 'Radio 90' }).map((s) => s.name), ['Radio 90 FM', 'Radio 90FM', 'Radio 90s']);
 assert.strictEqual(C.withExtra([{ name: 'Radio 90 FM Rybnik', cc: 'PL' }], { q: 'radio 90' }).length, 1);
-assert.strictEqual(C.withExtra([{ name: 'Radio WAMA 102.2' }], { cc: 'PL' }).length, 24);
+assert.strictEqual(C.withExtra([{ name: 'Radio WAMA 102.2' }], { cc: 'PL' }).length, 27);
+assert.strictEqual(C.withExtra([], { q: 'polskie radio jedynka', cc: 'PL' })[0].hls, true); // w przeglądarce katalog ma Jedynkę tylko po http
 assert.strictEqual(C.spoken('Włącz radio Zet.'), 'radio Zet');
 assert.strictEqual(C.spoken('play Rock Antenne'), 'Rock Antenne');
 assert.strictEqual(C.spoken('Playlista FM'), 'Playlista FM');

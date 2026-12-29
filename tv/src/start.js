@@ -15,7 +15,7 @@
   if (tizen && tizen.tvinputdevice) ['MediaPlay', 'MediaPause', 'MediaPlayPause', 'MediaStop', 'MediaTrackPrevious', 'MediaTrackNext', 'MediaRewind', 'MediaFastForward', 'ChannelUp', 'ChannelDown'].forEach(function (k) {
     try { tizen.tvinputdevice.registerKey(k); } catch (e) { /* pilot bez tego klawisza */ }
   });
-  var KEYS = { 10009: 'back', 461: 'back', 27: 'back', 10252: 'toggle', 415: 'play', 19: 'pause', 413: 'pause', 10233: 'next', 10232: 'prev', 417: 'next', 412: 'prev', 427: 'next', 428: 'prev', 33: 'next', 34: 'prev' };
+  var KEYS = { 10009: 'back', 461: 'back', 27: 'back', 10252: 'toggle', 415: 'play', 19: 'pause', 413: 'pause', 10233: 'next', 10232: 'prev', 417: 'next', 412: 'prev', 427: 'zoomin', 428: 'zoomout', 33: 'zoomin', 34: 'zoomout' };
   function exit() {
     if (tizen) { try { tizen.application.getCurrentApplication().exit(); return; } catch (e) { /* podgląd w przeglądarce */ } }
     if (lg && lg.platformBack) lg.platformBack(); else window.close();

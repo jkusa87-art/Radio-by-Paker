@@ -251,6 +251,9 @@ button:focus, .st:focus, .ci:focus { outline: 3px solid var(--acc); outline-offs
 @media (max-width: 600px) { #mapw { margin: 6px 10px 8px; } }
 @media (max-width: 1150px) { .tab { padding: 8px 9px; gap: 4px; } }
 #mapw { isolation: isolate; z-index: 0; }
+#mapw.pilot { outline: 3px solid var(--acc); outline-offset: 1px; }
+#mapw .mapsel { font-size: 16px; font-weight: 600; padding: 6px 12px; border: 0; border-radius: 8px; background: #ff8a1f; color: #1b1206; box-shadow: 0 2px 10px rgba(0,0,0,.5); }
+#mapw .mapsel:before { display: none; }
 
 .tagq { padding: 4px 16px 8px; }
 .tagq input { width: 100%; box-sizing: border-box; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--tx); font: inherit; }
