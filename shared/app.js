@@ -626,7 +626,7 @@
   function mapAsk(o) { return Promise.all((tag ? tag.split('|') : ['']).map((t) => api(C.query(Object.assign({ https: web, lang: flt.lang, br: flt.br, tag: t }, o))))).then((p) => C.stations([].concat(...p))); }
   function mapCountry(c) {
     const k = [c, tag, flt.lang, flt.br].join('|'); let p = mapCc.get(k); if (p) return p;
-    p = mapAsk({ limit: TV ? 500 : 1500, cc: c }).then((l) => (tag || flt.lang || flt.br ? l : C.withExtra(l, { cc: c }))); mapCc.set(k, p); if (mapCc.size > 24) mapCc.delete(mapCc.keys().next().value);
+    p = mapAsk({ limit: TV ? 400 : c === cc ? 1500 : 700, cc: c }).then((l) => (tag || flt.lang || flt.br ? l : C.withExtra(l, { cc: c }))); mapCc.set(k, p); if (mapCc.size > 24) mapCc.delete(mapCc.keys().next().value);
     p.catch(() => mapCc.delete(k)); return p;
   }
   async function mapLoad() {
@@ -634,7 +634,7 @@
     const b = map.getBounds(), c = b.getCenter(), seq = ++mapSeq, z = map.getZoom(), box = [b.getSouth(), b.getWest(), b.getNorth(), b.getEast()];
     const m = Math.min(5000000, Math.max(20000, c.distanceTo(b.getNorthEast()))), all = new Map();
     const add = (l) => { if (seq !== mapSeq || view !== 'map') return; let n = 0; l.forEach((s) => { if (!all.has(s.id)) { all.set(s.id, s); n++; } }); if (n || !l.length) mapDots([...all.values()], box); };
-    await Promise.all([mapAsk({ limit: TV ? 250 : 600, geo: { lat: c.lat, lng: c.lng, m } })].concat(z > 3 ? C.countriesIn(box, TV ? 3 : 6).map(mapCountry) : []).map((p) => p.then(add, () => { /* mapa zostaje taka, jak była */ })));
+    await Promise.all([mapAsk({ limit: TV ? 250 : 600, geo: { lat: c.lat, lng: c.lng, m } })].concat(z > 3 ? C.countriesIn(box, TV ? 3 : 5).map(mapCountry) : []).map((p) => p.then(add, () => { /* mapa zostaje taka, jak była */ })));
   }
   function mapDots(list, box) {
     const was = dot, by = new Map(), la = (box[2] - box[0]) * .3, lo = (box[3] - box[1]) * .3;
