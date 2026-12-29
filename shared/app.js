@@ -339,13 +339,34 @@
   }
 
   /* „Teraz gra”: komputer i Android czytają metadane strumienia (ICY), przeglądarka – status serwera Icecast. */
+  /* Okładka płyty do granego utworu. Na Androidzie szuka jej usługa odtwarzania (widać ją też w powiadomieniu i w samochodzie). */
+  let covers = store.get('covers', true), cover = '', coverT = 0, coverAt = 0; const coverMemo = new Map();
+  if (A && A.setCovers) A.setCovers(covers);
+  const coverNow = () => (covers && cover && nowTitle ? cover : '');
+  function setCover(t, u) { if (!u || t !== nowTitle || !covers) return; const im = new Image(); im.referrerPolicy = 'no-referrer'; im.onload = () => { if (t === nowTitle) { cover = u; renderPlayer(); mediaSession(); } }; im.src = u; }
+  function findCover(t) {
+    cover = ''; clearTimeout(coverT); if (!t || !covers || android) return;
+    if (coverMemo.has(t)) { setCover(t, coverMemo.get(t)); return; }
+    const s = C.song(t); if (!s) return;
+    coverT = setTimeout(async () => {
+      const ask = async (a, b) => { // baza prosi o najwyżej jedno pytanie na sekundę
+        const w = coverAt + 1200 - Date.now(); if (w > 0) await new Promise((ok) => setTimeout(ok, w)); if (t !== nowTitle) return []; coverAt = Date.now();
+        const r = await fetch(C.coverQuery(a, b), { credentials: 'omit' }); if (!r.ok) throw new Error('HTTP ' + r.status); return C.coverPick(await r.json(), a, b);
+      };
+      try {
+        let l = await ask(s.artist, s.title); if (!l.length) l = await ask(s.title, s.artist); let u = '';
+        for (const x of l) { if (await new Promise((ok) => { const im = new Image(); im.referrerPolicy = 'no-referrer'; im.onload = () => ok(true); im.onerror = () => ok(false); im.src = x; })) { u = x; break; } }
+        if (t !== nowTitle) return; if (coverMemo.size > 200) coverMemo.clear(); coverMemo.set(t, u); setCover(t, u);
+      } catch (e) { /* zostaje logo stacji */ }
+    }, 2000);
+  }
   function setTitle(t) {
     t = C.tidyTitle(t || '');
     if (cur && t.toLowerCase() === cur.name.toLowerCase()) t = '';
     if (!active && !playing) return;
     if (t) titleAt = Date.now();
     if (t === nowTitle) return;
-    nowTitle = t; renderPlayer(); mediaSession();
+    nowTitle = t; findCover(t); renderPlayer(); mediaSession();
     if (t && cur) addHistory(cur, t);
   }
   function stopTitle() { titleSeq++; if (titleTimer) clearInterval(titleTimer); titleTimer = null; if (D && D.icyStop) D.icyStop(); }
@@ -382,6 +403,7 @@
       renderPlayer(); markPlaying();
     },
     onTitle(t) { setTitle(t); },
+    onCover(t, u) { setCover(C.tidyTitle(t), u); },
     /* Android: stację wybrano w samochodzie albo głosem i już się włącza – program tylko ją pokazuje. */
     onStation(st, list) {
       let s, l; try { s = JSON.parse(st); l = JSON.parse(list); } catch (e) { return; }
@@ -415,7 +437,7 @@
   function mediaSession() {
     if (android || !('mediaSession' in navigator) || !cur) return;
     try {
-      const art = cur.logo ? [{ src: cur.logo, sizes: '256x256' }] : [{ src: new URL('icon.png', location.href).href, sizes: '512x512', type: 'image/png' }];
+      const art = coverNow() ? [{ src: cover, sizes: '250x250' }] : cur.logo ? [{ src: cur.logo, sizes: '256x256' }] : [{ src: new URL('icon.png', location.href).href, sizes: '512x512', type: 'image/png' }];
       navigator.mediaSession.metadata = new MediaMetadata({ title: nowTitle || cur.name, artist: nowTitle ? cur.name : NAME, album: NAME, artwork: art });
       navigator.mediaSession.setActionHandler('play', () => play(cur));
       navigator.mediaSession.setActionHandler('pause', stop);
@@ -745,7 +767,7 @@
     const fav = favSet().has(cur.id);
     const state = buffering && !playing ? T(weak ? 'Słaby zasięg, łączę ponownie…' : 'Łączenie…') : castTo && playing ? T('Odtwarzanie na:') + ' ' + castTo.name : playing ? (nowTitle ? (titleAt && Date.now() - titleAt > 90000 ? T('Ostatni znany tytuł') : T('Teraz gra')) : T('Na żywo')) : '';
     p.innerHTML = `
-      ${logo(cur, 'big')}
+      ${coverNow() ? logo(Object.assign({}, cur, { logo: cover }), 'big cov') : logo(cur, 'big')}
       <div class="now"><b>${esc(cur.name)}</b><span class="np${nowTitle ? ' t' : ''}">${state ? `<i class="st8${playing ? ' on' : ''}">${esc(state)}</i>` : ''}${esc(nowTitle || sub(cur))}</span></div>
       <div class="ctl">
         <button type="button" id="prev" class="ic" title="${esc(T('Poprzednia stacja'))}">${ICO.prev}</button>
@@ -764,6 +786,7 @@
     $('#prev').onclick = () => step(-1);
     $('#next').onclick = () => step(1);
     $('#pf').onclick = () => toggleFav(cur);
+    const cv = p.querySelector('.logo.cov'); if (cv) cv.onclick = () => { openDialog(nowTitle, `<div class="cover"><img src="${esc(cover)}" alt="" referrerpolicy="no-referrer"><p class="mut">${T('Okładka: MusicBrainz, Cover Art Archive')}</p></div>`); };
     const cp = $('#cp'); if (cp) cp.onclick = () => copy(nowTitle);
     let lastVol = volume || 0.8;
     $('#vl').oninput = (e) => { setVolume(e.target.value / 100); $('#mute').innerHTML = volume > 0 ? ICO.vol : ICO.mute; };
@@ -966,6 +989,7 @@
       <h4>${T('Historia utworów')}</h4>
       <div class="hist">${hist.length ? hist.slice(0, 30).map((h, i) => `<div class="hi"><span class="ht">${hhmm(h.t)}</span><span class="hn"><b>${esc(h.title)}</b><i>${esc(h.n)}</i></span><button type="button" class="ic" data-yt="${i}" title="${esc(T('Szukaj w YouTube'))}">${ICO.search}</button><button type="button" class="ic" data-cp="${i}" title="${esc(T('Kopiuj tytuł'))}">${ICO.copy}</button></div>`).join('') : `<p class="mut">${T('Brak historii – utwory pojawią się tu, gdy stacja poda tytuł.')}</p>`}</div>
       ${android && A.setReserve ? `<h4>${T('Słaby zasięg')}</h4><label class="row"><input type="checkbox" id="rsv"${store.get('reserve', false) ? ' checked' : ''}> ${T('Większy zapas dźwięku (stacja włącza się kilka sekund dłużej)')}</label>` : ''}
+      <h4>${T('Okładki płyt')}</h4><label class="row"><input type="checkbox" id="cov"${covers ? ' checked' : ''}> ${T('Pokazuj okładkę granego utworu (tytuł jest wysyłany do bazy MusicBrainz)')}</label>
       <h4>${T('Własny strumień')}</h4>
       <label class="row"><input type="checkbox" id="allow-http"> Zezwalaj na nieszyfrowane stacje HTTP</label><div class="row"><input id="cn" placeholder="${esc(T('Nazwa stacji'))}"><input id="cu" placeholder="https://…"><button type="button" class="btn s" id="ca">${T('Dodaj do ulubionych')}</button></div>
       <h4>${T('Synchronizacja')}</h4>
@@ -983,6 +1007,7 @@
     const se = $('#se'); if (se) { const ap = () => { const was = snd.eq !== 'flat' || snd.norm; snd = { eq: se.value, norm: $('#sn').checked }; store.set('snd', snd); applySound(); }; se.onchange = ap; $('#sn').onchange = ap; }
     const tc = $('#tsc'); if (tc) tc.onchange = () => { tsOn = tc.checked; store.set('ts', tsOn); if (!tsOn && D.tsStop) D.tsStop(); if (cur && (playing || buffering)) start(cur.url); toolsDlg(); };
     document.querySelectorAll('[data-tb]').forEach((b) => { b.onclick = () => { const n = +b.dataset.tb; tsSeek(n === 0 ? 0 : tsBehind + n); }; });
+    $('#cov').onchange = (e) => { covers = e.target.checked; store.set('covers', covers); if (A && A.setCovers) A.setCovers(covers); if (covers) findCover(nowTitle); else cover = ''; renderPlayer(); mediaSession(); };
     const ct2 = $('#ct2'); if (ct2) ct2.onclick = castDlg;
     const wc = $('#wc'); if (wc) wc.onclick = () => { try { if (audio.remote && audio.remote.prompt) audio.remote.prompt().catch(() => toast(T('Nie udało się przesłać.'))); else audio.webkitShowPlaybackTargetPicker(); } catch (e) { toast(T('Nie udało się przesłać.')); } };
     const rc = $('#rc'); if (rc) rc.onclick = () => { if (recSt.on) D.recStop(); else D.recStart(cur.url, cur.name); };
@@ -1201,7 +1226,7 @@
   if (android && A.current) {
     /* program wznowiony, a radio gra dalej w tle */
     try { const on = JSON.parse((A.castState && A.castState()) || 'null'); if (on && on.host) castTo = on; } catch (e) { /* brak */ }
-    try { const st = JSON.parse(A.current() || 'null'); if (st && st.station) { cur = full(st.station); playing = !!st.playing || !!castTo; active = playing; nowTitle = C.tidyTitle(st.title || ''); } } catch (e) { /* brak */ }
+    try { const st = JSON.parse(A.current() || 'null'); if (st && st.station) { cur = full(st.station); playing = !!st.playing || !!castTo; active = playing; nowTitle = C.tidyTitle(st.title || ''); if (st.cover) setCover(nowTitle, st.cover); } } catch (e) { /* brak */ }
   }
   /* Android (też radio w samochodzie) i komputer: po uruchomieniu wznów ostatnią stację, jeśli nic jeszcze nie gra */
   const resumeLast = (desktop || android) && !playing && (desktop || store.get('welcomed', false)) && (cur || recent[0]);

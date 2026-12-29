@@ -50,6 +50,8 @@ class LogoProvider : ContentProvider() {
             for (u in uris) { val k = u.lastPathSegment ?: continue; val s = known[k] ?: continue; if (ready(c, k) == null) ahead.execute { try { file(c, k, s) } catch (e: Exception) { /* spróbujemy przy wyświetlaniu */ } } }
         }
 
+        /** Pobiera obrazek i mówi, czy naprawdę jest (a nie kafelek zastępczy). */
+        internal fun has(ctx: Context, u: Uri): Boolean { val k = u.lastPathSegment ?: return false; val s = known[k] ?: return false; return try { !file(ctx.applicationContext, k, s).name.endsWith(".t.png") } catch (e: Exception) { false } }
         private fun dir(ctx: Context) = File(ctx.cacheDir, "logo").apply { mkdirs() }
         private fun ready(ctx: Context, k: String): File? {
             val d = dir(ctx); val now = System.currentTimeMillis()
@@ -79,7 +81,7 @@ class LogoProvider : ContentProvider() {
                     c.instanceFollowRedirects = false; c.connectTimeout = 4_000; c.readTimeout = 5_000
                     c.setRequestProperty("User-Agent", "RadioByPaker"); c.setRequestProperty("Accept", "image/png,image/jpeg,image/webp,image/*;q=0.8")
                     val code = c.responseCode
-                    if (code in 300..399) { at = URL(URL(at), c.getHeaderField("Location") ?: throw IOException("redirect")).toString().substringBefore('#') }
+                    if (code in 300..399) { at = URL(URL(at), c.getHeaderField("Location") ?: throw IOException("redirect")).toString().substringBefore('#').replace(Regex("^http://(?=(?:[\\w-]+\\.)*archive\\.org/)"), "https://") }
                     else {
                         if (code != 200) throw IOException("HTTP $code")
                         val out = ByteArrayOutputStream(); val b = ByteArray(16_384); val end = System.currentTimeMillis() + 10_000

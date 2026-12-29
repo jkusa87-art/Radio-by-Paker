@@ -136,6 +136,28 @@
   /* Region w kraju bez własnej listy: nazwa z katalogu */
   const regionOf = (name) => ({ key: name, states: [name], names: [name], mine: [fold(name).trim()], others: [] });
 
+  /* Okładka płyty do „wykonawca - tytuł” z otwartej bazy MusicBrainz (na Androidzie to samo robi Covers.kt). */
+  function song(t) {
+    const s = clean(clean(t).replace(/\s*[[(][^\])]*[\])]/g, ' ')), i = s.indexOf(' - '); if (i < 1 || s.length > 160) return null;
+    const artist = s.slice(0, i).trim(), title = s.slice(i + 3).trim(); return artist.length < 2 || title.length < 2 ? null : { artist, title };
+  }
+  const lead = (a) => a.split(/\s+(?:feat\.?|ft\.?|featuring|vs\.?|x|&|i|and)\s+|\s*[,;/]\s*/i)[0].trim(), tight = (s) => fold(s).replace(/ /g, '');
+  function coverQuery(artist, title) { const w = (s) => '"' + s.replace(/["\\]/g, ' ').trim() + '"'; return 'https://musicbrainz.org/ws/2/recording?fmt=json&limit=15&query=' + encodeURIComponent('recording:' + w(title) + ' AND artist:' + w(lead(artist))); }
+  /* Od najlepszej: płyta albo singiel wykonawcy, potem składanki; starsze przed nowszymi */
+  function coverPick(j, artist, title) {
+    const want = tight(lead(artist)), name = tight(title), out = new Map();
+    for (const r of (j && j.recordings) || []) {
+      const n = tight(r.title); if (!((+r.score || 0) >= 80) || !n || !(n.startsWith(name) || name.startsWith(n))) continue;
+      if (!(r['artist-credit'] || []).some((a) => { const x = tight(a.name); return x && (x.includes(want) || want.includes(x)); })) continue;
+      for (const x of r.releases || []) {
+        const g = x['release-group']; if (!g || !/^[0-9a-f-]{36}$/.test(g.id)) continue;
+        const k = ((g['secondary-types'] || []).length ? 4 : 0) + ((x.status || 'Official') !== 'Official' ? 2 : 0) + (g['primary-type'] === 'Album' ? 0 : 1) + (x.date || '9999');
+        if (!out.has(g.id) || k < out.get(g.id)) out.set(g.id, k);
+      }
+    }
+    return [...out].sort((a, b) => (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0)).slice(0, 4).map((x) => `https://coverartarchive.org/release-group/${x[0]}/front-250`);
+  }
+
   /* Stacje dodane na prośbę słuchaczy. Gdy katalog już taką ma, zostaje ta z katalogu. */
   const EXTRA = [{ id: 'p-wama', name: 'Radio WaMa', url: 'https://stream.radio7.pl:8002/wama.mp3', logo: 'https://radiowama.pl/assets/radio-wama-logo.png', home: 'https://radiowama.pl/', cc: 'PL', country: 'Poland', state: 'Warmińsko-mazurskie', tags: [], codec: 'MP3', br: 0, clicks: 0, lat: 0, lng: 0, hls: false, ok: true, custom: true },
     { id: 'p-dewuradio', name: 'Dewuradio', url: 'https://stream4.nadaje.com:10185/radio', logo: 'https://dewuradio.pl/wp-content/uploads/2024/12/cropped-dr1-270x270.jpg', home: 'https://dewuradio.pl/', cc: 'PL', country: 'Poland', state: 'Dolnośląskie', tags: ['rock', 'indie', 'alternative'], codec: 'MP3', br: 160, clicks: 0, lat: 0, lng: 0, hls: false, ok: true, custom: true },
@@ -182,5 +204,5 @@
     return false;
   }
 
-  return { streamUrl, httpEnabled, SERVERS, LANG_CC, defaultCountry, station, stations, isHttps, query, spellings, spoken, REGIONS, regionRank, byRegion, regionOf, withExtra, icyTitle, tidyTitle, icecastTitle, newer };
+  return { streamUrl, httpEnabled, SERVERS, LANG_CC, defaultCountry, station, stations, isHttps, query, spellings, spoken, REGIONS, regionRank, byRegion, regionOf, song, coverQuery, coverPick, withExtra, icyTitle, tidyTitle, icecastTitle, newer };
 });

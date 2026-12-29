@@ -115,6 +115,7 @@ class MainActivity : Activity() {
             stationName = try { JSONObject(st).optString("name") } catch (e: Exception) { "" }
             web.evaluateJavascript("window.Radio&&Radio.onStation&&Radio.onStation(${JSONObject.quote(st)},${JSONObject.quote(line)})", null)
         } }
+        PlaybackService.onCover = { t, u -> js("window.Radio&&Radio.onCover&&Radio.onCover(${JSONObject.quote(t)},${JSONObject.quote(u)})") }
         Caster.onEvent = { o -> js("window.Radio&&Radio.onCast&&Radio.onCast(${JSONObject.quote(o.toString())})") }
         web.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? = loader.shouldInterceptRequest(request.url)
@@ -269,7 +270,7 @@ class MainActivity : Activity() {
     private fun silence() = withController { c -> c.stop(); c.clearMediaItems() }
 
     override fun onDestroy() {
-        PlaybackService.onStep = null; PlaybackService.onStation = null; Caster.onEvent = null
+        PlaybackService.onStep = null; PlaybackService.onStation = null; Caster.onEvent = null; PlaybackService.onCover = null
         ear?.destroy(); ear = null; if (voiceVolume >= 0) { controller?.volume = voiceVolume; voiceVolume = -1f }
         pending.clear(); sleepHandler.removeCallbacksAndMessages(null)
         eqFx?.release(); loudFx?.release()
@@ -358,6 +359,8 @@ class MainActivity : Activity() {
         }
         /** Kraj wybrany w programie – z niego samochód bierze popularne stacje. */
         @JavascriptInterface fun country(cc: String) { PlaybackService.saveCountry(this@MainActivity, cc) }
+        /** Okładki płyt przy utworach (tytuł jest wysyłany do bazy MusicBrainz). */
+        @JavascriptInterface fun setCovers(on: Boolean) { getSharedPreferences("radio", Context.MODE_PRIVATE).edit().putBoolean("covers", on).apply() }
         /** Region wybrany w programie (JSON z core.js albo pusty): jego stacje są pierwsze także w samochodzie. */
         @JavascriptInterface fun region(json: String) { if (json.length <= 8192) PlaybackService.saveRegion(this@MainActivity, json) }
         /** Stacje włączone w samochodzie od ostatniego razu (od najstarszej); program dopisuje je do ostatnio słuchanych. */
@@ -376,6 +379,7 @@ class MainActivity : Activity() {
                 o.put("playing", c.isPlaying || (c.playWhenReady && c.mediaItemCount > 0))
                 val t = c.mediaMetadata.title?.toString() ?: ""
                 o.put("title", if (t == stationName) "" else t)
+                if (t.isNotEmpty() && PlaybackService.cover.first == t) o.put("cover", PlaybackService.cover.second)
             }
             return o.toString()
         }

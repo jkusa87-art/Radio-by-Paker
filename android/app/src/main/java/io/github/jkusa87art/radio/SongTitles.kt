@@ -13,7 +13,7 @@ import java.nio.charset.CodingErrorAction
 
 /** Wykonawca i tytuł przysyłane przez stację. Odtwarzacz stawia nazwę stacji ponad nimi, więc wpisujemy utwór do opisu stacji:
  *  u góry utwór, pod nim stacja (program, powiadomienie, ekran blokady, Android Auto). Dźwięk się przy tym nie przerywa. */
-internal class SongTitles(private val player: Player, private val country: () -> String) : Player.Listener {
+internal class SongTitles(private val player: Player, private val country: () -> String, private val cover: ((String, (android.net.Uri?) -> Unit) -> Unit)? = null, private val logo: () -> android.net.Uri? = { null }) : Player.Listener {
     override fun onMetadata(metadata: Metadata) {
         var icy: String? = null; var artist = ""; var title = ""
         for (i in 0 until metadata.length()) when (val e = metadata[i]) {
@@ -28,7 +28,13 @@ internal class SongTitles(private val player: Player, private val country: () ->
         val station = item.mediaMetadata.station?.toString() ?: return
         val top = if (song.isEmpty() || song.equals(station, true)) station else song
         if (item.mediaMetadata.title?.toString() == top) return
-        player.replaceMediaItem(player.currentMediaItemIndex, item.buildUpon().setMediaMetadata(item.mediaMetadata.buildUpon().setTitle(top).setArtist(station).build()).build())
+        // okładka poprzedniego utworu znika od razu, a nowa pojawia się, gdy się znajdzie
+        player.replaceMediaItem(player.currentMediaItemIndex, item.buildUpon().setMediaMetadata(item.mediaMetadata.buildUpon().setTitle(top).setArtist(station).setArtworkUri(logo() ?: item.mediaMetadata.artworkUri).build()).build())
+        cover?.invoke(if (top == station) "" else top) { uri ->
+            val now = player.currentMediaItem
+            if (uri != null && now != null && now.mediaMetadata.title?.toString() == top && now.mediaMetadata.station?.toString() == station)
+                player.replaceMediaItem(player.currentMediaItemIndex, now.buildUpon().setMediaMetadata(now.mediaMetadata.buildUpon().setArtworkUri(uri).build()).build())
+        }
     }
     companion object {
         /** Stacje bez UTF-8 wysyłają polskie i inne litery w dawnych stronach kodowych. */

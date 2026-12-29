@@ -56,10 +56,13 @@ class AutoTest {
             if (path.contains("/logo.png")) { val png = java.io.ByteArrayOutputStream().also { sampleLogo().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
                 s.getOutputStream().apply { write("HTTP/1.1 200 OK\r\nContent-Length: ${png.size}\r\nConnection: close\r\n\r\n".toByteArray()); write(png); flush() }; return@use }
             val q = Regex("[?&]name=([^& ]*)").find(path)?.groupValues?.get(1)?.let { URLDecoder.decode(it, "UTF-8") }
+            if (path.contains("/ws/2/recording")) { val b = "{\"recordings\":[{\"score\":100,\"title\":\"Test\",\"artist-credit\":[{\"name\":\"Paker\"}],\"releases\":[{\"status\":\"Official\",\"release-group\":{\"id\":\"11111111-0000-0000-0000-000000000000\",\"primary-type\":\"Album\"}}]}]}".toByteArray()
+                s.getOutputStream().apply { write("HTTP/1.1 200 OK\r\nContent-Length: ${b.size}\r\nConnection: close\r\n\r\n".toByteArray()); write(b); flush() }; return@use }
             val body = (if (q == "nic") JSONArray() else api(q ?: "Popularna")).toString().toByteArray()
             s.getOutputStream().apply { write("HTTP/1.1 ${if (up) "200 OK" else "503 X"}\r\nContent-Length: ${body.size}\r\nConnection: close\r\n\r\n".toByteArray()); write(body); flush() }
         } } catch (_: Exception) { } }
         StreamPolicy.testLogo = "http://127.0.0.1:${server.localPort}/logo.png"
+        Covers.base = "http://127.0.0.1:${server.localPort}"; Covers.art = StreamPolicy.testLogo
         Catalog.servers = listOf("http://127.0.0.1:${server.localPort}")
         inst.runOnMainSync {
             browser = MediaBrowserCompat(ctx, ComponentName(ctx, PlaybackService::class.java), object : MediaBrowserCompat.ConnectionCallback() {}, Bundle()); browser.connect()
@@ -90,6 +93,8 @@ class AutoTest {
         assertEquals("id-Popularna", JSONObject(PlaybackService.stationJson).getString("id"))
         // wykonawca i tytuł od stacji, pod nimi nazwa stacji; wpisanie tytułu nie przerywa dźwięku
         waitFor(10_000, "utwór: ${c.metadata?.description}") { c.metadata?.getString("android.media.metadata.TITLE") == "Paker - Test" }
+        waitFor(10_000, "okładka: ${PlaybackService.cover}") { PlaybackService.cover == "Paker - Test" to StreamPolicy.testLogo }
+        val art = LogoProvider.uri(ctx, "Paker - Test", StreamPolicy.testLogo).toString(); waitFor(5_000, "okładka w samochodzie: ${c.metadata?.description?.iconUri}") { c.metadata?.description?.iconUri.toString() == art }
         assertEquals("Popularna", c.metadata.getString("android.media.metadata.ARTIST")); assertEquals(1, station.opened.get())
         assertEquals(PlaybackStateCompat.STATE_PLAYING, c.playbackState.state)
         open("recent"); waitFor(5_000, "ostatnie") { ids("recent") == listOf("id-Popularna") }

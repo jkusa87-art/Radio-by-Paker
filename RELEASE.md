@@ -1,5 +1,5 @@
-## radio 1.9.39
+## radio 1.9.40
 
-Wybór regionu: na liście stacji z kraju naciśnij „Region” i wskaż województwo. Lokalne stacje i miejskie wersje dużych stacji są wtedy na początku, a wersje dla innych regionów na końcu. Działa to także w Android Auto. W innych krajach lista regionów pochodzi z katalogu stacji.
+Okładki płyt: gdy stacja poda wykonawcę i tytuł, zamiast logo stacji pojawia się okładka, także w powiadomieniu, na ekranie blokady i w Android Auto. Naciśnij ją, aby ją powiększyć. Okładki pochodzą z otwartej bazy MusicBrainz, więc nie każdy utwór ją ma. Można je wyłączyć w Narzędziach.
 
-Choose your region: in the country list press “Region”. Local stations and local versions of big stations then come first, and versions for other regions last. This also works in Android Auto.
+Album covers: when a station sends the artist and title, the cover replaces the station logo, also in the notification, on the lock screen and in Android Auto. Tap it to enlarge. Covers come from the open MusicBrainz database, so not every song has one. You can turn them off in Tools.

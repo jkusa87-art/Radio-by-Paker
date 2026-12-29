@@ -352,3 +352,6 @@ html.paker-pilot .search #q:focus, html.paker-pilot #dlg .search input[type]:foc
 html.paker-pilot .search:focus-within { outline: 4px solid #f97316; outline-offset: -4px; box-shadow: inset 0 0 0 6px #fff; }
 .rgn { margin: 0 18px 8px; }
 @media (max-width: 600px) { #crumbs.cv > b { display: none; } .chip.reg { min-height: 32px; font-size: 13px; padding: 4px 11px; } }
+.logo.cov { cursor: pointer; }
+.cover { padding: 0 18px 18px; text-align: center; }
+.cover img { width: min(320px, 60vh, 100%); border-radius: 12px; }

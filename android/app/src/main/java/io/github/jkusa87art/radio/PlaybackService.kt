@@ -39,6 +39,9 @@ class PlaybackService : MediaLibraryService() {
         @Volatile var onStation: ((String, String) -> Unit)? = null
         private val main = android.os.Handler(android.os.Looper.getMainLooper())
         private var onList: ((String) -> Unit)? = null
+        /** Okładka granego utworu: {title, url} dla interfejsu programu. */
+        @Volatile var cover: Pair<String, String> = "" to ""
+        @Volatile var onCover: ((String, String) -> Unit)? = null
         private fun ids(json: String?): Set<String> = try { val a = JSONArray(json ?: "[]"); (0 until a.length()).mapNotNull { a.optJSONObject(it)?.optString("id") }.toSet() } catch (e: Exception) { emptySet() }
         /** Zapisuje listę stacji i mówi samochodowi, że się zmieniła (sama zmiana kolejności ostatnich nie przeładowuje mu ekranu). */
         internal fun saveList(ctx: android.content.Context, k: String, json: String) {
@@ -130,6 +133,17 @@ class PlaybackService : MediaLibraryService() {
     private fun country(): String = getSharedPreferences("w", 0).getString("cc", "").orEmpty().ifEmpty { java.util.Locale.getDefault().country }
     private fun region(): JSONObject? = try { JSONObject(getSharedPreferences("w", 0).getString("region", "").orEmpty()).takeIf { it.optString("cc") == country() } } catch (e: org.json.JSONException) { null }
     private fun place(): String = country() + "/" + region()?.optString("key").orEmpty()
+    /** Szuka okładki po chwili, bo stacje potrafią zmieniać napisy co sekundę; [done] dostaje ją w głównym wątku. */
+    private fun findCover(song: String, done: (Uri?) -> Unit) {
+        cover = song to ""; main.removeCallbacksAndMessages(COVER)
+        if (song.isEmpty() || !getSharedPreferences("radio", 0).getBoolean("covers", true)) return
+        main.postAtTime({ later {
+            if (cover.first != song) return@later
+            val url = try { Covers.find(this, song) } catch (e: Exception) { "" }
+            if (url.isNotEmpty() && cover.first == song) { cover = song to url; main.post { done(LogoProvider.uri(this, song, url)); onCover?.invoke(song, url) } }
+        } }, COVER, android.os.SystemClock.uptimeMillis() + 2_000)
+    }
+    private val COVER = Any()
     @Volatile private var popularFailed = false
     @Volatile private var found: List<JSONObject> = emptyList()
     private fun popularFresh(): Boolean {
@@ -245,7 +259,7 @@ class PlaybackService : MediaLibraryService() {
         basePlayer = player
         recovery = Recovery(player, { getSharedPreferences("radio", 0).getInt("reserve", 0) }) { online() }.also { player.addListener(it) }
         try { (getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager).registerDefaultNetworkCallback(network) } catch (e: Exception) { /* bez powiadomień o sieci */ }
-        player.addListener(SongTitles(player) { try { JSONObject(stationJson).optString("cc") } catch (e: Exception) { "" } })
+        player.addListener(SongTitles(player, { try { JSONObject(stationJson).optString("cc") } catch (e: Exception) { "" } }, ::findCover) { try { val o = JSONObject(stationJson); LogoProvider.uri(this, o.optString("name"), o.optString("logo")) } catch (e: Exception) { null } })
         stopPlayback = { player.stop() }
         audioSession = player.audioSessionId
         player.addAnalyticsListener(object : androidx.media3.exoplayer.analytics.AnalyticsListener {

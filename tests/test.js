@@ -57,4 +57,8 @@ assert.strictEqual(rk('Radio Dolny Śląsk', 'Śląskie'), 2); assert.strictEqua
 assert.strictEqual(rk('Pomorze Zachodnie', 'Pomorskie'), 2); assert.strictEqual(rk('X', 'Pomorskie', 'Zachodniopomorskie'), 1); assert.strictEqual(rk('X', 'Łódzkie', 'Łódź'), 0); assert.strictEqual(rk('X', 'Opolskie', 'Małopolskie'), 1); assert.strictEqual(rk('X', 'Pomorskie', 'Kujawsko-Pomorskie'), 1);
 for (const r of C.REGIONS.PL) { assert.strictEqual(rk('X', r.key, r.key), 0, r.key); assert.strictEqual(C.REGIONS.PL.filter((o) => rk('X', o.key, r.key) === 0).length, 1, r.key); }
 assert.deepStrictEqual(C.byRegion([{ name: 'Eska Gdańsk' }, { name: 'RMF' }, { name: 'Eska Łódź' }], reg('Łódzkie')).map((s) => s.name), ['Eska Łódź', 'RMF', 'Eska Gdańsk']);
+assert.deepStrictEqual(C.song('Myslovitz - Długość dźwięku samotności (Radio Edit)'), { artist: 'Myslovitz', title: 'Długość dźwięku samotności' });
+assert.strictEqual(C.song('Wiadomości'), null); assert.ok(decodeURIComponent(C.coverQuery('A "B" feat. C', 'T')).endsWith('recording:"T" AND artist:"A  B"'));
+const id = (n) => String(n).repeat(8) + '-0000-0000-0000-000000000000', rel = (n, t, sec, date) => ({ status: 'Official', date, 'release-group': { id: id(n), 'primary-type': t, 'secondary-types': sec } });
+assert.deepStrictEqual(C.coverPick({ recordings: [{ score: 100, title: 'Dlugosc dzwieku samotnosci', 'artist-credit': [{ name: 'Myslovitz' }], releases: [rel(1, 'Album', ['Compilation'], '1998'), rel(2, 'Single', [], '1999'), rel(3, 'Album', [], '1999')] }, { score: 100, title: 'Długość dźwięku samotności', 'artist-credit': [{ name: 'Ktoś Inny' }], releases: [rel(4, 'Album', [], '1990')] }] }, 'Myslovitz', 'Długość dźwięku samotności').map((u) => u[45]), ['3', '2', '1']);
 console.log('testy OK');

@@ -2227,6 +2227,51 @@
 "Станции региона будут в начале списка, также в Android Auto.",
 "Bölgedeki istasyonlar listenin başında yer alır, Android Auto’da da.",
 "该地区的电台将排在列表最前面，Android Auto 中也是如此。"
+],
+"Okładki płyt": [
+"Album covers",
+"Albumcover",
+"Pochettes d’album",
+"Portadas de discos",
+"Copertine degli album",
+"Capas de álbuns",
+"Albumhoezen",
+"Obaly alb",
+"Obaly albumov",
+"Обкладинки альбомів",
+"Обложки альбомов",
+"Albüm kapakları",
+"专辑封面"
+],
+"Pokazuj okładkę granego utworu (tytuł jest wysyłany do bazy MusicBrainz)": [
+"Show the cover of the song playing (the title is sent to the MusicBrainz database)",
+"Cover des laufenden Titels anzeigen (der Titel wird an die Datenbank MusicBrainz gesendet)",
+"Afficher la pochette du morceau en cours (le titre est envoyé à la base MusicBrainz)",
+"Mostrar la portada de la canción que suena (el título se envía a la base MusicBrainz)",
+"Mostra la copertina del brano in onda (il titolo viene inviato al database MusicBrainz)",
+"Mostrar a capa da música atual (o título é enviado à base MusicBrainz)",
+"Toon de hoes van het huidige nummer (de titel wordt naar de database MusicBrainz gestuurd)",
+"Zobrazovat obal hrané skladby (název se odesílá do databáze MusicBrainz)",
+"Zobrazovať obal hranej skladby (názov sa odosiela do databázy MusicBrainz)",
+"Показувати обкладинку поточної пісні (назва надсилається до бази MusicBrainz)",
+"Показывать обложку текущей песни (название отправляется в базу MusicBrainz)",
+"Çalan şarkının kapağını göster (başlık MusicBrainz veritabanına gönderilir)",
+"显示当前歌曲的封面（歌曲名会发送到 MusicBrainz 数据库）"
+],
+"Okładka: MusicBrainz, Cover Art Archive": [
+"Cover: MusicBrainz, Cover Art Archive",
+"Cover: MusicBrainz, Cover Art Archive",
+"Pochette : MusicBrainz, Cover Art Archive",
+"Portada: MusicBrainz, Cover Art Archive",
+"Copertina: MusicBrainz, Cover Art Archive",
+"Capa: MusicBrainz, Cover Art Archive",
+"Hoes: MusicBrainz, Cover Art Archive",
+"Obal: MusicBrainz, Cover Art Archive",
+"Obal: MusicBrainz, Cover Art Archive",
+"Обкладинка: MusicBrainz, Cover Art Archive",
+"Обложка: MusicBrainz, Cover Art Archive",
+"Kapak: MusicBrainz, Cover Art Archive",
+"封面：MusicBrainz、Cover Art Archive"
 ]
 };
   function pick(saved, system) {

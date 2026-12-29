@@ -320,6 +320,7 @@ else {
       const h = d.requestHeaders;
       const u = new URL(d.url);
       if (u.protocol === 'https:' && /^(all|de1|de2|fi1)\.api\.radio-browser\.info$/.test(u.hostname)) h['User-Agent'] = UA();
+      if (u.protocol === 'https:' && u.hostname === 'musicbrainz.org') h['User-Agent'] = UA() + ' (pakersoft@gmail.com)';
       if (streamRequest(d)) for (const k of Object.keys(h)) if (/^(cookie|authorization|proxy-authorization|referer)$/i.test(k)) delete h[k];
       cb({ requestHeaders: h });
     });
