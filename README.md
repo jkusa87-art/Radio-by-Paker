@@ -7,7 +7,7 @@
   <a href="https://github.com/jkusa87-art/Radio-by-Paker/releases/latest"><img src="https://img.shields.io/github/v/release/jkusa87-art/Radio-by-Paker?label=pobierz&style=for-the-badge&color=f08a24" alt="Najnowsza wersja"></a>
   <a href="https://github.com/jkusa87-art/Radio-by-Paker/releases"><img src="https://img.shields.io/github/downloads/jkusa87-art/Radio-by-Paker/total?label=pobrania&style=for-the-badge" alt="Liczba pobrań"></a>
   <a href="LICENSE.txt"><img src="https://img.shields.io/badge/licencja-GPL%20v3-green?style=for-the-badge" alt="GPL v3"></a>
-  <img src="https://img.shields.io/badge/działa%20na-Windows%20%7C%20Android%20%7C%20Linux%20%7C%20macOS-blue?style=for-the-badge" alt="Windows | Android | Linux | macOS">
+  <img src="https://img.shields.io/badge/działa%20na-Windows%20%7C%20Android%20%7C%20Linux-blue?style=for-the-badge" alt="Windows | Android | Linux">
   <a href="https://pakersoft.com/pomoc/?app=radio&lang=pl"><img src="https://img.shields.io/badge/instrukcja-jak%20to%20działa-7c3aed?style=for-the-badge" alt="Instrukcja: jak to działa"></a>
   <a href="https://pakersoft.com/?app=radio"><img src="https://img.shields.io/badge/strona-pakersoft.com-c2410c?style=for-the-badge" alt="pakersoft.com"></a>
 </p>
@@ -16,7 +16,7 @@
 
 **Radio z Polski i ze świata.**
 
-Wybierz kraj, gatunek albo wpisz nazwę stacji i słuchaj. Przy każdej stacji widać logo, a w odtwarzaczu tytuł utworu, który właśnie leci. Ulubione stacje same dostają nowe adresy, gdy stacja je zmieni. Na Androidzie radio gra w tle z powiadomieniem. Działa na Windows, Androidzie, Linuxie, macOS i w przeglądarce.
+Wybierz kraj, gatunek albo wpisz nazwę stacji i słuchaj. Przy każdej stacji widać logo, a w odtwarzaczu tytuł utworu, który właśnie leci. Ulubione stacje same dostają nowe adresy, gdy stacja je zmieni. Na Androidzie radio gra w tle z powiadomieniem. Działa na Windows, Androidzie, Linuxie i w przeglądarce.
 
 ## 📥 Pobierz
 
@@ -28,8 +28,6 @@ Zawsze najnowsza wersja. Za darmo i bez konta.
 | **Windows 7, 8.1 i komputery 32-bitowe** (wersja testowa) | [`Radio-Windows7.exe`](https://github.com/jkusa87-art/Radio-by-Paker/releases/latest/download/Radio-Windows7.exe) – niesprawdzone na prawdziwym Windows 7 |
 | **Android** | [`Radio-Android.apk`](https://github.com/jkusa87-art/Radio-by-Paker/releases/latest/download/Radio-Android.apk) |
 | **Linux** | [`Radio-Linux.AppImage`](https://github.com/jkusa87-art/Radio-by-Paker/releases/latest/download/Radio-Linux.AppImage) |
-| **macOS** | [`Radio-macOS-AppleSilicon.dmg`](https://github.com/jkusa87-art/Radio-by-Paker/releases/latest/download/Radio-macOS-AppleSilicon.dmg) |
-| **macOS** | [`Radio-macOS-Intel.dmg`](https://github.com/jkusa87-art/Radio-by-Paker/releases/latest/download/Radio-macOS-Intel.dmg) |
 
 Windows może pokazać ostrzeżenie SmartScreen, bo pliki nie mają płatnego podpisu cyfrowego. Sumy kontrolne są w pliku `SHA256SUMS.txt` przy wydaniu.
 
@@ -77,7 +75,7 @@ Coś nie działa albo czegoś brakuje? **[Napisz albo nagraj wiadomość głosow
 
 ---
 
-**Radio z Polski i ze świata** — darmowy program do słuchania radia internetowego z rodziny programów Paker dla **Windows, Androida, Linuxa, macOS i przeglądarki**. Bez konta i bez opłat. [English](README.en.md)
+**Radio z Polski i ze świata** — darmowy program do słuchania radia internetowego z rodziny programów Paker dla **Windows, Androida, Linuxa i przeglądarki**. Bez konta i bez opłat. [English](README.en.md)
 
 ## Co potrafi
 
@@ -99,7 +97,6 @@ Najnowsza wersja: **[Releases](https://github.com/jkusa87-art/Radio-by-Paker/rel
 | Windows 10/11 (64-bit) | `Radio-Windows.exe` |
 | Android | `Radio-Android.apk` |
 | Linux | `Radio-Linux.AppImage` |
-| macOS | `Radio-macOS-AppleSilicon.dmg`, `Radio-macOS-Intel.dmg` |
 
 W przeglądarce grają tylko stacje z bezpiecznym strumieniem (https); wszystkie stacje są w programie na komputer i Androida.
 
@@ -110,7 +107,7 @@ node tests/test.js            # testy
 python3 tools/gen-i18n.py     # tłumaczenia (i18n/*.txt -> shared/i18n.js)
 cd desktop && npm install && npm start
 ```
-Wydania (Windows, Linux, macOS, Android, strona) buduje GitHub Actions po wypchnięciu tagu `v*`.
+Wydania (Windows, Linux, Android, strona) buduje GitHub Actions po wypchnięciu tagu `v*`.
 
 ## Licencja
 

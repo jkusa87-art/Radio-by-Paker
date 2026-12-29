@@ -209,23 +209,6 @@ jobs:
         with: { name: android, path: Radio-Android.apk, if-no-files-found: error }
       - if: always()
         run: rm -f "$RUNNER_TEMP/paker.keystore"
-  desktop-mac:
-    needs: version
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - name: Build DMG (Apple Silicon and Intel)
-        working-directory: desktop
-        env: { CSC_IDENTITY_AUTO_DISCOVERY: 'false' }
-        run: |
-          npm install
-          npm run dist:mac -- --publish never
-          mv dist/Radio-macOS-arm64.dmg ../Radio-macOS-AppleSilicon.dmg
-          mv dist/Radio-macOS-x64.dmg ../Radio-macOS-Intel.dmg
-      - uses: actions/upload-artifact@v4
-        with: { name: macos, path: "Radio-macOS-*.dmg", if-no-files-found: error }
   browser-layout:
     needs: version
     runs-on: ubuntu-latest
@@ -281,13 +264,11 @@ jobs:
         uses: actions/upload-artifact@v4
         with: {name: android-layout-results, path: "android/app/build/reports/androidTests/connected\nandroid/app/build/outputs/connected_android_test_additional_output", if-no-files-found: warn}
   publish:
-    needs: [version, desktop-linux, desktop-windows, desktop-mac, android, browser-layout, android-layout, windows7]
-    # Gdy GitHub nie przydzieli komputera Mac (zadanie anulowane), wydanie nie czeka: dla macOS zostają pliki z poprzedniej wersji.
+    needs: [version, desktop-linux, desktop-windows, android, browser-layout, android-layout, windows7]
     if: >-
       always() && needs.version.outputs.release == 'true' && github.event_name != 'pull_request' &&
       needs.desktop-linux.result == 'success' && needs.desktop-windows.result == 'success' && needs.windows7.result == 'success' && needs.android.result == 'success' &&
-      needs.browser-layout.result == 'success' && needs.android-layout.result == 'success' &&
-      needs.desktop-mac.result != 'skipped'
+      needs.browser-layout.result == 'success' && needs.android-layout.result == 'success'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -301,9 +282,6 @@ jobs:
         with: { name: linux, path: dist }
       - uses: actions/download-artifact@v4
         with: { name: android, path: dist }
-      - uses: actions/download-artifact@v4
-        if: needs.desktop-mac.result == 'success'
-        with: { name: macos, path: dist }
       - name: Publish complete release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -319,10 +297,6 @@ jobs:
           existing=$(git ls-remote origin "refs/tags/$tag^{}" | cut -f1)
           if [[ -z "$existing" ]]; then existing=$(git ls-remote origin "refs/tags/$tag" | cut -f1); fi
           [[ -z "$existing" || "$existing" == "$GITHUB_SHA" ]]
-          if [[ ! -f dist/Radio-macOS-AppleSilicon.dmg ]]; then
-            gh release download "$previous" --dir dist --pattern 'Radio-macOS-*.dmg'
-            printf '\nmacOS: w tym wydaniu są pliki z wersji %s. / macOS: this release carries the files from version %s.\n' "${previous#v}" "${previous#v}" >> RELEASE.md
-          fi
-          (cd dist && sha256sum Radio-Windows.exe Radio-Windows7.exe Radio-Setup-"$VERSION".exe Radio-Android.apk Radio-Linux.AppImage Radio-macOS-AppleSilicon.dmg Radio-macOS-Intel.dmg > SHA256SUMS.txt)
+          (cd dist && sha256sum Radio-Windows.exe Radio-Windows7.exe Radio-Setup-"$VERSION".exe Radio-Android.apk Radio-Linux.AppImage > SHA256SUMS.txt)
           gh release create "$tag" --target "$GITHUB_SHA" --draft --title "Radio by Paker $tag" --notes-file RELEASE.md dist/*
           gh release edit "$tag" --draft=false --latest

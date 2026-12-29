@@ -7,7 +7,7 @@
   <a href="https://github.com/jkusa87-art/Radio-by-Paker/releases/latest"><img src="https://img.shields.io/github/v/release/jkusa87-art/Radio-by-Paker?label=download&style=for-the-badge&color=f08a24" alt="Latest version"></a>
   <a href="https://github.com/jkusa87-art/Radio-by-Paker/releases"><img src="https://img.shields.io/github/downloads/jkusa87-art/Radio-by-Paker/total?label=downloads&style=for-the-badge" alt="Downloads"></a>
   <a href="LICENSE.txt"><img src="https://img.shields.io/badge/license-GPL%20v3-green?style=for-the-badge" alt="GPL v3"></a>
-  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Android%20%7C%20Linux%20%7C%20macOS-blue?style=for-the-badge" alt="Windows | Android | Linux | macOS">
+  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Android%20%7C%20Linux-blue?style=for-the-badge" alt="Windows | Android | Linux">
   <a href="https://pakersoft.com/pomoc/?app=radio&lang=en"><img src="https://img.shields.io/badge/guide-how%20it%20works-7c3aed?style=for-the-badge" alt="Guide: how it works"></a>
   <a href="https://pakersoft.com/?app=radio"><img src="https://img.shields.io/badge/website-pakersoft.com-c2410c?style=for-the-badge" alt="pakersoft.com"></a>
 </p>
@@ -16,7 +16,7 @@
 
 **Radio from your country and the world.**
 
-Pick a country or genre, or type a station name, and listen. Every station shows its logo and the player shows the song playing right now. Favourite stations get new stream addresses by themselves when a station changes them. On Android the radio plays in the background with a notification. Works on Windows, Android, Linux, macOS and in the browser.
+Pick a country or genre, or type a station name, and listen. Every station shows its logo and the player shows the song playing right now. Favourite stations get new stream addresses by themselves when a station changes them. On Android the radio plays in the background with a notification. Works on Windows, Android, Linux and in the browser.
 
 ## 📥 Download
 
@@ -28,8 +28,6 @@ Always the latest version. Free, no account needed.
 | **Windows 7, 8.1 and 32-bit computers** (test version) | [`Radio-Windows7.exe`](https://github.com/jkusa87-art/Radio-by-Paker/releases/latest/download/Radio-Windows7.exe) – not checked on a real Windows 7 |
 | **Android** | [`Radio-Android.apk`](https://github.com/jkusa87-art/Radio-by-Paker/releases/latest/download/Radio-Android.apk) |
 | **Linux** | [`Radio-Linux.AppImage`](https://github.com/jkusa87-art/Radio-by-Paker/releases/latest/download/Radio-Linux.AppImage) |
-| **macOS** | [`Radio-macOS-AppleSilicon.dmg`](https://github.com/jkusa87-art/Radio-by-Paker/releases/latest/download/Radio-macOS-AppleSilicon.dmg) |
-| **macOS** | [`Radio-macOS-Intel.dmg`](https://github.com/jkusa87-art/Radio-by-Paker/releases/latest/download/Radio-macOS-Intel.dmg) |
 
 Windows may show a SmartScreen warning because the files have no paid digital signature. Checksums are in `SHA256SUMS.txt` next to the release.
 
@@ -77,7 +75,7 @@ Something not working or missing? **[Write or record a voice message](https://pa
 
 ---
 
-**Radio from your country and around the world** — a free internet radio program from the Paker family for **Windows, Android, Linux, macOS and the web**. No account, no fees. [Polski](README.md)
+**Radio from your country and around the world** — a free internet radio program from the Paker family for **Windows, Android, Linux and the web**. No account, no fees. [Polski](README.md)
 
 ## Features
 
