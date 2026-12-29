@@ -73,7 +73,7 @@ internal object Catalog {
         for (v in spellings(q)) try { for (o in stations(get("$TOP&limit=60&name=" + enc(v)), ok)) if (!found.containsKey(o.optString("id"))) found[o.optString("id")] = o } catch (e: Exception) { err = e }
         val flat = q.replace(Regex("\\s+"), "").lowercase(Locale.ROOT)
         fun flat(o: JSONObject) = o.optString("name").replace(Regex("[^\\p{L}\\p{N}]"), "").lowercase(Locale.ROOT)
-        if (flat.length >= 3) EXTRA.filter { e -> flat(e).contains(flat) && ok(e.optString("url")) && found.values.none { flat(it).contains(flat(e)) } }.forEach { found[it.optString("id")] = it }
+        if (flat.length >= 3) EXTRA.filter { e -> flat(e).contains(flat) && ok(e.optString("url")) && found.values.none { it.optString("cc") == e.optString("cc") && flat(it).contains(flat(e)) } }.forEach { found[it.optString("id")] = it }
         if (found.isEmpty()) err?.let { throw it }
         return found.values.sortedBy { if (it.optString("name").equals(q, true)) 0 else if (it.optString("cc") == cc) 1 else 2 }
     }
@@ -89,6 +89,7 @@ internal object Catalog {
         JSONObject().put("id", "p-red7-vibe").put("name", "Red7 Vibe").put("url", "https://s.red7.pl/edm256").put("logo", "https://red7.pl/img/R7.webp").put("cc", "PL"),
         JSONObject().put("id", "p-red7-disco").put("name", "Red7 Disco").put("url", "https://s.red7.pl/disco256").put("logo", "https://red7.pl/img/R7.webp").put("cc", "PL"),
         JSONObject().put("id", "p-red7-rap").put("name", "Red7 Rap i Hip-Hop").put("url", "https://s.red7.pl/rap256").put("logo", "https://red7.pl/img/R7.webp").put("cc", "PL"),
-        JSONObject().put("id", "p-red7-club").put("name", "Red7 Club Nights").put("url", "https://s.red7.pl/mixes256").put("logo", "https://red7.pl/img/R7.webp").put("cc", "PL"))
+        JSONObject().put("id", "p-red7-club").put("name", "Red7 Club Nights").put("url", "https://s.red7.pl/mixes256").put("logo", "https://red7.pl/img/R7.webp").put("cc", "PL"),
+        JSONObject().put("id", "p-radio90").put("name", "Radio 90 FM").put("url", "https://srv1.streamradiowy.eu/radio90").put("logo", "https://www.radio90.pl/favicon.ico").put("cc", "PL").put("state", "Śląskie"))
     fun byId(id: String, ok: (String) -> Boolean): JSONObject? = stations(get("/json/stations/byuuid?uuids=" + enc(id)), ok).firstOrNull()
 }

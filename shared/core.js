@@ -165,10 +165,14 @@
     { id: 'p-red7-vibe', name: 'Red7 Vibe', url: 'https://s.red7.pl/edm256', logo: 'https://red7.pl/img/R7.webp', home: 'https://red7.pl/', cc: 'PL', country: 'Poland', tags: ['edm', 'dance'], codec: 'MP3', br: 256, clicks: 0, lat: 0, lng: 0, hls: false, ok: true, custom: true },
     { id: 'p-red7-disco', name: 'Red7 Disco', url: 'https://s.red7.pl/disco256', logo: 'https://red7.pl/img/R7.webp', home: 'https://red7.pl/', cc: 'PL', country: 'Poland', tags: ['disco polo'], codec: 'MP3', br: 256, clicks: 0, lat: 0, lng: 0, hls: false, ok: true, custom: true },
     { id: 'p-red7-rap', name: 'Red7 Rap i Hip-Hop', url: 'https://s.red7.pl/rap256', logo: 'https://red7.pl/img/R7.webp', home: 'https://red7.pl/', cc: 'PL', country: 'Poland', tags: ['rap', 'hip hop'], codec: 'MP3', br: 256, clicks: 0, lat: 0, lng: 0, hls: false, ok: true, custom: true },
-    { id: 'p-red7-club', name: 'Red7 Club Nights', url: 'https://s.red7.pl/mixes256', logo: 'https://red7.pl/img/R7.webp', home: 'https://red7.pl/', cc: 'PL', country: 'Poland', tags: ['club', 'mix'], codec: 'MP3', br: 256, clicks: 0, lat: 0, lng: 0, hls: false, ok: true, custom: true }];
+    { id: 'p-red7-club', name: 'Red7 Club Nights', url: 'https://s.red7.pl/mixes256', logo: 'https://red7.pl/img/R7.webp', home: 'https://red7.pl/', cc: 'PL', country: 'Poland', tags: ['club', 'mix'], codec: 'MP3', br: 256, clicks: 0, lat: 0, lng: 0, hls: false, ok: true, custom: true },
+    { id: 'p-radio90', name: 'Radio 90 FM', url: 'https://srv1.streamradiowy.eu/radio90', logo: 'https://www.radio90.pl/favicon.ico', home: 'https://www.radio90.pl/', cc: 'PL', country: 'Poland', state: 'Śląskie', tags: ['pop', 'rybnik'], codec: 'MP3', br: 0, clicks: 0, lat: 0, lng: 0, hls: false, ok: true, custom: true }];
   function withExtra(list, o) {
     const flat = (s) => clean(s).toLowerCase().replace(/[^\p{L}\p{N}]/gu, ''), q = flat(o.q || '');
-    return list.concat(EXTRA.filter((e) => (q ? q.length >= 3 && flat(e.name).includes(q) : e.cc === o.cc) && !list.some((s) => flat(s.name).includes(flat(e.name)))));
+    // ta sama stacja z katalogu: ten sam kraj i nazwa („Radio 90 FM” z Izraela to inna stacja)
+    const add = EXTRA.filter((e) => (q ? q.length >= 3 && flat(e.name).includes(q) : e.cc === o.cc) && !list.some((s) => (!s.cc || s.cc === e.cc) && flat(s.name).includes(flat(e.name))));
+    const top = (e) => q && flat(e.name).startsWith(q); // szukana wprost: na początku wyników, a nie za stacjami z całego świata
+    return add.filter(top).concat(list, add.filter((e) => !top(e)));
   }
 
   /* „Teraz gra” z metadanych ICY (StreamTitle='…';) */
