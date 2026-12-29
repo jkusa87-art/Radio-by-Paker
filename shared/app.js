@@ -272,7 +272,7 @@
     url = candidate;
     if (desktop && D.streamStart && !D.streamStart(url, allowHttp)) { stop(); return; }
     if (castTo) { castAt = Date.now(); hush(); K.play(castTo.host, url, cur); playing = true; buffering = false; renderPlayer(); markPlaying(); }
-    else if (android) { A.play(url, cur.name, cur.logo || '', JSON.stringify(cur)); A.setVolume(volume); }
+    else if (android) { A.play(url, cur.name, logoUrl(cur), JSON.stringify(cur)); A.setVolume(volume); }
     else {
       stopAudio();
       const isHls = cur.hls || /\.m3u8(\?|$)/i.test(url);
@@ -446,7 +446,7 @@
   function mediaSession() {
     if (android || !('mediaSession' in navigator) || !cur) return;
     try {
-      const art = coverNow() ? [{ src: cover, sizes: '250x250' }] : cur.logo ? [{ src: cur.logo, sizes: '256x256' }] : [{ src: new URL('icon.png', location.href).href, sizes: '512x512', type: 'image/png' }];
+      const art = coverNow() ? [{ src: cover, sizes: '250x250' }] : logoUrl(cur) ? [{ src: logoUrl(cur), sizes: '256x256' }] : [{ src: new URL('icon.png', location.href).href, sizes: '512x512', type: 'image/png' }];
       navigator.mediaSession.metadata = new MediaMetadata({ title: nowTitle || cur.name, artist: nowTitle ? cur.name : NAME, album: NAME, artwork: art });
       navigator.mediaSession.setActionHandler('play', () => { if (tsPaused) toggle(); else play(cur); });
       navigator.mediaSession.setActionHandler('pause', stop);
@@ -491,14 +491,22 @@
   const HUES = [8, 28, 45, 140, 170, 195, 215, 260, 290, 330];
   function hue(s) { let h = 0; for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) | 0; return HUES[Math.abs(h) % HUES.length]; }
   function initials(n) { const w = n.replace(/[^\p{L}\p{N} ]/gu, ' ').trim().split(/\s+/); return ((w[0] || '?')[0] + (w[1] ? w[1][0] : (w[0] || '').slice(1, 2))).toUpperCase(); }
+  const logoBad = new Set(); // adresy, pod którymi nie ma obrazka
   function logo(s, cls) {
     const ph = `<span class="ph" style="--h:${hue(s.name)}">${esc(initials(s.name))}</span>`;
-    const src = s.logo && (!web || /^https:/i.test(s.logo)) ? s.logo : '';
-    return `<span class="logo ${cls || ''}">${ph}${src ? `<img src="${esc(src)}" alt="" loading="lazy" referrerpolicy="no-referrer" decoding="async">` : ''}</span>`;
+    const l = C.logos(s, web).filter((x) => !logoBad.has(x[0])), src = l[0];
+    return `<span class="logo ${cls || ''}">${ph}${src ? `<img src="${esc(src[0])}" data-w="${src[1]}"${l[1] ? ` data-next="${esc(JSON.stringify(l.slice(1)))}"` : ''} alt="" loading="lazy" referrerpolicy="no-referrer" decoding="async">` : ''}</span>`;
   }
-  /* niedziałające logo: zostaje kolorowy znaczek z inicjałami */
-  document.addEventListener('error', (e) => { const t = e.target; if (t && t.tagName === 'IMG' && t.parentNode && t.parentNode.classList.contains('logo')) t.remove(); }, true);
-  document.addEventListener('load', (e) => { const t = e.target; if (t && t.tagName === 'IMG' && t.parentNode && t.parentNode.classList.contains('logo')) { if (t.naturalWidth < 8) t.remove(); else t.parentNode.classList.add('img'); } }, true);
+  /* Logo do powiadomienia, głośnika i systemowego okienka: pierwsze, o którym nie wiemy, że nie działa (bez zgadywania ikony strony). */
+  const logoUrl = (s) => (C.logos(s, web).find((x) => x[1] < 32 && !logoBad.has(x[0])) || [''])[0];
+  function logoNext(t) {
+    logoBad.add(t.getAttribute('src')); let l = []; try { l = JSON.parse(t.dataset.next || '[]'); } catch (e) { /* koniec listy */ }
+    l = l.filter((x) => !logoBad.has(x[0])); if (!l.length) { t.remove(); return; }
+    t.dataset.w = l[0][1]; t.dataset.next = JSON.stringify(l.slice(1)); t.src = l[0][0];
+  }
+  /* niedziałające logo: próbujemy następnego, a na końcu zostaje kolorowy znaczek z inicjałami */
+  document.addEventListener('error', (e) => { const t = e.target; if (t && t.tagName === 'IMG' && t.parentNode && t.parentNode.classList.contains('logo')) logoNext(t); }, true);
+  document.addEventListener('load', (e) => { const t = e.target; if (t && t.tagName === 'IMG' && t.parentNode && t.parentNode.classList.contains('logo')) { if (t.naturalWidth < (+t.dataset.w || 8)) logoNext(t); else t.parentNode.classList.add('img'); } }, true);
 
   function sub(s) {
     const p = [];
@@ -1012,8 +1020,8 @@
   /* Chromecast (komputer) i przesyłanie z przeglądarki (Chrome: Chromecast, Safari: AirPlay) */
   let castTo = null, castDevs = [], castAt = 0; // castAt: telefon jeszcze przez chwilę zgłasza dźwięk, który właśnie wyłączamy
   /* Komputer: Chromecast; Android: Chromecast i DLNA. Na telefonie głośność urządzenia zostaje taka, jaka była, dopóki ktoś jej nie zmieni. */
-  const K = desktop && D.castScan ? { scan: () => D.castScan(), play: (h, u, s) => { D.castPlay(h, u, s.name, s.logo || '', s.codec || ''); D.castVolume(h, volume); }, stop: (h) => D.castStop(h), volume: (h, v) => D.castVolume(h, v) }
-    : android && A.castScan ? { scan: () => A.castScan(), play: (h, u, s) => A.castPlay(h, u, s.name, s.logo || '', s.codec || '', JSON.stringify(s)), stop: () => A.castStop(), volume: (h, v) => A.castVolume(v) } : null;
+  const K = desktop && D.castScan ? { scan: () => D.castScan(), play: (h, u, s) => { D.castPlay(h, u, s.name, logoUrl(s), s.codec || ''); D.castVolume(h, volume); }, stop: (h) => D.castStop(h), volume: (h, v) => D.castVolume(h, v) }
+    : android && A.castScan ? { scan: () => A.castScan(), play: (h, u, s) => A.castPlay(h, u, s.name, logoUrl(s), s.codec || '', JSON.stringify(s)), stop: () => A.castStop(), volume: (h, v) => A.castVolume(v) } : null;
   function hush() { if (android) A.stop(); else stopAudio(); }
   const webCast = web && audio && ((audio.remote && audio.remote.prompt) || audio.webkitShowPlaybackTargetPicker);
   function onCast(o) {

@@ -133,6 +133,45 @@
     return hit((s.state || '') + ' , ' + (s.tags || []).join(' , '), r.mine) ? 0 : 1;
   }
   const byRegion = (list, r) => list.map((s, i) => [regionRank(s, r), i, s]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((x) => x[2]);
+  /* Loga polskich sieci dla stacji, którym katalog nie podał logo albo podał nieistniejące. Kolejność ma znaczenie: „ESKA ROCK” przed „ESKA”. Ta sama lista jest w Catalog.kt. */
+  const BRANDS = [
+    [' chilli ?zet | zet chilli | chillizet ', 'https://gfx-player.chillizet.pl/design/player_chillizet/images/favicon/apple-touch-icon.png'],
+    [' anty ?radio ', 'https://gfx.antyradio.pl/design/antyradio/src/images/favicon/favicon_180x180.png'],
+    [' melo ?radio ', 'https://gfx.meloradio.pl/extension/meloradio/design/standard/images/favicon/apple-touch-icon.png'],
+    [' zlote ?prze?boje ', 'https://gfx.zloteprzeboje.pl/extension/zloteprzeboje/design/standard/images/favicon/apple-touch-icon.png'],
+    [' radio pogoda ', 'https://gfx.radiopogoda.pl/extension/radiopogoda/design/standard/images/favicon/apple-touch-icon.png'],
+    [' radio nowy swiat ', 'https://nowyswiat.online/assets/favicons/android-icon-192x192.png'],
+    ['^ (radio )?357 ', 'https://radio357.pl/wp-content/uploads/2022/04/c5399c0d-1b8e-43d5-b23b-e5cef1857856.png'],
+    [' rmf ?24 ', 'https://www.rmf24.pl/i/2022/favicon/apple-icon-120x120.png'],
+    [' rmf ?maxx* ', 'https://www.rmfmaxx.pl/assets-22/images/favicons/apple-touch-icon.png'],
+    [' rmf fm |^ (radio )?rmf $', 'https://www.rmf.fm/assets/images/favicon/apple-icon-120x120.png?3'],
+    [' rmf ', 'https://www.rmfon.pl/assets/images/favicon/apple-touch-icon.png'],
+    [' radio zet |^ zet ', 'https://gfx.radiozet.pl/extension/radiozet/design/standard/images/favicon/apple-touch-icon.png'],
+    [' vox fm | radio vox ', 'https://www.voxfm.pl/apple-touch-icon.png'],
+    [' eska rock ', 'https://cdn.radios.smcloud.net/t/radios/ESKA_ROCK500_rp-ew5e-TH25-89A9_500x500.jpg'],
+    [' eska ?2 ', 'https://player2.eska.pl/apple-touch-icon.png'],
+    [' eska ', 'https://www.eska.pl/apple-touch-icon.png'],
+    [' tok ?fm ', 'https://static.tokfm.pl/prodstatic360/img/logo_tokfm_fb.png'],
+    [' (polskie radio|pr|radio) (program )?(trojka|3|iii) ', 'https://static2.mytuner.mobi/media/tvos_radios/260/polskie-radio-program-iii-pr3-trojka.00c2edf5.png'],
+    [' polskie radio ($|program |[1-4] |24 |jedynka |dwojka |czworka |chopin |kierowcow )| polskiego radia |^ (radio |pr )?(jedynka|dwojka|czworka|kierowcow) ', 'https://www.polskieradio.pl/favicon.ico'],
+    [' radio maryja ', 'https://www.radiomaryja.pl/wp-content/uploads/2021/08/radio-logo.jpg'],
+    [' radio plus ', 'https://www.radioplus.pl/apple-touch-icon.png'],
+    ['^ rock radio ', 'https://covers.tuba.pl/tuba3/_js/player_2020/assets/img/brands/rr/logo-rr.svg'],
+    ['^ radio gdansk ', 'https://radiogdansk.pl/wp-content/uploads/2020/12/radio-gdansk-logo.svg'],
+    [' disco party ', 'https://discoparty.pl/wp-content/uploads/2023/01/cropped-logotyp-180x180.png'],
+    ['^ (radio )?italo4you ', 'https://cdn-radiotime-logos.tunein.com/s98663q.png'],
+  ].map(([re, u]) => [new RegExp(re), u]);
+  function brandLogo(s) { if (s.cc && s.cc !== 'PL') return ''; const n = fold(s.name); for (const [re, u] of BRANDS) if (re.test(n)) return u; return ''; }
+  /* Strony, których ikona nie jest logo stacji: portale, spisy stacji i firmy od nadawania. */
+  const NOT_HOME = /(^|\.)(facebook|google|youtube|youtu|twitch|instagram|twitter|x|tiktok|t|discord|linktr|tunein|radio-polska|onlineradiobox|mytuner|mytuner-radio|zeno|streema|radio|radio-browser|wordpress|blogspot|wixsite|weebly|github|radiojar|caster|shoutcast|icecast|slotex|nadaje|radionomy|laut|live365|supernova|supernowa)\.[a-z.]{2,7}$/i;
+  /* Skąd wziąć logo, po kolei: [adres, najmniejsza szerokość]. */
+  function logos(s, https) {
+    const out = [], add = (u, w) => { if (/^https?:\/\//i.test(u || '') && !(https && !/^https:/i.test(u)) && !out.some((x) => x[0] === u)) out.push([u, w]); };
+    add(s.logo, 8); add(brandLogo(s), 8);
+    try { const h = new URL(s.home); if (h.port === '' && !NOT_HOME.test(h.hostname)) { const o = 'https://' + h.hostname; add(o + '/apple-touch-icon.png', 32); add(o + '/favicon.ico', 32); } } catch (e) { /* bez strony */ }
+    return out;
+  }
+
   /* Region w kraju bez własnej listy: nazwa z katalogu */
   const regionOf = (name) => ({ key: name, states: [name], names: [name], mine: [fold(name).trim()], others: [] });
 
@@ -260,5 +299,5 @@ const ALIAS = { PL: 'warsaw=Warszawa,trojmiasto=Gdańsk', DE: 'munich=München,n
     return false;
   }
 
-  return { streamUrl, httpEnabled, SERVERS, LANG_CC, defaultCountry, station, stations, isHttps, query, spellings, spoken, REGIONS, regionRank, byRegion, regionOf, song, coverQuery, coverPick, withExtra, place, countriesIn, icyTitle, tidyTitle, icecastTitle, newer };
+  return { logos, brandLogo, streamUrl, httpEnabled, SERVERS, LANG_CC, defaultCountry, station, stations, isHttps, query, spellings, spoken, REGIONS, regionRank, byRegion, regionOf, song, coverQuery, coverPick, withExtra, place, countriesIn, icyTitle, tidyTitle, icecastTitle, newer };
 });
