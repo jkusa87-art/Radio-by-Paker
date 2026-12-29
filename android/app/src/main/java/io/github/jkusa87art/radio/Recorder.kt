@@ -62,7 +62,7 @@ internal object Recorder {
         if (save != null) return
         if (address.isEmpty() || past.isEmpty()) { tell(JSONObject().put("on", false).put("error", 3)); return }
         val s = try { create(ctx.applicationContext, fileName(station, ext)) } catch (e: Exception) { tell(JSONObject().put("on", false).put("error", 1)); return }
-        app = ctx.applicationContext; save = s
+        app = ctx.applicationContext; save = s; lastUri = null
         val want = (maxOf(kbps, rate).let { if (it <= 0) 128 else it } * 125L * (aheadMs.coerceIn(0, 240_000) + 3_000) / 1000).coerceAtMost(pastBytes.toLong())
         var skip = pastBytes - want.toInt()
         try {
