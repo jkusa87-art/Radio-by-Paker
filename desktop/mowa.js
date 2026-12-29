@@ -20,7 +20,7 @@ g('s').textContent=T.say;if(!R){send({err:'missing'});return}var r=new R();r.lan
 r.onstart=r.onaudiostart=function(){g('i').className='on';if(!last)g('t').textContent=T.listen};
 r.onresult=function(e){var x=e.results[e.results.length-1],l=[].map.call(x,function(a){return a.transcript});last=l[0];g('t').textContent=last;if(x.isFinal)send({texts:l})};
 r.onerror=function(e){send(last?{texts:[last]}:{err:e.error})};r.onend=function(){send(last?{texts:[last]}:{err:'no-speech'})};
-document.addEventListener('keydown',function(e){if(e.key==='Escape')send({err:'aborted'})});window.addEventListener('pagehide',function(){if(!sent)navigator.sendBeacon(location.pathname,JSON.stringify({err:'aborted'}))});try{r.start()}catch(x){send({err:'missing'})}})();
+document.addEventListener('keydown',function(e){if(e.key==='Escape')send({err:'aborted'})});window.addEventListener('pagehide',function(){if(!sent)navigator.sendBeacon(location.pathname,JSON.stringify({err:'aborted'}))});try{if(T.track)navigator.mediaDevices.getUserMedia({audio:true}).then(function(m){r.start(m.getAudioTracks()[0])}).catch(function(x){send({err:'start '+x})});else r.start()}catch(x){send({err:'missing'})}})();
 </script></body></html>`;
 let now = null;
 function stop() { if (now) now({ err: 'aborted' }); }
