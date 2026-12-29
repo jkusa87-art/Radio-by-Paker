@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld('paker', {
   setLang: (l) => ipcRenderer.send('setLang', String(l)),
   openUrl: (u) => ipcRenderer.send('openUrl', String(u)),
   icyWatch: (u, cc) => ipcRenderer.send('icyWatch', String(u), String(cc || '')),
+  sounding: (on) => ipcRenderer.send('sounding', on === true),
   icyStop: () => ipcRenderer.send('icyStop'),
   recStart: (u, n) => ipcRenderer.send('recStart', String(u), String(n || '')),
   recStop: () => ipcRenderer.send('recStop'),

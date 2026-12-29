@@ -448,7 +448,7 @@
     try {
       const art = coverNow() ? [{ src: cover, sizes: '250x250' }] : cur.logo ? [{ src: cur.logo, sizes: '256x256' }] : [{ src: new URL('icon.png', location.href).href, sizes: '512x512', type: 'image/png' }];
       navigator.mediaSession.metadata = new MediaMetadata({ title: nowTitle || cur.name, artist: nowTitle ? cur.name : NAME, album: NAME, artwork: art });
-      navigator.mediaSession.setActionHandler('play', () => play(cur));
+      navigator.mediaSession.setActionHandler('play', () => { if (tsPaused) toggle(); else play(cur); });
       navigator.mediaSession.setActionHandler('pause', stop);
       navigator.mediaSession.setActionHandler('stop', stop);
       navigator.mediaSession.setActionHandler('previoustrack', () => step(-1));
@@ -843,7 +843,10 @@
   if (canVoice()) { $('#qm').hidden = false; $('#qm').title = T('Szukaj głosem'); $('#qm').setAttribute('aria-label', T('Szukaj głosem')); $('#qm').onclick = (e) => { e.preventDefault(); voice(); }; window.PakerMowa = { title: T('Szukaj głosem'), for: (el) => el.id === 'q', start: voice }; }
 
   /* ---------- odtwarzacz na dole ---------- */
+  let sounded = false;
+  function tellSounding() { const on = !!cur && !castTo && (playing || buffering); if (desktop && D.sounding && on !== sounded) { sounded = on; D.sounding(on); } }
   function renderPlayer() {
+    tellSounding();
     const p = $('#player');
     if (!cur) { p.innerHTML = `<div class="idle">${ICO.play}<span>${T('Wybierz stację, aby słuchać.')}</span></div><div class="side"><button type="button" id="tl" class="ic" title="${esc(T('Narzędzia'))}">${ICO.tune}</button></div>`; $('#tl').onclick = toolsDlg; return; }
     const fav = favSet().has(cur.id);

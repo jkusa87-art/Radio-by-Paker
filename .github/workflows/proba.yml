@@ -1,0 +1,13 @@
+name: proba
+on: { push: { branches: ['proba-*'] } }
+jobs:
+  gra:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: cd desktop; npm install; node sync.js
+      - continue-on-error: true
+        run: '& desktop/node_modules/electron/dist/electron.exe tests/co-gra.cjs desktop/main-stare.js | Out-String -Stream; exit $LASTEXITCODE'
+      - run: '& desktop/node_modules/electron/dist/electron.exe tests/co-gra.cjs desktop/main.js | Out-String -Stream; exit $LASTEXITCODE'

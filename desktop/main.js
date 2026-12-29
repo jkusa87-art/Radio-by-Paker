@@ -114,6 +114,15 @@ function tr(k) {
   try { const I = require(path.join(__dirname, 'app', 'i18n.js')); return I.translator(curLang || I.pick('', [app.getLocale()]))(k); } catch { return k; }
 }
 function showWin() { if (!win) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
+/* Klawisze multimedialne bierzemy tylko wtedy, gdy radio milczy (żeby je włączyć). Gdy gra, obsługuje je silnik przeglądarki,
+   a on przy okazji mówi systemowi, co leci: widać to w panelu Windows i na pasku zadań. Zajęte klawisze wyłączają to zgłaszanie. */
+let keysOn = false;
+function mediaKeys(on) {
+  if (on === keysOn) return; keysOn = on;
+  for (const [key, k] of [['MediaPlayPause', 'toggle'], ['MediaNextTrack', 'next'], ['MediaPreviousTrack', 'prev']]) {
+    try { if (on) globalShortcut.register(key, () => sendKey(k)); else globalShortcut.unregister(key); } catch { /* klawisz zajęty */ }
+  }
+}
 function sendKey(k) { if (win) win.webContents.send('key', k); }
 function buildTray() {
   if (tray) { tray.setToolTip(appTitle(curLang)); tray.setContextMenu(Menu.buildFromTemplate(trayMenu())); return; }
@@ -314,6 +323,7 @@ else {
   safeOn('openUrl', (e, u) => { openExternal(String(u)); });
   safeOn('icyWatch', (e, u, cc) => authorize(u) && icyWatch(String(u), String(cc || '')));
   safeOn('icyStop', () => icyStop());
+  safeOn('sounding', (e, on) => mediaKeys(on !== true));
 
   app.whenReady().then(() => {
     const ses = session.defaultSession;
@@ -341,9 +351,7 @@ else {
     });
     createWindow();
     try { buildTray(); } catch { tray = null; }
-    for (const [key, k] of [['MediaPlayPause', 'toggle'], ['MediaNextTrack', 'next'], ['MediaPreviousTrack', 'prev']]) {
-      try { globalShortcut.register(key, () => sendKey(k)); } catch { /* klawisz zajęty */ }
-    }
+    mediaKeys(true);
   });
   app.on('will-quit', () => { globalShortcut.unregisterAll(); mowa.quit(); recStop(); tsStop(); if (tsSrv) tsSrv.close(); try { if (castClient) castClient.devices.forEach((d) => { try { d.close(); } catch { /* ignoruj */ } }); } catch { /* ignoruj */ } });
   app.on('window-all-closed', () => app.quit());
