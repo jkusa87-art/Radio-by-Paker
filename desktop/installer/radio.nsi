@@ -5,7 +5,7 @@ ManifestDPIAware true
 !define APPNAME "Radio by Paker"
 !define EXE "Radio by Paker.exe"
 !ifndef VERSION
-  !define VERSION "1.9.56"
+  !define VERSION "1.9.57"
 !endif
 !ifndef SRCDIR
   !define SRCDIR "..\dist\win-unpacked"
