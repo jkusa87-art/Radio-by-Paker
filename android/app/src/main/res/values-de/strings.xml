@@ -8,5 +8,7 @@
     <string name="auto_empty">Noch leer – beliebte Sender ansehen</string>
     <string name="cast">Streamen</string>
     <string name="cast_on">Wiedergabe auf:</string>
+    <string name="song_keep">Titel merken</string>
+    <string name="song_drop">Aus gemerkten Titeln entfernen</string>
     <string name="cast_end">Streaming beenden</string>
 </resources>

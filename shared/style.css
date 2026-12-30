@@ -387,3 +387,9 @@ html.paker-pilot .search:focus-within { outline: 4px solid #f97316; outline-offs
 }
 .nogap .chip.dirc > * + * { margin-left: 6px; } .nogap .dt > * + * { margin-left: 10px; } .nogap .ci > * + * { margin-left: 8px; }
 @media screen and (max-height:420px) and (orientation:landscape) { #grid.fd { --station-row: 46px; gap: 6px; } .dt { padding: 3px 10px; border-radius: 10px; } .dt b { font-size: 14px; } }
+
+/* zapamiętane utwory: serduszko przy granym utworze i lista w Narzędziach */
+.ic.song svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+.ic.song.on, .ic.song.on:hover { background: none; color: #e5484d; } .ic.song.on svg { fill: currentColor; }
+.songs .hi { padding: 7px 0; } .songs .hn b, .songs .hn em { white-space: normal; overflow-wrap: anywhere; font-size: 14px; } .songs .hn em { font-style: normal; }
+@media (max-width: 600px) { #player #cp { display: none; } }

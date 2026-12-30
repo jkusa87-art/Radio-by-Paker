@@ -116,6 +116,7 @@ class MainActivity : Activity() {
             web.evaluateJavascript("window.Radio&&Radio.onStation&&Radio.onStation(${JSONObject.quote(st)},${JSONObject.quote(line)})", null)
         } }
         PlaybackService.onCover = { t, u -> js("window.Radio&&Radio.onCover&&Radio.onCover(${JSONObject.quote(t)},${JSONObject.quote(u)})") }
+        SavedSongs.onOutside = { js("window.Radio&&Radio.onSongs&&Radio.onSongs()") }
         Recorder.onChange = { o -> js("window.Radio&&Radio.onRec&&Radio.onRec(${JSONObject.quote(o.toString())})") }
         Caster.onEvent = { o -> js("window.Radio&&Radio.onCast&&Radio.onCast(${JSONObject.quote(o.toString())})") }
         web.webViewClient = object : WebViewClient() {
@@ -285,7 +286,7 @@ class MainActivity : Activity() {
     private fun silence() = withController { c -> c.stop(); c.clearMediaItems() }
 
     override fun onDestroy() {
-        PlaybackService.onStep = null; PlaybackService.onStation = null; Caster.onEvent = null; PlaybackService.onCover = null; Recorder.onChange = null
+        PlaybackService.onStep = null; PlaybackService.onStation = null; Caster.onEvent = null; PlaybackService.onCover = null; SavedSongs.onOutside = null; Recorder.onChange = null
         ear?.destroy(); ear = null; if (voiceVolume >= 0) { controller?.volume = voiceVolume; voiceVolume = -1f }
         pending.clear(); sleepHandler.removeCallbacksAndMessages(null)
         eqFx?.release(); loudFx?.release()
@@ -372,6 +373,9 @@ class MainActivity : Activity() {
         @JavascriptInterface fun lists(k: String, json: String) {
             if ((k == "favs" || k == "dirs" || k == "recent" || k == "line") && json.length <= 1024 * 1024) PlaybackService.saveList(this@MainActivity, k, json)
         }
+        /** Zapamiętane utwory: jedna lista dla programu, powiadomienia i Android Auto. */
+        @JavascriptInterface fun songs(): String = SavedSongs.json(this@MainActivity)
+        @JavascriptInterface fun saveSongs(json: String) { if (json.length <= 1024 * 1024) SavedSongs.save(this@MainActivity, json) }
         /** Kraj wybrany w programie – z niego samochód bierze popularne stacje. */
         @JavascriptInterface fun country(cc: String) { PlaybackService.saveCountry(this@MainActivity, cc) }
         /** Okładki płyt przy utworach (tytuł jest wysyłany do bazy MusicBrainz). */

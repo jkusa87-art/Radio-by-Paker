@@ -421,6 +421,7 @@
       renderPlayer(); markPlaying();
     },
     onTitle(t) { setTitle(t); },
+    onSongs() { loadSongs(); renderPlayer(); if ($('#dlg .songs')) songsDlg(); },
     onCover(t, u) { setCover(C.tidyTitle(t), u); },
     /* Android: stację wybrano w samochodzie albo głosem i już się włącza – program tylko ją pokazuje. */
     onStation(st, list) {
@@ -495,6 +496,7 @@
     tag: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg>',
     cast: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-5M3 12a8 8 0 0 1 8 8M3 16a4 4 0 0 1 4 4M3 20h.01"/></svg>',
     mic: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>',
+    heart: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.3l-7.2-7.1a4.8 4.8 0 0 1 6.8-6.8l.4.4.4-.4a4.8 4.8 0 0 1 6.8 6.8z"/></svg>',
     search: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>',
     dir: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
     pen: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M4 20l1-4L16 5l3 3L8 19z"/></svg>',
@@ -894,6 +896,7 @@
       <div class="side">
         ${K ? `<button type="button" id="ct" class="ic${castTo ? ' on' : ''}" title="${esc(castTo ? T('Odtwarzanie na:') + ' ' + castTo.name : T('Prześlij na urządzenie'))}">${ICO.cast}</button>` : ''}
         <button type="button" id="tl" class="ic${sleepAt ? ' on' : ''}" title="${esc(T('Narzędzia'))}">${ICO.tune}</button>
+        ${playing || nowTitle ? `<button type="button" id="ks" class="ic song${kept(cur, nowTitle) ? ' on' : ''}" title="${esc(keepTip())}">${ICO.heart}</button>` : ''}
         ${nowTitle ? `<button type="button" id="cp" class="ic" title="${esc(T('Kopiuj tytuł'))}">${ICO.copy}</button>` : ''}
         <button type="button" id="pf" class="ic fav${fav ? ' on' : ''}" title="${esc(fav ? T('Usuń z ulubionych') : T('Dodaj do ulubionych'))}">${ICO.star}</button>
         <span class="vol"><button type="button" id="mute" class="ic" title="${esc(T('Głośność'))}">${volume > 0 ? ICO.vol : ICO.mute}</button><input id="vl" type="range" min="0" max="100" value="${Math.round(volume * 100)}" aria-label="${esc(T('Głośność'))}"></span>
@@ -904,6 +907,7 @@
     $('#next').onclick = () => step(1);
     $('#pf').onclick = () => toggleFav(cur);
     const cv = p.querySelector('.logo.cov'); if (cv) cv.onclick = () => { openDialog(nowTitle, `<div class="cover"><img src="${esc(cover)}" alt="" referrerpolicy="no-referrer"><p class="mut">${T('Okładka: MusicBrainz, Cover Art Archive')}</p></div>`); };
+    const ks = $('#ks'); if (ks) ks.onclick = () => { keepSong(cur, nowTitle); ks.classList.toggle('on', kept(cur, nowTitle)); ks.title = keepTip(); };
     const cp = $('#cp'); if (cp) cp.onclick = () => copy(nowTitle);
     let lastVol = volume || 0.8;
     $('#vl').oninput = (e) => { setVolume(e.target.value / 100); $('#mute').innerHTML = volume > 0 ? ICO.vol : ICO.mute; };
@@ -984,6 +988,31 @@
     if (hist.length && hist[0].id === st.id && hist[0].title === title) return;
     hist = [{ t: Date.now(), id: st.id, n: st.name, l: st.logo || '', title }].concat(hist).slice(0, 150);
     store.set('hist', hist);
+  }
+  /* Zapamiętane utwory: {t, id, n, title}, najnowsze pierwsze. Gdy stacja nie podaje tytułu (title: ''), zostaje nazwa stacji i godzina. */
+  let songs = [];
+  function loadSongs() { let l; try { l = A && A.songs ? JSON.parse(A.songs()) : store.get('songs', []); } catch (e) { l = []; } songs = Array.isArray(l) ? l.filter((x) => x && typeof x.title === 'string') : []; } // Android: tę samą listę zmienia też powiadomienie i samochód
+  function saveSongs() { if (A && A.saveSongs) A.saveSongs(JSON.stringify(songs)); else store.set('songs', songs); }
+  loadSongs();
+  const songAt = (st, title) => (title ? songs.findIndex((x) => x.title.toLowerCase() === title.toLowerCase()) : songs.findIndex((x) => !x.title && x.id === st.id && Date.now() - x.t < 180000));
+  const kept = (st, title) => songAt(st, title) >= 0;
+  const keepTip = () => T(kept(cur, nowTitle) ? 'Usuń z zapamiętanych' : 'Zapamiętaj utwór');
+  function keepSong(st, title, t) {
+    loadSongs(); const i = songAt(st, title);
+    if (i >= 0) { songs.splice(i, 1); toast(T('Usunięto z zapamiętanych.')); }
+    else { songs = [{ t: t || Date.now(), id: st.id, n: st.name, title }].concat(songs).slice(0, 500); toast(title ? T('Zapamiętano:') + ' ' + title : T('Stacja nie podaje tytułu. Zapamiętano nazwę stacji i godzinę.')); }
+    saveSongs();
+  }
+  const songDay = (t) => { try { return new Date(t).toLocaleDateString(LANG, { day: 'numeric', month: 'short', year: 'numeric' }); } catch (e) { return new Date(t).toLocaleDateString(); } };
+  function songsDlg() {
+    const d = openDialog(T('Zapamiętane utwory'), `<div class="tools songs">
+      ${songs.length ? `<div class="row"><button type="button" class="btn s" id="sgc">${T('Kopiuj listę')}</button></div>` : `<p class="mut">${T('Gdy usłyszysz coś fajnego, naciśnij serduszko obok granej stacji. Utwór trafi tutaj.')}</p>`}
+      ${songs.map((x, i) => { const s = C.song(x.title); return `<div class="hi"><span class="hn"><b>${esc(s ? s.title : x.title || T('Nieznany utwór'))}</b>${s ? `<em>${esc(s.artist)}</em>` : ''}<i>${esc(x.n)} · ${esc(songDay(x.t))}, ${hhmm(x.t)}</i></span>${x.title ? `<button type="button" class="ic" data-sy="${i}" title="${esc(T('Szukaj w YouTube'))}">${ICO.search}</button><button type="button" class="ic" data-sc="${i}" title="${esc(T('Kopiuj tytuł'))}">${ICO.copy}</button>` : ''}<button type="button" class="ic" data-sd="${i}" title="${esc(T('Usuń z zapamiętanych'))}">${ICO.x}</button></div>`; }).join('')}
+    </div>`, 'tl');
+    const all = $('#sgc'); if (all) all.onclick = () => copy(songs.map((x) => `${x.title || T('Nieznany utwór')} (${x.n}, ${songDay(x.t)}, ${hhmm(x.t)})`).join('\n'));
+    d.querySelectorAll('[data-sy]').forEach((b) => { b.onclick = () => openUrl('https://www.youtube.com/results?search_query=' + encodeURIComponent(songs[+b.dataset.sy].title)); });
+    d.querySelectorAll('[data-sc]').forEach((b) => { b.onclick = () => copy(songs[+b.dataset.sc].title); });
+    d.querySelectorAll('[data-sd]').forEach((b) => { b.onclick = () => { const i = +b.dataset.sd; songs.splice(i, 1); saveSongs(); renderPlayer(); songsDlg(); const n = document.querySelectorAll('[data-sd]'); (n[Math.min(i, n.length - 1)] || $('#dx')).focus(); }; });
   }
   let sleepAt = store.get('sleepAt', 0), sleepT = 0;
   function setSleep(min) {
@@ -1092,7 +1121,7 @@
   function toolsDlg() {
     const left = sleepAt ? Math.max(1, Math.ceil((sleepAt - Date.now()) / 60000)) : 0;
     const d = openDialog(T('Narzędzia'), `<div class="tools">
-      <div class="row"><button type="button" class="btn s" id="hw">${T('Jak to działa')}</button></div>
+      <div class="row"><button type="button" class="btn s" id="hw">${T('Jak to działa')}</button><button type="button" class="btn s" id="sgs">${T('Zapamiętane utwory')}${songs.length ? ` (${num.format(songs.length)})` : ''}</button></div>
       <h4>${T('Timer snu')}</h4>
       <div class="row">${[15, 30, 60, 90].map((m) => `<button type="button" class="btn s" data-sl="${m}">${m} ${T('min')}</button>`).join('')}${sleepAt ? `<button type="button" class="btn s off" data-sl="0">${T('Wyłącz timer')}</button>` : ''}</div>
       ${sleepAt ? `<p class="mut">${T('Radio wyłączy się za')} ${left} ${T('min')}</p>` : ''}
@@ -1117,7 +1146,7 @@
       <div class="row">${cur && cur.tags && cur.tags[0] ? `<button type="button" class="btn s" id="sm">${T('Podobne stacje')}</button>` : ''}<button type="button" class="btn s" id="ro">${reorder ? T('Zakończ zmianę kolejności') : T('Zmień kolejność ulubionych')}</button><button type="button" class="btn s" id="dd">${T('Foldery ulubionych')}</button></div>
       ${recent.length ? `<h4>${T('Ostatnio słuchane')}</h4><div id="rh">${recentRow(recent)}</div>` : ''}
       <h4>${T('Historia utworów')}</h4>
-      <div class="hist">${hist.length ? hist.slice(0, 30).map((h, i) => `<div class="hi"><span class="ht">${hhmm(h.t)}</span><span class="hn"><b>${esc(h.title)}</b><i>${esc(h.n)}</i></span><button type="button" class="ic" data-yt="${i}" title="${esc(T('Szukaj w YouTube'))}">${ICO.search}</button><button type="button" class="ic" data-cp="${i}" title="${esc(T('Kopiuj tytuł'))}">${ICO.copy}</button></div>`).join('') : `<p class="mut">${T('Brak historii – utwory pojawią się tu, gdy stacja poda tytuł.')}</p>`}</div>
+      <div class="hist">${hist.length ? hist.slice(0, 30).map((h, i) => `<div class="hi"><span class="ht">${hhmm(h.t)}</span><span class="hn"><b>${esc(h.title)}</b><i>${esc(h.n)}</i></span><button type="button" class="ic song${kept(h, h.title) ? ' on' : ''}" data-ks="${i}" title="${esc(T(kept(h, h.title) ? 'Usuń z zapamiętanych' : 'Zapamiętaj utwór'))}">${ICO.heart}</button><button type="button" class="ic" data-yt="${i}" title="${esc(T('Szukaj w YouTube'))}">${ICO.search}</button><button type="button" class="ic" data-cp="${i}" title="${esc(T('Kopiuj tytuł'))}">${ICO.copy}</button></div>`).join('') : `<p class="mut">${T('Brak historii – utwory pojawią się tu, gdy stacja poda tytuł.')}</p>`}</div>
       ${android && A.setReserve ? `<h4>${T('Słaby zasięg')}</h4><label class="row"><input type="checkbox" id="rsv"${store.get('reserve', false) ? ' checked' : ''}> ${T('Większy zapas dźwięku (stacja włącza się kilka sekund dłużej)')}</label>` : ''}
       <h4>${T('Okładki płyt')}</h4><label class="row"><input type="checkbox" id="cov"${covers ? ' checked' : ''}> ${T('Pokazuj okładkę granego utworu (tytuł jest wysyłany do bazy MusicBrainz)')}</label>
       <h4>${T('Własny strumień')}</h4>
@@ -1132,6 +1161,8 @@
       <div class="row"><button type="button" class="btn s" id="bc">${T('Skopiuj ulubione')}</button><button type="button" class="btn s" id="bl">${T('Wczytaj ulubione')}</button></div>
     </div>`, 'tl');
     d.querySelectorAll('[data-sl]').forEach((b) => { b.onclick = () => { setSleep(+b.dataset.sl); toolsDlg(); }; });
+    $('#sgs').onclick = songsDlg;
+    d.querySelectorAll('[data-ks]').forEach((b) => { b.onclick = () => { const h = hist[+b.dataset.ks]; keepSong({ id: h.id, name: h.n }, h.title, h.t); d.querySelectorAll('[data-ks]').forEach((x) => { const g = hist[+x.dataset.ks], on = kept(g, g.title); x.classList.toggle('on', on); x.title = T(on ? 'Usuń z zapamiętanych' : 'Zapamiętaj utwór'); }); $('#sgs').textContent = T('Zapamiętane utwory') + (songs.length ? ` (${num.format(songs.length)})` : ''); renderPlayer(); }; });
     d.querySelectorAll('[data-yt]').forEach((b) => { b.onclick = () => openUrl('https://www.youtube.com/results?search_query=' + encodeURIComponent(hist[+b.dataset.yt].title)); });
     d.querySelectorAll('[data-cp]').forEach((b) => { b.onclick = () => copy(hist[+b.dataset.cp].title); });
     const se = $('#se'); if (se) { const ap = () => { const was = snd.eq !== 'flat' || snd.norm; snd = { eq: se.value, norm: $('#sn').checked }; store.set('snd', snd); applySound(); }; se.onchange = ap; $('#sn').onchange = ap; }

@@ -8,5 +8,7 @@
     <string name="auto_empty">Поки порожньо – переглянути популярні станції</string>
     <string name="cast">Трансляція</string>
     <string name="cast_on">Грає на:</string>
+    <string name="song_keep">Запам’ятати пісню</string>
+    <string name="song_drop">Видалити із запам’ятованих</string>
     <string name="cast_end">Зупинити трансляцію</string>
 </resources>

@@ -8,5 +8,7 @@
     <string name="auto_empty">Jeszcze pusto – zobacz popularne stacje</string>
     <string name="cast">Przesyłanie</string>
     <string name="cast_on">Odtwarzanie na:</string>
+    <string name="song_keep">Zapamiętaj utwór</string>
+    <string name="song_drop">Usuń z zapamiętanych</string>
     <string name="cast_end">Zakończ przesyłanie</string>
 </resources>

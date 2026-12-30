@@ -1,3 +1,11 @@
+## radio 1.9.55
+
+- Nowe serduszko „Zapamiętaj utwór” przy granej stacji: jedno kliknięcie zapisuje wykonawcę, tytuł, stację i godzinę. Lista „Zapamiętane utwory” jest w Narzędziach, a utwór można z niej od razu wyszukać w YouTube, skopiować albo usunąć.
+- Na Androidzie serduszko jest też w powiadomieniu i w Android Auto, więc utwór zapamiętasz bez sięgania po telefon.
+- Utwór już się skończył? Serduszko jest też w Historii utworów. Gdy stacja nie podaje tytułu, zapisuje się jej nazwa i godzina.
+
+New “Save song” heart next to the playing station: one click saves the artist, title, station and time. The “Saved songs” list is in Tools, where you can search a song on YouTube, copy it or remove it. On Android the heart is also in the notification and in Android Auto. Missed it? The heart is in Song history too. If a station gives no title, its name and the time are saved.
+
 ## radio 1.9.54
 
 - Ulubione otwierają się na liście folderów: jeden pod drugim, do 6 w kolumnie, a obok następne. Po wejściu do folderu widać same jego stacje, a przycisk „Foldery” albo Wstecz wraca do listy.

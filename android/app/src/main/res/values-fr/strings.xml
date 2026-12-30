@@ -8,5 +8,7 @@
     <string name="auto_empty">Encore vide – voir les stations populaires</string>
     <string name="cast">Diffusion</string>
     <string name="cast_on">Lecture sur :</string>
+    <string name="song_keep">Mémoriser le titre</string>
+    <string name="song_drop">Retirer des titres mémorisés</string>
     <string name="cast_end">Arrêter la diffusion</string>
 </resources>

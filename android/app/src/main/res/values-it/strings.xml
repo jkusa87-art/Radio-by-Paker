@@ -8,5 +8,7 @@
     <string name="auto_empty">Ancora vuoto: vedi le stazioni popolari</string>
     <string name="cast">Trasmissione</string>
     <string name="cast_on">In riproduzione su:</string>
+    <string name="song_keep">Salva brano</string>
+    <string name="song_drop">Rimuovi dai brani salvati</string>
     <string name="cast_end">Interrompi trasmissione</string>
 </resources>

@@ -8,5 +8,7 @@
     <string name="auto_empty">暂无内容 – 查看热门电台</string>
     <string name="cast">投放</string>
     <string name="cast_on">正在播放于：</string>
+    <string name="song_keep">记住歌曲</string>
+    <string name="song_drop">从已记住的歌曲中移除</string>
     <string name="cast_end">停止投放</string>
 </resources>

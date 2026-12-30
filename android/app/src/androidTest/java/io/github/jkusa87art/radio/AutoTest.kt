@@ -120,6 +120,20 @@ class AutoTest {
         open("recent"); waitFor(5_000, "ostatnie") { ids("recent") == listOf("id-Popularna") }
         assertTrue(prefs.getString("car", "")!!.contains("id-Popularna"))
     }
+    @Test fun songIsKeptFromTheCar() { // serduszko w samochodzie: zapisuje utwór, drugie naciśnięcie go usuwa, a zmiana w programie też jest widoczna
+        PlaybackService.saveList(ctx, "favs", saved("f1"))
+        val c = MediaControllerCompat(ctx, browser.sessionToken); c.transportControls.playFromMediaId("f1", null)
+        waitFor(20_000, "utwór: ${c.metadata?.description}") { c.metadata?.getString("android.media.metadata.TITLE") == "Paker - Test" }
+        fun heart() = c.playbackState?.customActions?.firstOrNull { it.action == PlaybackService.KEEP }
+        fun songs() = JSONArray(SavedSongs.json(ctx))
+        waitFor(5_000, "puste serduszko: ${c.playbackState?.customActions}") { heart()?.icon == R.drawable.song_off }
+        c.transportControls.sendCustomAction(PlaybackService.KEEP, null)
+        waitFor(5_000, "pełne serduszko") { heart()?.icon == R.drawable.song_on }
+        assertEquals(1, songs().length()); songs().getJSONObject(0).let { assertEquals("Paker - Test", it.getString("title")); assertEquals("Moja f1", it.getString("n")); assertEquals("f1", it.getString("id")) }
+        assertEquals(PlaybackStateCompat.STATE_PLAYING, c.playbackState.state)
+        c.transportControls.sendCustomAction(PlaybackService.KEEP, null); waitFor(5_000, "usunięty") { heart()?.icon == R.drawable.song_off && songs().length() == 0 }
+        SavedSongs.save(ctx, "[{\"t\":1,\"id\":\"x\",\"n\":\"Inna\",\"title\":\"PAKER - TEST\"}]"); waitFor(5_000, "zapisany w programie") { heart()?.icon == R.drawable.song_on }
+    }
     /** Czerwone koło na przezroczystym tle, 200×100. */
     private fun sampleLogo() = android.graphics.Bitmap.createBitmap(200, 100, android.graphics.Bitmap.Config.ARGB_8888).also { android.graphics.Canvas(it).drawCircle(100f, 50f, 48f, android.graphics.Paint().apply { color = android.graphics.Color.RED }) }
     private fun picture(u: android.net.Uri) = inst.context.contentResolver.openInputStream(u)!!.use { android.graphics.BitmapFactory.decodeStream(it) }

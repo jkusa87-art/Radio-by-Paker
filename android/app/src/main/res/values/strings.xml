@@ -8,5 +8,7 @@
     <string name="auto_empty">Nothing here yet – see popular stations</string>
     <string name="cast">Casting</string>
     <string name="cast_on">Playing on:</string>
+    <string name="song_keep">Save song</string>
+    <string name="song_drop">Remove from saved songs</string>
     <string name="cast_end">Stop casting</string>
 </resources>

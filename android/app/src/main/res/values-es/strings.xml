@@ -8,5 +8,7 @@
     <string name="auto_empty">Aún vacío: ver emisoras populares</string>
     <string name="cast">Transmitir</string>
     <string name="cast_on">Reproduciendo en:</string>
+    <string name="song_keep">Guardar canción</string>
+    <string name="song_drop">Quitar de canciones guardadas</string>
     <string name="cast_end">Detener transmisión</string>
 </resources>

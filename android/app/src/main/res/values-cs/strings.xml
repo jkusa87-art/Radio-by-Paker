@@ -8,5 +8,7 @@
     <string name="auto_empty">Zatím prázdné – zobrazit populární stanice</string>
     <string name="cast">Přenos</string>
     <string name="cast_on">Přehrává se na:</string>
+    <string name="song_keep">Zapamatovat skladbu</string>
+    <string name="song_drop">Odebrat ze zapamatovaných</string>
     <string name="cast_end">Ukončit přenos</string>
 </resources>

@@ -14,10 +14,13 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import android.net.Uri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.session.CommandButton
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaConstants
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionResult
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
@@ -39,6 +42,8 @@ class PlaybackService : MediaLibraryService() {
         @Volatile var onStation: ((String, String) -> Unit)? = null
         /** Przedrostek folderu Ulubionych w drzewie dla samochodu. */
         private const val DIR = "dir:"
+        /** Serduszko „Zapamiętaj utwór” w powiadomieniu i Android Auto. */
+        internal const val KEEP = "io.github.jkusa87art.radio.KEEP"
         private val main = android.os.Handler(android.os.Looper.getMainLooper())
         private var onList: ((String) -> Unit)? = null
         /** Okładka granego utworu: {title, url} dla interfejsu programu. */
@@ -222,7 +227,39 @@ class PlaybackService : MediaLibraryService() {
         return LibraryResult.ofItemList(ImmutableList.copyOf(l.drop(from).take(size)), params)
     }
 
+    /* ---------- serduszko „Zapamiętaj utwór” w powiadomieniu, na ekranie blokady i w Android Auto ---------- */
+    private val keep = SessionCommand(KEEP, android.os.Bundle.EMPTY)
+    private var heart: Boolean? = null // null: nic nie gra, przycisku nie ma
+    /** Granie: id stacji, jej nazwa i utwór ("" gdy stacja go nie podaje). */
+    private fun nowPlaying(): Triple<String, String, String>? {
+        val md = basePlayer?.currentMediaItem?.mediaMetadata ?: return null
+        val station = md.station?.toString().orEmpty().ifEmpty { return null }
+        val id = try { JSONObject(stationJson).optString("id") } catch (e: org.json.JSONException) { "" }
+        return Triple(id, station, md.title?.toString().orEmpty().takeIf { !it.equals(station, true) }.orEmpty())
+    }
+    private fun layout(): ImmutableList<CommandButton> {
+        val on = heart ?: return ImmutableList.of()
+        return ImmutableList.of(CommandButton.Builder().setSessionCommand(keep).setIconResId(if (on) R.drawable.song_on else R.drawable.song_off)
+            .setDisplayName(getString(if (on) R.string.song_drop else R.string.song_keep)).build())
+    }
+    private val showHeart = Runnable {
+        val now = nowPlaying(); val on = now?.let { SavedSongs.has(this, it.first, it.third) }
+        if (on != heart) { heart = on; session?.setCustomLayout(layout()) }
+        // stacja bez tytułu: po chwili leci już coś innego, więc serduszko znowu jest puste
+        if (on == true && now.third.isEmpty()) refreshHeart(SavedSongs.FRESH + 1_000)
+    }
+    private fun refreshHeart(ms: Long = 0) { main.removeCallbacks(showHeart); main.postDelayed(showHeart, ms) }
+
     private val libCallback = object : MediaLibrarySession.Callback {
+        override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult =
+            MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+                .setAvailableSessionCommands(MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon().add(keep).build())
+                .setCustomLayout(layout()).build()
+        override fun onCustomCommand(session: MediaSession, controller: MediaSession.ControllerInfo, customCommand: SessionCommand, args: android.os.Bundle): ListenableFuture<SessionResult> {
+            if (customCommand.customAction != KEEP) return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_NOT_SUPPORTED))
+            nowPlaying()?.let { SavedSongs.toggle(this@PlaybackService, it.first, it.second, it.third) }
+            return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+        }
         override fun onGetLibraryRoot(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, params: LibraryParams?): ListenableFuture<LibraryResult<MediaItem>> =
             Futures.immediateFuture(LibraryResult.ofItem(folderOf("root")!!, LibraryParams.Builder().setExtras(android.os.Bundle(params?.extras ?: android.os.Bundle.EMPTY).apply {
                 // stacje jako siatka dużych logo, foldery jako lista
@@ -282,6 +319,8 @@ class PlaybackService : MediaLibraryService() {
         recovery = Recovery(player, { getSharedPreferences("radio", 0).getInt("reserve", 0) }) { online() }.also { player.addListener(it) }
         try { (getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager).registerDefaultNetworkCallback(network) } catch (e: Exception) { /* bez powiadomień o sieci */ }
         player.addListener(SongTitles(player, { try { JSONObject(stationJson).optString("cc") } catch (e: Exception) { "" } }, ::findCover) { try { val o = JSONObject(stationJson); LogoProvider.uri(this, o.optString("name"), o.optString("logo")) } catch (e: Exception) { null } })
+        player.addListener(object : Player.Listener { override fun onMediaMetadataChanged(md: MediaMetadata) = refreshHeart() })
+        SavedSongs.onChange = { refreshHeart() }
         Recorder.rescue(this)
         player.addListener(object : Player.Listener { // nagranie kończy się razem ze słuchaniem stacji, ale nie przy chwilowym braku zasięgu
             override fun onMediaItemTransition(item: MediaItem?, reason: Int) { Recorder.stop() }
@@ -337,7 +376,7 @@ class PlaybackService : MediaLibraryService() {
     }
 
     override fun onDestroy() {
-        timer.removeCallbacksAndMessages(null); stopPlayback = null; onList = null; work.shutdown()
+        timer.removeCallbacksAndMessages(null); stopPlayback = null; onList = null; SavedSongs.onChange = null; main.removeCallbacks(showHeart); work.shutdown()
         try { (getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager).unregisterNetworkCallback(network) } catch (e: Exception) { /* nie było zgłoszone */ }
         recovery?.release(); recovery = null; Recorder.ended()
         session?.run { player.release(); release() }

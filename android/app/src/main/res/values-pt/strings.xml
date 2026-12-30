@@ -8,5 +8,7 @@
     <string name="auto_empty">Ainda vazio – ver estações populares</string>
     <string name="cast">Transmissão</string>
     <string name="cast_on">A reproduzir em:</string>
+    <string name="song_keep">Guardar música</string>
+    <string name="song_drop">Remover das músicas guardadas</string>
     <string name="cast_end">Parar transmissão</string>
 </resources>
