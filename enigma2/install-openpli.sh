@@ -104,7 +104,7 @@ for app in $apps; do
     if [ -n "$localdir" ]; then
         cp "$localdir/$package" "$tmp/$package" || fail "Missing local IPK: $package"
     else
-        url="https://raw.githubusercontent.com/jkusa87-art/$repo/enigma2-beta-0.1.0/enigma2/dist/$package"
+        url="https://github.com/jkusa87-art/$repo/releases/download/enigma2-v0.1.1-beta.1/$package"
         download "$tmp/$package" "$url" || fail "Download failed. Download on a PC, verify and use --local. Never disable TLS verification."
     fi
     if command -v sha256sum >/dev/null 2>&1; then

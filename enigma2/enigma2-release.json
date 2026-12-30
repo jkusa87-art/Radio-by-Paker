@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "id": "radio",
+  "title": "Radio by Paker",
+  "publisher": "PakerSoft.com",
+  "platform": "enigma2",
+  "version": "0.1.1-beta.1",
+  "channel": "beta",
+  "prerelease": true,
+  "hardwareVerified": false,
+  "releaseTag": "enigma2-v0.1.1-beta.1",
+  "releaseUrl": "https://github.com/jkusa87-art/Radio-by-Paker/releases/tag/enigma2-v0.1.1-beta.1",
+  "packages": [
+    {
+      "pythonMajor": 2,
+      "pythonMinimum": "2.7",
+      "architecture": "all",
+      "packageName": "enigma2-plugin-extensions-pakerradio",
+      "filename": "enigma2-plugin-extensions-pakerradio_0.1.1-beta.1_py2_all.ipk",
+      "sha256": "471cb63b512dd31648562210392e6302dfb7a683a6a17dcd67a8517cc25eadfc",
+      "downloadUrl": "https://github.com/jkusa87-art/Radio-by-Paker/releases/download/enigma2-v0.1.1-beta.1/enigma2-plugin-extensions-pakerradio_0.1.1-beta.1_py2_all.ipk"
+    },
+    {
+      "pythonMajor": 3,
+      "pythonMinimum": "3.5",
+      "architecture": "all",
+      "packageName": "enigma2-plugin-extensions-pakerradio",
+      "filename": "enigma2-plugin-extensions-pakerradio_0.1.1-beta.1_py3_all.ipk",
+      "sha256": "6f00321421b67ffcb7f4fb75d26d72691853e26eb8570623bc76156e2c1e3735",
+      "downloadUrl": "https://github.com/jkusa87-art/Radio-by-Paker/releases/download/enigma2-v0.1.1-beta.1/enigma2-plugin-extensions-pakerradio_0.1.1-beta.1_py3_all.ipk"
+    }
+  ]
+}

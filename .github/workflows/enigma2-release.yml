@@ -1,0 +1,74 @@
+name: Publish Enigma2 beta 0.1.1
+on:
+  push:
+    branches: ['enigma2-beta-0.1.0']
+    paths: ['.github/workflows/enigma2-release.yml']
+permissions:
+  contents: read
+concurrency:
+  group: enigma2-release-0.1.1-beta.1
+  cancel-in-progress: false
+jobs:
+  python3:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          python3 enigma2/test_runtime.py
+          python3 enigma2/test_core.py
+          python3 enigma2/test_plugin.py
+          python3 enigma2/test_packages.py
+          sh -n enigma2/install-openpli.sh
+  python27:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          docker pull python:2.7.18-buster
+          docker run --rm --network none -v "$GITHUB_WORKSPACE/enigma2:/src:ro" -w /src python:2.7.18-buster python -B test_runtime.py
+  publish:
+    needs: [python3, python27]
+    if: github.event_name == 'push' && github.repository == 'jkusa87-art/Radio-by-Paker' && github.ref == 'refs/heads/enigma2-beta-0.1.0'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate manifest and release assets
+        run: |
+          python3 enigma2/test_packages.py
+          python3 - <<'PY'
+          import hashlib, json, pathlib
+          root = pathlib.Path('enigma2')
+          m = json.loads((root / 'enigma2-release.json').read_text())
+          assert m['releaseTag'] == 'enigma2-v0.1.1-beta.1' and m['prerelease'] and not m['hardwareVerified']
+          assert {p['pythonMajor'] for p in m['packages']} == {2,3}
+          for p in m['packages']:
+              path = root / 'dist' / p['filename']
+              assert hashlib.sha256(path.read_bytes()).hexdigest() == p['sha256']
+              assert p['downloadUrl'] == 'https://github.com/jkusa87-art/Radio-by-Paker/releases/download/enigma2-v0.1.1-beta.1/' + p['filename']
+          PY
+          (cd enigma2 && sha256sum install-openpli.sh > install-openpli.sh.sha256)
+      - name: Publish explicit prerelease (never Latest)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag='enigma2-v0.1.1-beta.1'
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release already exists; refusing to overwrite." >&2
+            exit 1
+          fi
+          gh release create "$tag" \
+            enigma2/dist/*0.1.1-beta.1_py2_all.ipk enigma2/dist/*0.1.1-beta.1_py2_all.ipk.sha256 \
+            enigma2/dist/*0.1.1-beta.1_py3_all.ipk enigma2/dist/*0.1.1-beta.1_py3_all.ipk.sha256 \
+            enigma2/install-openpli.sh enigma2/install-openpli.sh.sha256 enigma2/enigma2-release.json \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title 'Radio by Paker — Enigma2 0.1.1-beta.1' --notes-file enigma2/RELEASE-NOTES.md
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json tagName,isDraft,isPrerelease,assets,url

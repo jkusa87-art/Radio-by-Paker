@@ -18,10 +18,10 @@ na dekoderach z Pythonem 2 (2 MiB i 3000 pozycji). Interfejs PL; beta nie zawier
 
 ## Pakiety i instalacja
 
-- [Python 2: enigma2-plugin-extensions-pakerradio_0.1.1-beta.1_py2_all.ipk](https://raw.githubusercontent.com/jkusa87-art/Radio-by-Paker/enigma2-beta-0.1.0/enigma2/dist/enigma2-plugin-extensions-pakerradio_0.1.1-beta.1_py2_all.ipk) · [SHA-256](https://raw.githubusercontent.com/jkusa87-art/Radio-by-Paker/enigma2-beta-0.1.0/enigma2/dist/enigma2-plugin-extensions-pakerradio_0.1.1-beta.1_py2_all.ipk.sha256)
-- [Python 3: enigma2-plugin-extensions-pakerradio_0.1.1-beta.1_py3_all.ipk](https://raw.githubusercontent.com/jkusa87-art/Radio-by-Paker/enigma2-beta-0.1.0/enigma2/dist/enigma2-plugin-extensions-pakerradio_0.1.1-beta.1_py3_all.ipk) · [SHA-256](https://raw.githubusercontent.com/jkusa87-art/Radio-by-Paker/enigma2-beta-0.1.0/enigma2/dist/enigma2-plugin-extensions-pakerradio_0.1.1-beta.1_py3_all.ipk.sha256)
+- [Python 2: enigma2-plugin-extensions-pakerradio_0.1.1-beta.1_py2_all.ipk](https://github.com/jkusa87-art/Radio-by-Paker/releases/download/enigma2-v0.1.1-beta.1/enigma2-plugin-extensions-pakerradio_0.1.1-beta.1_py2_all.ipk) · [SHA-256](https://github.com/jkusa87-art/Radio-by-Paker/releases/download/enigma2-v0.1.1-beta.1/enigma2-plugin-extensions-pakerradio_0.1.1-beta.1_py2_all.ipk.sha256)
+- [Python 3: enigma2-plugin-extensions-pakerradio_0.1.1-beta.1_py3_all.ipk](https://github.com/jkusa87-art/Radio-by-Paker/releases/download/enigma2-v0.1.1-beta.1/enigma2-plugin-extensions-pakerradio_0.1.1-beta.1_py3_all.ipk) · [SHA-256](https://github.com/jkusa87-art/Radio-by-Paker/releases/download/enigma2-v0.1.1-beta.1/enigma2-plugin-extensions-pakerradio_0.1.1-beta.1_py3_all.ipk.sha256)
 
-Automatyczny instalator: pobierz [install-openpli.sh](https://raw.githubusercontent.com/jkusa87-art/Radio-by-Paker/enigma2-beta-0.1.0/enigma2/install-openpli.sh)
+Automatyczny instalator: pobierz [install-openpli.sh](https://github.com/jkusa87-art/Radio-by-Paker/releases/download/enigma2-v0.1.1-beta.1/install-openpli.sh)
 i uruchom na dekoderze poleceniem `sh install-openpli.sh radio` albo `sh install-openpli.sh all`
 (z uprawnieniami instalacji). Wykrywa rzeczywiste ABI Pythona Enigma2 i weryfikuje sumy SHA-256,
 nie aktualizuje systemu, nie wymusza zależności i nie wyłącza TLS. Jeżeli nie da się ustalić wersji,
