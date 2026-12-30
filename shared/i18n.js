@@ -3157,6 +3157,66 @@
 "Когда услышите что-то интересное, нажмите сердечко рядом со станцией. Песня появится здесь.",
 "Hoşunuza giden bir şey duyunca çalan istasyonun yanındaki kalbe basın. Şarkı burada görünür.",
 "听到喜欢的歌曲时，点击正在播放的电台旁的爱心，歌曲就会出现在这里。"
+],
+"Wielkość kafelków i napisów": [
+"Tile and text size",
+"Größe von Kacheln und Text",
+"Taille des tuiles et du texte",
+"Tamaño de mosaicos y texto",
+"Dimensione di riquadri e testo",
+"Tamanho dos mosaicos e do texto",
+"Grootte van tegels en tekst",
+"Velikost dlaždic a textu",
+"Veľkosť dlaždíc a textu",
+"Розмір плиток і тексту",
+"Размер плиток и текста",
+"Kutucuk ve yazı boyutu",
+"磁贴和文字大小"
+],
+"Zwykła": [
+"Normal",
+"Normal",
+"Normale",
+"Normal",
+"Normale",
+"Normal",
+"Normaal",
+"Normální",
+"Normálna",
+"Звичайний",
+"Обычный",
+"Normal",
+"标准"
+],
+"Duża": [
+"Large",
+"Groß",
+"Grande",
+"Grande",
+"Grande",
+"Grande",
+"Groot",
+"Velká",
+"Veľká",
+"Великий",
+"Крупный",
+"Büyük",
+"大"
+],
+"Bardzo duża": [
+"Extra large",
+"Sehr groß",
+"Très grande",
+"Muy grande",
+"Molto grande",
+"Muito grande",
+"Extra groot",
+"Velmi velká",
+"Veľmi veľká",
+"Дуже великий",
+"Очень крупный",
+"Çok büyük",
+"特大"
 ]
 };
   function pick(saved, system) {

@@ -39,6 +39,7 @@
   let dirs = C.folders(store.get('dirs', null)); // foldery w Ulubionych
   let dir = store.get('dir', ''); // otwarty folder: '' lista folderów (a bez folderów wszystkie stacje), '*' wszystkie, '-' stacje bez folderu
   let volume = store.get('volume', 0.8);
+  let size = store.get('size', 1); setSize(size);
   let view = store.get('view', '') || (favs.length ? 'fav' : 'country');
   let tag = '', reorder = false;
   let q = '';
@@ -678,13 +679,15 @@
 
   /* ---------- siatka stacji z podziałem na strony (okno nie przewija się) ---------- */
   let perPage = 12;
+  /* Wielkość kafelków i napisów odtwarzacza: 1 zwykła, 2 duża, 3 bardzo duża (np. radio w samochodzie, oglądane z fotela kierowcy) */
+  function setSize(n) { size = n === 2 || n === 3 ? n : 1; store.set('size', size); const c = document.documentElement.classList; c.toggle('big', size > 1); c.toggle('big2', size === 2); c.toggle('big3', size === 3); }
   function measure() {
     const g = $('#grid'); if (!g) return;
     const gs = getComputedStyle(g), px = (value) => parseFloat(value) || 0;
     const w = g.clientWidth - px(gs.paddingLeft) - px(gs.paddingRight);
     const h = g.clientHeight - px(gs.paddingTop) - px(gs.paddingBottom);
     const big = view === 'fav' && matchMedia('(min-width: 900px) and (max-height: 760px), (pointer: coarse) and (min-width: 900px)').matches; // radio w samochodzie: duże przyciski gwiazdki i folderu
-    const cw = onDirs() ? (innerWidth < 600 ? 140 : big ? 280 : 230) : innerWidth < 480 ? 300 : innerWidth < 600 && view !== 'fav' ? 170 : big ? 300 : 230, ch = px(gs.getPropertyValue('--station-row')) || 72;
+    const cw = onDirs() ? (innerWidth < 600 ? 140 : big ? 280 : 230) : size > 1 ? (innerWidth < 600 ? 300 : size === 3 && innerWidth > 900 ? 380 : 310) : innerWidth < 480 ? 300 : innerWidth < 600 && view !== 'fav' ? 170 : big ? 300 : 230, ch = px(gs.getPropertyValue('--station-row')) || 72;
     const gx = px(gs.columnGap), gy = px(gs.rowGap);
     const cols = Math.max(1, Math.floor((w + gx) / (cw + gx)));
     let rows = Math.max(1, Math.floor((h + gy) / (ch + gy)));
@@ -1122,6 +1125,8 @@
     const left = sleepAt ? Math.max(1, Math.ceil((sleepAt - Date.now()) / 60000)) : 0;
     const d = openDialog(T('Narzędzia'), `<div class="tools">
       <div class="row"><button type="button" class="btn s" id="hw">${T('Jak to działa')}</button><button type="button" class="btn s" id="sgs">${T('Zapamiętane utwory')}${songs.length ? ` (${num.format(songs.length)})` : ''}</button></div>
+      <h4>${T('Wielkość kafelków i napisów')}</h4>
+      <div class="row">${[[1, 'Zwykła'], [2, 'Duża'], [3, 'Bardzo duża']].map((e) => `<button type="button" class="btn s${size === e[0] ? '' : ' off'}" data-sz="${e[0]}" aria-pressed="${size === e[0]}">${T(e[1])}</button>`).join('')}</div>
       <h4>${T('Timer snu')}</h4>
       <div class="row">${[15, 30, 60, 90].map((m) => `<button type="button" class="btn s" data-sl="${m}">${m} ${T('min')}</button>`).join('')}${sleepAt ? `<button type="button" class="btn s off" data-sl="0">${T('Wyłącz timer')}</button>` : ''}</div>
       ${sleepAt ? `<p class="mut">${T('Radio wyłączy się za')} ${left} ${T('min')}</p>` : ''}
@@ -1161,6 +1166,7 @@
       <div class="row"><button type="button" class="btn s" id="bc">${T('Skopiuj ulubione')}</button><button type="button" class="btn s" id="bl">${T('Wczytaj ulubione')}</button></div>
     </div>`, 'tl');
     d.querySelectorAll('[data-sl]').forEach((b) => { b.onclick = () => { setSleep(+b.dataset.sl); toolsDlg(); }; });
+    d.querySelectorAll('[data-sz]').forEach((b) => { b.onclick = () => { setSize(+b.dataset.sz); page = 0; render(); renderPlayer(); toolsDlg(); const n = document.querySelector(`[data-sz="${size}"]`); if (n) n.focus(); }; });
     $('#sgs').onclick = songsDlg;
     d.querySelectorAll('[data-ks]').forEach((b) => { b.onclick = () => { const h = hist[+b.dataset.ks]; keepSong({ id: h.id, name: h.n }, h.title, h.t); d.querySelectorAll('[data-ks]').forEach((x) => { const g = hist[+x.dataset.ks], on = kept(g, g.title); x.classList.toggle('on', on); x.title = T(on ? 'Usuń z zapamiętanych' : 'Zapamiętaj utwór'); }); $('#sgs').textContent = T('Zapamiętane utwory') + (songs.length ? ` (${num.format(songs.length)})` : ''); renderPlayer(); }; });
     d.querySelectorAll('[data-yt]').forEach((b) => { b.onclick = () => openUrl('https://www.youtube.com/results?search_query=' + encodeURIComponent(hist[+b.dataset.yt].title)); });

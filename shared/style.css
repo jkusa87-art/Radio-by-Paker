@@ -206,7 +206,8 @@ button:focus, .st:focus, .ci:focus { outline: 3px solid var(--acc); outline-offs
   .search { flex: 0 1 190px; }
   .search { height: 46px; font-size: 16px; }
   .st { padding: 10px 52px 10px 10px; }
-  .st .tx { font-size: 17px; }
+  .st .tx b { font-size: 17px; } .st .tx small { font-size: 14px; }
+  .now b { font-size: 20px; } .np { font-size: 17px; }
   .ic svg { width: 28px; height: 28px; }
   .logo { width: 64px; height: 64px; }
   #player { min-height: 96px; }
@@ -393,3 +394,35 @@ html.paker-pilot .search:focus-within { outline: 4px solid #f97316; outline-offs
 .ic.song.on, .ic.song.on:hover { background: none; color: #e5484d; } .ic.song.on svg { fill: currentColor; }
 .songs .hi { padding: 7px 0; } .songs .hn b, .songs .hn em { white-space: normal; overflow-wrap: anywhere; font-size: 14px; } .songs .hn em { font-style: normal; }
 @media (max-width: 600px) { #player #cp { display: none; } }
+
+/* Narzędzia > Wielkość kafelków i napisów: duża (big2) i bardzo duża (big3) */
+html.big2 #grid:not(.fd) { --station-row: 90px; } html.big3 #grid:not(.fd) { --station-row: 124px; }
+html.big2 #grid .logo { width: 72px; height: 72px; } html.big3 #grid .logo { width: 102px; height: 102px; }
+html.big2 #grid .logo .ph { font-size: 26px; } html.big3 #grid .logo .ph { font-size: 34px; }
+html.big .st .tx b { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.15; overflow-wrap: anywhere; }
+html.big2 .st .tx b { font-size: 21px; } html.big3 .st .tx b { font-size: 27px; }
+html.big2 .st .tx small { font-size: 15px; } html.big3 .st .tx small { font-size: 18px; }
+html.big2 #grid.fd { --station-row: 76px; } html.big3 #grid.fd { --station-row: 92px; }
+html.big2 .dt b { font-size: 21px; } html.big3 .dt b { font-size: 26px; } html.big .dt i { font-size: 18px; } html.big .dt svg { width: 32px; height: 32px; }
+html.big #player .now { flex: 1 1 0; } html.big #player .side { flex: none; }
+html.big2 #player .now b { font-size: 24px; } html.big3 #player .now b { font-size: 30px; }
+html.big #player .np { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.2; }
+html.big2 #player .np { font-size: 21px; } html.big3 #player .np { font-size: 26px; }
+html.big #player .st8 { font-size: 13px; vertical-align: middle; } html.big3 #player .st8.on { display: none; }
+html.big2 #player .logo.big { width: 84px; height: 84px; } html.big3 #player .logo.big { width: 108px; height: 108px; }
+@media (max-width: 1100px) { html.big #player #cp { display: none; } }
+/* węższy ekran: utwór na całą szerokość, przyciski pod nim */
+@media (max-width: 600px), (max-width: 900px) and (min-height: 561px) { html.big #player { flex-wrap: wrap; } html.big #player .now { flex: 1 1 calc(100% - 140px); } html.big #player .ctl { order: 3; } html.big #player .side { order: 4; margin-left: auto; } }
+@media (max-width: 600px) { html.big3 #grid .logo { width: 88px; height: 88px; } html.big3 .st .tx b { font-size: 24px; } html.big2 #player .logo.big { width: 68px; height: 68px; } html.big3 #player .logo.big { width: 80px; height: 80px; } html.big #player .now { flex-basis: calc(100% - 100px); } html.big3 #player .now b { font-size: 26px; } html.big3 #player .np { font-size: 23px; } }
+/* telefon trzymany bokiem: mało miejsca w pionie, więc rosną głównie litery */
+@media screen and (max-height: 420px) and (orientation: landscape) {
+  html.big2 #grid:not(.fd) { --station-row: 74px; } html.big3 #grid:not(.fd) { --station-row: 88px; }
+  html.big #grid .logo { width: 58px; height: 58px; } html.big3 #grid .logo { width: 70px; height: 70px; } html.big3 .st .tx b { font-size: 22px; } html.big2 .st .tx b { font-size: 19px; }
+  html.big #player .logo.big { width: 52px; height: 52px; } html.big #player .np { -webkit-line-clamp: 1; font-size: 19px; } html.big #player .now b { font-size: 21px; }
+}
+/* małe radio w samochodzie (np. 800×480): odtwarzacz w jednym rzędzie, żeby zostało miejsce na stacje */
+@media (min-width: 601px) and (max-width: 900px) and (min-height: 421px) and (max-height: 560px) {
+  html.big #player .vol { display: none; } html.big #player .logo.big { width: 72px; height: 72px; } html.big3 #player .now b { font-size: 25px; } html.big3 #player .np { font-size: 23px; } html.big2 #player .np { font-size: 19px; }
+  html.big2 #grid:not(.fd) { --station-row: 76px; } html.big3 #grid:not(.fd) { --station-row: 84px; }
+  html.big2 #grid .logo { width: 58px; height: 58px; } html.big3 #grid .logo { width: 66px; height: 66px; } html.big3 .st .tx b { font-size: 25px; line-height: 1.05; } html.big3 .st .tx small { font-size: 15px; }
+}

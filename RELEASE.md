@@ -1,3 +1,11 @@
+## radio 1.9.56
+
+- Nowe ustawienie w Narzędziach: „Wielkość kafelków i napisów” – zwykła, duża albo bardzo duża. Rosną logo i nazwy stacji oraz dolny pasek ze stacją, wykonawcą i tytułem, więc lepiej je widać np. z fotela kierowcy na radiu z Androidem.
+- Przy dużych kafelkach długie nazwy i tytuły mieszczą się w dwóch wierszach zamiast się ucinać.
+- Na szerokich, niskich ekranach (radia samochodowe) napisy są większe także przy zwykłej wielkości.
+
+New setting in Tools: “Tile and text size” – normal, large or extra large. Station logos and names grow, and so does the bottom bar with the station, artist and title, so they are easier to see, for example from the driver’s seat on an Android car radio. With large tiles, long names and titles wrap to two lines instead of being cut off. On wide, low screens the text is larger even at the normal size.
+
 ## radio 1.9.55
 
 - Nowe serduszko „Zapamiętaj utwór” przy granej stacji: jedno kliknięcie zapisuje wykonawcę, tytuł, stację i godzinę. Lista „Zapamiętane utwory” jest w Narzędziach, a utwór można z niej od razu wyszukać w YouTube, skopiować albo usunąć.
