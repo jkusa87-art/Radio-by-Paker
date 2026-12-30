@@ -11,7 +11,7 @@ const list = [st(1, 'Radio Własne', 'https://ok.test/a.png', ''), st(2, 'Radio 
     asked.push(u.host + u.pathname); const n = u.hostname === 'ok.test' || u.hostname === 'gfx.radiozet.pl' || u.hostname === 'www.eska.pl' ? 100 : u.host + u.pathname === 'strona.test/apple-touch-icon.png' ? 48 : u.host + u.pathname === 'drobna.test/apple-touch-icon.png' ? 16 : 0;
     return n ? r.fulfill({ contentType: 'image/svg+xml', body: svg(n) }) : r.fulfill({ status: 404, body: '' });
   });
-  await p.addInitScript(() => localStorage.setItem('paker-lang', 'pl')); await p.goto(`http://localhost:${srv.address().port}/`); await p.waitForFunction(() => /Radio Bez/.test(document.body.textContent), null, { timeout: 15000 }); await p.waitForTimeout(1200);
+  await p.addInitScript(() => localStorage.setItem('paker-lang', 'pl')); await p.goto(`http://localhost:${srv.address().port}/`); await p.locator('#grid .st', { hasText: 'Radio Bez' }).first().waitFor({ timeout: 15000 }); await p.waitForTimeout(1200);
   const got = await p.evaluate(() => { const o = {}; for (const e of document.querySelectorAll('#grid .logo')) { const i = e.querySelector('img'); o[e.parentElement.querySelector('b').textContent] = i && e.classList.contains('img') ? new URL(i.src).host : ''; } return o; });
   for (const [n, h] of [['Radio Własne', 'ok.test'], ['Radio ZET', 'gfx.radiozet.pl'], ['ESKA Poznań', 'www.eska.pl'], ['Radio Małe', 'strona.test'], ['Radio Drobne', ''], ['Radio Bez', '']]) assert.strictEqual(got[n], h, n + ' ' + JSON.stringify(got));
   assert.ok(!asked.some((x) => /facebook/.test(x))); assert.deepStrictEqual(errors, []); await b.close(); srv.close(); console.log('PASS loga stacji');
