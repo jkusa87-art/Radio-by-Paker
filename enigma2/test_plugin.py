@@ -24,6 +24,10 @@ class Menu(Label):
         self.l = types.SimpleNamespace()
     def setList(self, rows):
         self.rows = rows
+    def up(self): pass
+    def down(self): pass
+    def pageUp(self): pass
+    def pageDown(self): pass
     def getSelectedIndex(self):
         return 0 if self.rows else -1
 
@@ -91,7 +95,7 @@ class PluginTests(unittest.TestCase):
         self.assertEqual(plugin.Plugins()[0].icon, "plugin.png")
 
     def test_layout(self):
-        for w, h in ((720, 576), (1280, 720), (1920, 1080), (3840, 2160)):
+        for w, h in ((640, 480), (720, 576), (1280, 720), (1920, 1080), (3840, 2160)):
             screen = ElementTree.fromstring(plugin.build_skin(w, h))
             sw, sh = map(int, screen.attrib["size"].split(","))
             self.assertLessEqual(sw, w)

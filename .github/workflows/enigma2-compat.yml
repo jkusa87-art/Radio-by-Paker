@@ -1,0 +1,30 @@
+name: Enigma2 Python compatibility
+on:
+  pull_request:
+    paths:
+      - 'enigma2/**'
+      - '.github/workflows/enigma2-compat.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  python3:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python3 enigma2/test_runtime.py
+          python3 enigma2/test_core.py
+          python3 enigma2/test_plugin.py
+          python3 enigma2/build.py --out /tmp/paker-rebuild
+          sh -n enigma2/install-openpli.sh
+          python3 enigma2/test_packages.py
+          python3 enigma2/test_packages.py --dir /tmp/paker-rebuild
+  python27:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run real Python 2.7.18 in an isolated offline container
+        run: |
+          docker pull python:2.7.18-buster
+          docker run --rm --network none -v "$GITHUB_WORKSPACE/enigma2:/src:ro" -w /src python:2.7.18-buster python -B test_runtime.py

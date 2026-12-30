@@ -1,3 +1,5 @@
+# -*- coding: utf-8 -*-
+from __future__ import unicode_literals
 APP = 'radio'
 TITLE = 'Radio by Paker'
 ACCENT = '#f08a24'

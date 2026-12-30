@@ -20,7 +20,7 @@ Wybierz kraj, gatunek albo wpisz nazwę stacji i słuchaj. Przy każdej stacji w
 
 ## 📥 Pobierz
 
-**Enigma2 (Python 3):** [wersja testowa 0.1.0 beta.1, plik IPK i instalacja przez terminal](enigma2/README.md). Wymaga testu na dekoderze.
+**Enigma2 / OpenPLi (Python 2.7 i 3):** [wersja testowa 0.1.1 beta.1, pliki IPK i automatyczna instalacja](enigma2/README.md). Wymaga testu na dekoderze.
 
 Zawsze najnowsza wersja. Za darmo i bez konta.
 
