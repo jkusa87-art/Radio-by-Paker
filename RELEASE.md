@@ -1,3 +1,10 @@
+## radio 1.9.54
+
+- Ulubione otwierają się na liście folderów: jeden pod drugim, do 6 w kolumnie, a obok następne. Po wejściu do folderu widać same jego stacje, a przycisk „Foldery” albo Wstecz wraca do listy.
+- „Ostatnio słuchane” nie zajmują już miejsca w Ulubionych. Są w Narzędziach.
+
+Favourites now open on a list of folders, one below another, up to 6 per column with the next ones alongside. An open folder shows only its stations; “Folders” or Back returns to the list. “Recently played” no longer takes up space in Favourites and has moved to Tools.
+
 ## radio 1.9.52
 
 - Android Auto: foldery z Ulubionych są też w samochodzie. W Ulubionych najpierw widać foldery, a pod nimi stacje bez folderu. Zmiany zrobione w telefonie pojawiają się w samochodzie od razu.

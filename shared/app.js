@@ -37,7 +37,7 @@
   let favs = store.get('favs', []); // [stacja]
   let recent = store.get('recent', []); // [stacja], najnowsze pierwsze
   let dirs = C.folders(store.get('dirs', null)); // foldery w Ulubionych
-  let dir = store.get('dir', ''); // otwarty folder: '' wszystkie, '-' stacje bez folderu
+  let dir = store.get('dir', ''); // otwarty folder: '' lista folderów (a bez folderów wszystkie stacje), '*' wszystkie, '-' stacje bez folderu
   let volume = store.get('volume', 0.8);
   let view = store.get('view', '') || (favs.length ? 'fav' : 'country');
   let tag = '', reorder = false;
@@ -46,19 +46,21 @@
   let items = []; // stacje bieżącego widoku
   let more = false; // katalog ma jeszcze stacje dla tego widoku
   let loading = false, failed = false, stale = false;
-  let recentOpen = false;
   let cur = store.get('current', null); // ostatnio odtwarzana stacja
   let playing = false, buffering = false, nowTitle = '', titleAt = 0;
   const favSet = () => new Set(favs.map((s) => s.id));
   const saveFavs = () => store.set('favs', favs);
   const saveDirs = () => store.set('dirs', dirs);
-  const inDir = (d) => (d === '' ? favs : favs.filter((s) => (dirs.of[s.id] || '-') === d));
+  const inDir = (d) => (d === '' || d === '*' ? favs : favs.filter((s) => (dirs.of[s.id] || '-') === d));
   /* Stacje do pokazania w Ulubionych: z otwartego folderu, a gdy go już nie ma – wszystkie. */
   function favItems() {
-    if (dir && !(dir === '-' ? dirs.list.length && inDir('-').length : dirs.list.some((d) => d.id === dir))) openDir('');
+    if (dir && !(dir === '*' ? dirs.list.length : dir === '-' ? dirs.list.length && inDir('-').length : dirs.list.some((d) => d.id === dir))) openDir('');
     return inDir(dir).slice();
   }
   function openDir(d) { dir = d; store.set('dir', d); }
+  /* Ulubione z folderami otwierają się na samej liście folderów. */
+  const onDirs = () => view === 'fav' && dir === '' && !!favs.length && !!dirs.list.length;
+  const dirTiles = () => dirs.list.map((d) => ({ id: d.id, n: d.n })).concat(inDir('-').length ? { id: '-', n: T('Bez folderu') } : [], { id: '*', n: T('Wszystkie') });
   /* Stacje włączone w samochodzie (Android Auto), gdy program nie był otwarty, też trafiają do ostatnio słuchanych. */
   const full = (s) => Object.assign({ logo: '', home: '', cc: '', country: '', tags: [], codec: '', br: 0, clicks: 0 }, s); // samochód zna tylko nazwę i adres stacji
   function carPlayed() {
@@ -344,7 +346,7 @@
     const i = cur ? list.findIndex((x) => x.id === cur.id) : -1;
     const s = list[i < 0 ? (d > 0 ? 0 : list.length - 1) : (i + d + list.length) % list.length];
     play(s);
-    const at = view === 'map' ? -1 : items.findIndex((x) => x.id === s.id), p = Math.floor(at / perPage); if (at >= 0 && p !== page) { page = p; render(); } // lista na ekranie idzie za stacją
+    const at = view === 'map' || onDirs() ? -1 : items.findIndex((x) => x.id === s.id), p = Math.floor(at / perPage); if (at >= 0 && p !== page) { page = p; render(); } // lista na ekranie idzie za stacją
   }
   /* Lista, po której chodzą przyciski „następna” i „poprzednia” (też na kierownicy): ta, z której wybrano stację.
      Osobna kopia, bo „ostatnio słuchane” zmieniają kolejność przy każdej stacji i skakałoby się między dwiema. */
@@ -441,6 +443,7 @@
         if (closeDialog()) return 'ok';
         if (mapOn) { mapLeave(true); return 'ok'; }
         if (view === 'search' && $('#splash').hidden) { clearTimeout(qt); setView(store.get('view', 'country')); renderTabs(); return 'ok'; }
+        if (view === 'fav' && dir && dirs.list.length && $('#splash').hidden) { showDir(''); return 'ok'; }
         return 'none';
       }
       if (mapOn && (k === 'zoomin' || k === 'zoomout')) { mapZoom(k === 'zoomin' ? 1 : -1); return 'ok'; }
@@ -679,17 +682,18 @@
     const w = g.clientWidth - px(gs.paddingLeft) - px(gs.paddingRight);
     const h = g.clientHeight - px(gs.paddingTop) - px(gs.paddingBottom);
     const big = view === 'fav' && matchMedia('(min-width: 900px) and (max-height: 760px), (pointer: coarse) and (min-width: 900px)').matches; // radio w samochodzie: duże przyciski gwiazdki i folderu
-    const cw = innerWidth < 480 ? 300 : innerWidth < 600 && view !== 'fav' ? 170 : big ? 300 : 230, ch = px(gs.getPropertyValue('--station-row')) || 72;
+    const cw = onDirs() ? (innerWidth < 600 ? 140 : big ? 280 : 230) : innerWidth < 480 ? 300 : innerWidth < 600 && view !== 'fav' ? 170 : big ? 300 : 230, ch = px(gs.getPropertyValue('--station-row')) || 72;
     const gx = px(gs.columnGap), gy = px(gs.rowGap);
     const cols = Math.max(1, Math.floor((w + gx) / (cw + gx)));
-    const rows = Math.max(1, Math.floor((h + gy) / (ch + gy)));
+    let rows = Math.max(1, Math.floor((h + gy) / (ch + gy)));
+    if (onDirs()) rows = Math.min(matchMedia('(max-height: 420px) and (orientation: landscape)').matches ? Math.max(3, rows) : rows, Math.max(6, Math.ceil(dirTiles().length / cols))); // foldery jeden pod drugim: 6 w kolumnie, obok następne; na bardzo niskim ekranie listę się przewija
     g.style.setProperty('--cols', cols); g.style.setProperty('--rows', rows);
     perPage = cols * rows;
   }
-  function pages() { return Math.max(1, Math.ceil(items.length / perPage)); }
+  function pages() { return Math.max(1, Math.ceil((onDirs() ? dirTiles() : items).length / perPage)); }
   function render() {
-    renderTabs(); renderRecent(); measure();
     const g = $('#grid');
+    g.classList.toggle('fd', onDirs()); renderTabs(); renderRecent(); measure();
     const onMap = view === 'map' && window.L;
     $('#mapw').hidden = !onMap; g.hidden = onMap;
     if (onMap) { $('#pager').style.visibility = 'hidden'; mapHead(); showMap(); return; }
@@ -707,7 +711,7 @@
     $('#crumbs').innerHTML = `<b>${esc(crumb)}</b>${regChip}${scopeChip}${tagChip}${count}${web && view !== 'fav' ? `<small class="hint" title="${esc(T('W przeglądarce działają tylko stacje z bezpiecznym strumieniem (https). Wszystkie stacje są w programie na komputer i Androida.'))}">https</small>` : ''}`;
     $('#crumbs').classList.toggle('cv', view === 'country');
     g.classList.toggle('fv', view === 'fav'); $('#crumbs').classList.toggle('dirs', view === 'fav' && !!favs.length);
-    if (view === 'fav' && favs.length) dirChips();
+    if (view === 'fav' && favs.length) dirBar();
     const rb = $('#reg'); if (rb) rb.onclick = pickRegion;
     const ut = $('#untag'); if (ut) ut.onclick = () => { tag = ''; page = 0; load(false); };
     $('#pn').textContent = T('Strona {a} z {b}', { a: page + 1, b: pc + (more ? '+' : '') });
@@ -715,6 +719,7 @@
     if (view === 'fav' && dirs.list.length && innerWidth < 900) $('#pn').textContent = (page + 1) + '/' + pc; // miejsce dla folderów
     $('#pp').disabled = page === 0; $('#pnx').disabled = page >= pc - 1 && !more;
     if (stale) { const note = document.createElement('small'); note.className = 'hint'; note.textContent = T('Katalog z pamięci (dane mogą być nieaktualne)'); $('#crumbs').appendChild(note); }
+    if (onDirs()) { g.innerHTML = dirTiles().slice(page * perPage, page * perPage + perPage).map(dirTile).join(''); return; }
     if (loading && !items.length) { g.innerHTML = `<div class="empty"><span class="spin"></span><p>${T('Ładowanie…')}</p></div>`; return; }
     if (failed) { g.innerHTML = `<div class="empty"><img class="anim big" src="icon-anim.webp" alt=""><p>${T('Brak połączenia z katalogiem stacji. Spróbuj ponownie później.')}</p><button type="button" class="btn" id="retry">${T('Spróbuj ponownie')}</button></div>`; $('#retry').onclick = () => load(true); return; }
     if (!items.length) {
@@ -742,6 +747,7 @@
   }
   const byId = (id) => items.find((s) => s.id === id) || favs.find((s) => s.id === id) || recent.find((s) => s.id === id);
   $('#grid').addEventListener('click', (e) => {
+    const f = e.target.closest('.dt'); if (f) { showDir(f.dataset.dir); return; }
     const st = e.target.closest('.st'); if (!st) return;
     const s = byId(st.dataset.id); if (!s) return;
     const mv = e.target.closest('[data-mv]');
@@ -767,7 +773,7 @@
   $('#grid').addEventListener('wheel', (e) => {
     if (Math.abs(e.deltaY) < 4 && Math.abs(e.deltaX) < 4) return;
     const grid = e.currentTarget;
-    if (!grid.querySelector('.st')) return;
+    if (!grid.querySelector('.st, .dt')) return;
     // On very short screens allow native scrolling of a partially visible row first.
     if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && ((e.deltaY > 0 && grid.scrollTop + grid.clientHeight < grid.scrollHeight - 1) || (e.deltaY < 0 && grid.scrollTop > 0))) return;
     e.preventDefault(); const t = Date.now(); if (t - wheelAt < 250) return; wheelAt = t;
@@ -779,7 +785,7 @@
     if (!tx0 || !e.changedTouches[0]) return;
     const dx = e.changedTouches[0].clientX - tx0[0], dy = e.changedTouches[0].clientY - tx0[1]; tx0 = null;
     const grid = e.currentTarget;
-    if (!grid.querySelector('.st')) return;
+    if (!grid.querySelector('.st, .dt')) return;
     if (Math.abs(dy) > Math.abs(dx) && grid.scrollHeight > grid.clientHeight + 1) return;
     if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) go(dx < 0 ? 1 : -1);
     else if (Math.abs(dy) > 60) go(dy < 0 ? 1 : -1);
@@ -799,19 +805,17 @@
     }).observe(grid);
   }
 
-  /* ---------- ostatnio słuchane: 3 pozycje, reszta pod „Pokaż więcej” ---------- */
-  function renderRecent() {
-    const r = $('#recent');
-    if (view !== 'fav' || !recent.length) { r.hidden = true; return; }
-    r.hidden = false;
-    const list = recentOpen ? recent : recent.slice(0, 3);
-    r.innerHTML = `<b>${T('Ostatnio słuchane')}</b><div class="rl">${list.map((s) => `<button type="button" class="rc${cur && cur.id === s.id ? ' on' : ''}" data-id="${esc(s.id)}" title="${esc(s.name)}">${logo(s, 'sm')}<span>${esc(s.name)}</span></button>`).join('')}</div>${recent.length > 3 ? `<button type="button" class="more" id="rmore">${recentOpen ? T('Pokaż mniej') : T('Pokaż więcej')}</button>` : ''}`;
+  /* ---------- ostatnio słuchane: w Narzędziach; nad stacjami tylko wtedy, gdy nie ma jeszcze ulubionych ---------- */
+  const recentRow = (l) => `<div class="rl">${l.map((s) => `<button type="button" class="rc${cur && cur.id === s.id ? ' on' : ''}" data-id="${esc(s.id)}" title="${esc(s.name)}">${logo(s, 'sm')}<span>${esc(s.name)}</span></button>`).join('')}</div>`;
+  function playRecent(e) {
+    const b = e.target.closest('.rc'), s = b && recent.find((x) => x.id === b.dataset.id); if (!s) return false;
+    setLine(recent.slice(), s); play(s); return true;
   }
-  $('#recent').addEventListener('click', (e) => {
-    if (e.target.closest('#rmore')) { recentOpen = !recentOpen; render(); return; }
-    const b = e.target.closest('.rc'); if (!b) return;
-    const s = recent.find((x) => x.id === b.dataset.id); if (s) { setLine(recent.slice(), s); play(s); }
-  });
+  function renderRecent() {
+    const r = $('#recent'); r.hidden = view !== 'fav' || !!favs.length || !recent.length;
+    if (!r.hidden) r.innerHTML = `<b>${T('Ostatnio słuchane')}</b>${recentRow(recent.slice(0, 3))}`;
+  }
+  $('#recent').addEventListener('click', playRecent);
 
   /* ---------- wyszukiwanie ---------- */
   let qt = 0;
@@ -1111,6 +1115,7 @@
       <div class="row"><select id="fl"><option value="">${T('Dowolny język')}</option>${FLANG.map((c) => `<option value="${c[1]}"${flt.lang === c[1] ? ' selected' : ''}>${esc(I.NAMES[c[0]])}</option>`).join('')}</select>
       <select id="fb"><option value="0">${T('Dowolna jakość')}</option>${[64, 128, 192].map((b) => `<option value="${b}"${flt.br === b ? ' selected' : ''}>≥ ${b} kb/s</option>`).join('')}</select></div>
       <div class="row">${cur && cur.tags && cur.tags[0] ? `<button type="button" class="btn s" id="sm">${T('Podobne stacje')}</button>` : ''}<button type="button" class="btn s" id="ro">${reorder ? T('Zakończ zmianę kolejności') : T('Zmień kolejność ulubionych')}</button><button type="button" class="btn s" id="dd">${T('Foldery ulubionych')}</button></div>
+      ${recent.length ? `<h4>${T('Ostatnio słuchane')}</h4><div id="rh">${recentRow(recent)}</div>` : ''}
       <h4>${T('Historia utworów')}</h4>
       <div class="hist">${hist.length ? hist.slice(0, 30).map((h, i) => `<div class="hi"><span class="ht">${hhmm(h.t)}</span><span class="hn"><b>${esc(h.title)}</b><i>${esc(h.n)}</i></span><button type="button" class="ic" data-yt="${i}" title="${esc(T('Szukaj w YouTube'))}">${ICO.search}</button><button type="button" class="ic" data-cp="${i}" title="${esc(T('Kopiuj tytuł'))}">${ICO.copy}</button></div>`).join('') : `<p class="mut">${T('Brak historii – utwory pojawią się tu, gdy stacja poda tytuł.')}</p>`}</div>
       ${android && A.setReserve ? `<h4>${T('Słaby zasięg')}</h4><label class="row"><input type="checkbox" id="rsv"${store.get('reserve', false) ? ' checked' : ''}> ${T('Większy zapas dźwięku (stacja włącza się kilka sekund dłużej)')}</label>` : ''}
@@ -1148,7 +1153,8 @@
     $('#fl').onchange = applyF; $('#fb').onchange = applyF;
     const sm = $('#sm'); if (sm) sm.onclick = () => { tag = cur.tags[0]; view = 'world'; page = 0; closeDialog(); renderTabs(); load(false); };
     $('#hw').onclick = () => howTo(1); $('#dd').onclick = dirsDlg;
-    $('#ro').onclick = () => { reorder = !reorder; closeDialog(); if (reorder) { view = 'fav'; page = 0; items = favItems(); renderTabs(); toast(T('Strzałkami na stacjach zmienisz kolejność ulubionych.')); } render(); };
+    const rh = $('#rh'); if (rh) rh.onclick = (e) => { if (playRecent(e)) closeDialog(); };
+    $('#ro').onclick = () => { reorder = !reorder; closeDialog(); if (reorder) { view = 'fav'; page = 0; if (!dir && dirs.list.length) openDir('*'); items = favItems(); renderTabs(); toast(T('Strzałkami na stacjach zmienisz kolejność ulubionych.')); } render(); };
     const rv = $('#rsv'); if (rv) rv.onchange = () => { store.set('reserve', rv.checked); A.setReserve(rv.checked ? 20000 : 0); if (cur && (playing || buffering)) play(cur); };
     const ah = $('#allow-http'); if (ah) {
       ah.parentElement.hidden = web; ah.checked = allowHttp;
@@ -1253,17 +1259,25 @@
     addDir(d); return d;
   }
   function dirsChanged() { saveDirs(); if (view === 'fav') items = favItems(); render(); }
-  function dirChips() {
-    const chip = (id, n, k) => `<button type="button" class="chip dirc${dir === id ? ' on' : ''}" data-dir="${esc(id)}">${id && id !== '-' ? ICO.dir : ''}<span>${esc(n)}</span><i>${num.format(k)}</i></button>`, el = $('#crumbs'), rest = inDir('-').length, was = el.scrollLeft;
-    const edit = `<button type="button" class="chip dirc" data-dirs title="${esc(T('Foldery ulubionych'))}" aria-label="${esc(T('Foldery ulubionych'))}">${dirs.list.length ? ICO.pen : ICO.dir + `<span>${esc(T('Foldery'))}</span>`}</button>`;
-    el.innerHTML = (dirs.list.length ? edit + chip('', T('Wszystkie'), favs.length) + dirs.list.map((d) => chip(d.id, d.n, inDir(d.id).length)).join('') + (rest ? chip('-', T('Bez folderu'), rest) : '') : `<b>${esc(T('Ulubione'))}</b><small>${T('Stacje: {n}', { n: num.format(favs.length) })}</small>${edit}`);
-    el.scrollLeft = was; const on = el.querySelector('.on'); if (dir && on && (on.offsetLeft < el.scrollLeft || on.offsetLeft + on.offsetWidth > el.scrollLeft + el.clientWidth)) el.scrollLeft = on.offsetLeft - 8;
+  /* Pasek nad siatką: na liście folderów przycisk zmian, w folderze powrót do listy i jego nazwa. */
+  function dirBar() {
+    const has = dirs.list.length, home = !dir || !has, n = home ? T('Ulubione') : (dirTiles().find((d) => d.id === dir) || { n: '' }).n, t = esc(T('Foldery ulubionych'));
+    $('#crumbs').innerHTML = `${home ? '' : `<button type="button" class="chip dirc" data-home>${ICO.left}<span>${esc(T('Foldery'))}</span></button>`}<b>${esc(n)}</b><small>${T('Stacje: {n}', { n: num.format(inDir(dir).length) })}</small>${home ? `<button type="button" class="chip dirc" data-dirs title="${t}" aria-label="${t}">${has ? ICO.pen : ICO.dir + `<span>${esc(T('Foldery'))}</span>`}</button>` : ''}`;
+  }
+  function dirTile(d) {
+    const l = inDir(d.id), on = d.id !== '*' && !!cur && l.some((s) => s.id === cur.id);
+    return `<button type="button" class="dt${on ? ' cur' : ''}" data-dir="${esc(d.id)}" title="${esc(d.n)}">${d.id === '*' || d.id === '-' ? ICO.star : ICO.dir}<b>${esc(d.n)}</b><i>${num.format(l.length)}</i></button>`;
+  }
+  /* Otwarcie folderu i powrót do listy ('' = lista); z pilota ramka trafia na stację albo na folder, z którego się wyszło. */
+  function showDir(d) {
+    const was = dir; openDir(d); items = favItems(); page = 0; measure();
+    if (!d) page = Math.max(0, Math.floor(dirTiles().findIndex((x) => x.id === was) / perPage));
+    render(); $('#grid').scrollTop = 0;
+    focusIn(d ? $('#grid .st') || $('#crumbs [data-home]') : $$('#grid .dt').find((x) => x.dataset.dir === was) || $('#grid .dt'));
   }
   $('#crumbs').addEventListener('click', (e) => {
     const b = e.target.closest('.dirc'); if (!b) return;
-    if (b.hasAttribute('data-dirs')) { dirsDlg(); return; }
-    openDir(b.dataset.dir); page = 0; items = favItems(); render();
-    const f = byPilot() && $('#crumbs .dirc.on'); if (f) { if (window.PakerPilot) window.PakerPilot.focus(f); else f.focus(); }
+    if (b.hasAttribute('data-dirs')) dirsDlg(); else showDir('');
   });
   function focusIn(el) { if (el && byPilot()) { if (window.PakerPilot) window.PakerPilot.focus(el); else el.focus(); } }
   /* Wybór folderu dla stacji: propozycja według gatunku jest pierwsza. Zamknięcie okna niczego nie zmienia. */
