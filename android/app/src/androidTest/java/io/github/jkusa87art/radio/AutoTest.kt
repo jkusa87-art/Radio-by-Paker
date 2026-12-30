@@ -86,6 +86,26 @@ class AutoTest {
         assertTrue(lists["favs"]!![0].isPlayable)
         PlaybackService.saveList(ctx, "favs", "[]"); waitFor(5_000, "usunięta") { ids("favs") == listOf("popular") }
     }
+    private fun favs(vararg l: String) = JSONArray().also { a -> l.forEach { i -> a.put(JSONObject().put("id", i).put("name", "Moja $i").put("url", StreamPolicy.testStation).put("logo", "").put("cc", "PL")) } }.toString()
+    private fun dirs(names: Map<String, String>, of: Map<String, String>) = JSONObject().put("list", JSONArray().also { a -> names.forEach { (i, n) -> a.put(JSONObject().put("id", i).put("n", n).put("g", "")) } }).put("of", JSONObject(of)).toString()
+    @Test fun foldersReachTheCar() { // te same foldery co w telefonie; stacje bez folderu są widoczne od razu
+        val of = mapOf("a" to "g-rock", "c" to "g-rock", "b" to "d-1"); val names = mapOf("g-rock" to "Rock i metal", "d-1" to "Do auta", "pusty" to "Pusty")
+        PlaybackService.saveList(ctx, "favs", favs("a", "b", "c", "d", "e")); PlaybackService.saveList(ctx, "dirs", dirs(names, of))
+        open("favs"); waitFor(5_000, "foldery: ${ids("favs")}") { ids("favs") == listOf("dir:g-rock", "dir:d-1", "d", "e") }
+        val f = lists["favs"]!![0]; assertTrue(f.isBrowsable && !f.isPlayable); assertEquals("Rock i metal", f.description.title.toString()); assertEquals("android.resource", f.description.iconUri?.scheme); assertTrue(lists["favs"]!![2].isPlayable)
+        open("dir:g-rock"); waitFor(5_000, "folder") { ids("dir:g-rock") == listOf("a", "c") }
+        // „następna” chodzi po folderze i wraca na jego początek
+        val c = MediaControllerCompat(ctx, browser.sessionToken); fun now() = try { JSONObject(PlaybackService.stationJson).getString("id") } catch (e: Exception) { "" }
+        c.transportControls.playFromMediaId("a", null); waitFor(20_000, "gra a: ${now()}") { now() == "a" && c.playbackState?.state == PlaybackStateCompat.STATE_PLAYING }
+        c.transportControls.skipToNext(); waitFor(10_000, "druga z folderu: ${now()}") { now() == "c" }; c.transportControls.skipToNext(); waitFor(10_000, "znowu pierwsza: ${now()}") { now() == "a" }
+        // stacja sama w folderze: „następna” idzie po wszystkich ulubionych, a nie stoi w miejscu
+        c.transportControls.playFromMediaId("b", null); waitFor(10_000, "gra b") { now() == "b" }; c.transportControls.skipToNext(); waitFor(10_000, "następna po b: ${now()}") { now() == "c" }
+        // zmiany z telefonu bez ponownego łączenia: nowa nazwa, przeniesiona stacja, usunięty folder
+        PlaybackService.saveList(ctx, "dirs", dirs(names + ("g-rock" to "Ciężkie"), of + ("d" to "g-rock"))); waitFor(5_000, "przeniesiona: ${ids("dir:g-rock")}") { ids("dir:g-rock") == listOf("a", "c", "d") }
+        waitFor(5_000, "nazwa") { lists["favs"]!![0].description.title.toString() == "Ciężkie" && ids("favs") == listOf("dir:g-rock", "dir:d-1", "e") }
+        PlaybackService.saveList(ctx, "dirs", dirs(emptyMap(), emptyMap())); waitFor(5_000, "bez folderów: ${ids("favs")}") { ids("favs") == listOf("a", "b", "c", "d", "e") }; waitFor(5_000, "usunięty folder") { ids("dir:g-rock") == listOf("favs") }
+        PlaybackService.saveList(ctx, "dirs", "zepsute"); PlaybackService.saveList(ctx, "favs", favs("a")); waitFor(5_000, "uszkodzony zapis: ${ids("favs")}") { ids("favs") == listOf("a") }
+    }
     @Test fun stationPlaysAndIsRemembered() {
         open("popular"); waitFor(15_000, "popularne") { ids("popular") == listOf("id-Popularna") }
         val c = MediaControllerCompat(ctx, browser.sessionToken); c.transportControls.playFromMediaId("id-Popularna", null)

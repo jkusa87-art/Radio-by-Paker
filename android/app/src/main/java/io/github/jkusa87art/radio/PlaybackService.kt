@@ -37,6 +37,8 @@ class PlaybackService : MediaLibraryService() {
         @Volatile var onStep: ((Int) -> Unit)? = null
         /** Stacja wybrana w samochodzie albo głosem → interfejs programu (stacja, lista dla „następna/poprzednia”). */
         @Volatile var onStation: ((String, String) -> Unit)? = null
+        /** Przedrostek folderu Ulubionych w drzewie dla samochodu. */
+        private const val DIR = "dir:"
         private val main = android.os.Handler(android.os.Looper.getMainLooper())
         private var onList: ((String) -> Unit)? = null
         /** Okładka granego utworu: {title, url} dla interfejsu programu. */
@@ -48,7 +50,7 @@ class PlaybackService : MediaLibraryService() {
             val w = ctx.getSharedPreferences("w", 0); val old = w.getString(k, null)
             if (old == json) return
             w.edit().putString(k, json).apply()
-            if (k == "favs" || k == "recent" && ids(old) != ids(json)) main.post { onList?.invoke(k) }
+            if (k == "favs" || k == "dirs" || k == "recent" && ids(old) != ids(json)) main.post { onList?.invoke(k) }
         }
         internal fun saveCountry(ctx: android.content.Context, cc: String) {
             val w = ctx.getSharedPreferences("w", 0)
@@ -115,7 +117,26 @@ class PlaybackService : MediaLibraryService() {
     private fun folder(id: String, title: String, icon: Int = 0): MediaItem = MediaItem.Builder().setMediaId(id)
         .setMediaMetadata(MediaMetadata.Builder().setTitle(title).setIsBrowsable(true).setIsPlayable(false).setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_RADIO_STATIONS)
             .apply { if (icon != 0) setArtworkUri(Uri.parse("android.resource://$packageName/$icon")) }.build()).build()
-    private fun folderOf(id: String): MediaItem? = when (id) {
+    /* ---------- foldery Ulubionych (te same co w programie: {list: [{id, n}], of: {id stacji: id folderu}}) ---------- */
+    private class Dirs(val list: List<Pair<String, String>>, val of: Map<String, String>)
+    private fun dirs(): Dirs = try {
+        val o = JSONObject(getSharedPreferences("w", 0).getString("dirs", "{}").orEmpty()); val a = o.optJSONArray("list") ?: JSONArray(); val m = o.optJSONObject("of") ?: JSONObject()
+        val list = (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map { it.optString("id") to it.optString("n") }.filter { it.first.isNotBlank() && it.second.isNotBlank() }.distinctBy { it.first }
+        val ids = list.map { it.first }.toSet()
+        Dirs(list, m.keys().asSequence().map { it to m.optString(it) }.filter { it.second in ids }.toMap())
+    } catch (e: org.json.JSONException) { Dirs(emptyList(), emptyMap()) }
+    /** Foldery pokazane samochodowi: po zmianie odświeżamy też otwarty folder, nawet gdy właśnie go usunięto. */
+    private val shown = java.util.Collections.synchronizedSet(HashSet<String>())
+    private fun dirItem(d: Pair<String, String>): MediaItem { shown.add(DIR + d.first); return folder(DIR + d.first, d.second, R.drawable.auto_folder) }
+    /** Ulubione w samochodzie: najpierw niepuste foldery, pod nimi stacje bez folderu. */
+    private fun favItems(): List<MediaItem> {
+        val d = dirs(); val favs = stations("favs"); val used = favs.mapNotNull { d.of[it.optString("id")] }.toSet()
+        return d.list.filter { it.first in used }.map { dirItem(it) } + items(favs.filter { it.optString("id") !in d.of })
+    }
+    private fun inDir(dir: String): List<JSONObject> { val of = dirs().of; return stations("favs").filter { of[it.optString("id")] == dir } }
+    /** Ulubione, po których chodzą „następna/poprzednia”: folder stacji [id] (albo stacje bez folderu); gdy jest tam sama – wszystkie. */
+    private fun favLine(id: String): List<JSONObject> { val favs = stations("favs"); val of = dirs().of; return favs.filter { of[it.optString("id")] == of[id] }.takeIf { it.size > 1 } ?: favs }
+    private fun folderOf(id: String): MediaItem? = if (id.startsWith(DIR)) dirs().list.firstOrNull { DIR + it.first == id }?.let { dirItem(it) } else when (id) {
         "root" -> folder("root", "Radio by Paker")
         "favs" -> folder("favs", getString(R.string.auto_favs), R.drawable.auto_favs)
         "popular" -> folder("popular", getString(R.string.auto_popular), R.drawable.auto_popular)
@@ -172,7 +193,7 @@ class PlaybackService : MediaLibraryService() {
     /** Stację wybrano poza interfejsem programu (samochód, głos): zapamiętujemy ją, listę dla „następna/poprzednia” i mówimy o tym interfejsowi. */
     private fun chosen(o: JSONObject, keepLine: Boolean = false): MediaItem {
         val id = o.optString("id"); val w = getSharedPreferences("w", 0)
-        val line = if (keepLine) stations("line") else lists().firstOrNull { l -> l.any { it.optString("id") == id } } ?: listOf(o)
+        val line = if (keepLine) stations("line") else if (stations("favs").any { it.optString("id") == id }) favLine(id) else lists().firstOrNull { l -> l.any { it.optString("id") == id } } ?: listOf(o)
         stationJson = o.toString()
         val car = try { JSONArray(w.getString("car", "[]")) } catch (e: Exception) { JSONArray() }
         val queue = ((0 until car.length()).mapNotNull { car.optJSONObject(it) }.filter { it.optString("id") != id } + o).takeLast(12)
@@ -215,9 +236,10 @@ class PlaybackService : MediaLibraryService() {
             val items: List<MediaItem> = when (parentId) {
                 // bez ulubionych samochód otwiera się od razu na popularnych stacjach, a nie na pustym ekranie
                 "root" -> (if (stations("favs").isEmpty()) listOf("popular", "favs", "recent") else listOf("favs", "popular", "recent")).mapNotNull { folderOf(it) }
-                "favs", "recent" -> items(stations(parentId)).ifEmpty { listOf(folder("popular", getString(R.string.auto_empty), R.drawable.auto_popular)) }
+                "favs", "recent" -> (if (parentId == "favs") favItems() else items(stations(parentId))).ifEmpty { listOf(folder("popular", getString(R.string.auto_empty), R.drawable.auto_popular)) }
                 "popular" -> items(stations("popular"))
-                else -> return Futures.immediateFuture(LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE))
+                // folder opróżniony albo usunięty w telefonie prowadzi z powrotem do Ulubionych
+                else -> if (parentId.startsWith(DIR)) items(inDir(parentId.removePrefix(DIR))).ifEmpty { listOf(folderOf("favs")!!) } else return Futures.immediateFuture(LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE))
             }
             return Futures.immediateFuture(cut(items, page, pageSize, params))
         }
@@ -286,7 +308,12 @@ class PlaybackService : MediaLibraryService() {
             override fun seekToPreviousMediaItem() { seekToPrevious() }
         }
         session = MediaLibrarySession.Builder(this, stepper, libCallback).setSessionActivity(open).build()
-        onList = { k -> session?.notifyChildrenChanged(k, stations(k).size.coerceAtLeast(1), null) }
+        onList = { k ->
+            if (k == "favs" || k == "dirs") {
+                session?.notifyChildrenChanged("favs", favItems().size.coerceAtLeast(1), null)
+                shown.toList().forEach { session?.notifyChildrenChanged(it, inDir(it.removePrefix(DIR)).size.coerceAtLeast(1), null) }
+            } else session?.notifyChildrenChanged(k, stations(k).size.coerceAtLeast(1), null)
+        }
     }
 
     /** Zasięg wrócił: łączymy się od razu, nie czekając na kolejną próbę. */

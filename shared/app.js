@@ -11,7 +11,7 @@
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const store = {
     get(k, d) { try { const v = localStorage.getItem('paker-radio-' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
-    set(k, v) { try { localStorage.setItem('paker-radio-' + k, JSON.stringify(v)); } catch (e) { /* brak miejsca */ } if (k === 'favs' || k === 'recent' || k === 'line') { if (A && A.lists) { try { A.lists(k, JSON.stringify(v.slice(0, k === 'line' ? 300 : 60).map((x) => ({ id: x.id, name: x.name, url: x.url, logo: x.logo || '', cc: x.cc || '' })))); } catch (e) { /* ignoruj */ } } if (store.onChange && k !== 'line') store.onChange(); } if (k === 'dirs' && store.onChange) store.onChange(); },
+    set(k, v) { try { localStorage.setItem('paker-radio-' + k, JSON.stringify(v)); } catch (e) { /* brak miejsca */ } if (k === 'favs' || k === 'recent' || k === 'line') { if (A && A.lists) { try { A.lists(k, JSON.stringify(v.slice(0, 300).map((x) => ({ id: x.id, name: x.name, url: x.url, logo: x.logo || '', cc: x.cc || '' })))); } catch (e) { /* ignoruj */ } } if (store.onChange && k !== 'line') store.onChange(); } if (k === 'dirs') { if (A && A.lists) { try { A.lists(k, JSON.stringify(v)); } catch (e) { /* ignoruj */ } } if (store.onChange) store.onChange(); } },
   };
   const VERSION = (D && D.version && D.version()) || (A && A.version && A.version()) || (TV && TV.version) || '1.9.26';
   const REPO = 'jkusa87-art/Radio-by-Paker';
@@ -66,7 +66,7 @@
     for (const s of l) if (s && s.id && s.url) recent = [recent.find((x) => x.id === s.id) || favs.find((x) => x.id === s.id) || full(s)].concat(recent.filter((x) => x.id !== s.id)).slice(0, 12);
   }
   carPlayed();
-  store.set('favs', favs); store.set('recent', recent);
+  store.set('dirs', dirs); store.set('favs', favs); store.set('recent', recent);
   /* Region w wybranym kraju: jego stacje są pierwsze, a wersje dla innych regionów ostatnie. */
   let reg = store.get('region', null); if (reg && (reg.cc !== cc || !Array.isArray(reg.mine))) reg = null;
   if (reg && C.REGIONS[cc]) { const r = C.REGIONS[cc].find((x) => x.key === reg.key); reg = r ? Object.assign({ cc }, r) : null; }

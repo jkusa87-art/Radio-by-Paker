@@ -21,6 +21,9 @@ const st = (n) => ({ stationuuid: 's' + n, name: 'Stacja ' + n, url: `https://x.
   await p.evaluate(([s, l]) => { window.PakerAndroid.carPlayed = () => { window.PakerAndroid.carPlayed = () => '[]'; return JSON.stringify([s]); }; window.Radio.onStation(JSON.stringify(s), JSON.stringify(l)); }, [car(1), [car(1), car(2), car(3)]]);
   assert.strictEqual(await p.evaluate(() => window.__plays.length), before); assert.strictEqual(await p.locator('#player .now b').textContent(), 'Auto 1');
   assert.strictEqual(await p.evaluate(() => window.__lists.recent[0].id), 'a1'); assert.strictEqual(await key('next'), 102); assert.strictEqual(await key('prev'), 101);
+  // foldery Ulubionych trafiają do samochodu, od razu po uruchomieniu i po każdej zmianie
+  assert.deepStrictEqual(await p.evaluate(() => window.__lists.dirs), { list: [], of: {} }); await p.locator('#grid .st .fav').first().click(); await p.locator('#dlg .ci').first().click();
+  { const l = await p.evaluate(() => window.__lists); assert.strictEqual(l.dirs.of[l.favs[0].id], 'g-pop'); assert.strictEqual(l.dirs.list[0].n, 'Pop i przeboje'); }
   // Wstecz zamyka ustawienia, a nie program; po wyszukiwaniu wraca do listy
   const back = () => p.evaluate(() => window.Radio.key('back'));
   // wyszukiwanie w zakresie wybranym u góry: kraj, inny kraj albo cały świat

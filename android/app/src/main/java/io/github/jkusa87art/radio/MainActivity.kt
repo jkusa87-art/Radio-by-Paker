@@ -368,9 +368,9 @@ class MainActivity : Activity() {
                 sleepHandler.postDelayed({ applyFx() }, 1500)
             }
         }
-        /** Ulubione / ostatnie stacje dla Android Auto i sterowania z kierownicy (k = "favs" lub "recent"). */
+        /** Ulubione, ich foldery i ostatnie stacje dla Android Auto i sterowania z kierownicy (k = "favs", "dirs" lub "recent"). */
         @JavascriptInterface fun lists(k: String, json: String) {
-            if ((k == "favs" || k == "recent" || k == "line") && json.length <= 1024 * 1024) PlaybackService.saveList(this@MainActivity, k, json)
+            if ((k == "favs" || k == "dirs" || k == "recent" || k == "line") && json.length <= 1024 * 1024) PlaybackService.saveList(this@MainActivity, k, json)
         }
         /** Kraj wybrany w programie – z niego samochód bierze popularne stacje. */
         @JavascriptInterface fun country(cc: String) { PlaybackService.saveCountry(this@MainActivity, cc) }

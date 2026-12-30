@@ -1,3 +1,11 @@
+## radio 1.9.52
+
+- Android Auto: foldery z Ulubionych są też w samochodzie. W Ulubionych najpierw widać foldery, a pod nimi stacje bez folderu. Zmiany zrobione w telefonie pojawiają się w samochodzie od razu.
+- Przyciski „następna” i „poprzednia” na kierownicy chodzą po folderze włączonej stacji. Gdy stacja jest w folderze sama, chodzą po wszystkich ulubionych.
+- W samochodzie widać do 300 ulubionych stacji (wcześniej 60).
+
+Android Auto: your Favourites folders are now in the car too. Folders come first, followed by stations without a folder, and changes made on the phone show up right away. Next and previous stay within the folder of the current station. The car now shows up to 300 favourites (previously 60).
+
 ## radio 1.9.51
 
 - Foldery w Ulubionych: po kliknięciu gwiazdki program proponuje folder według gatunku stacji (np. „Rock i metal”), a Ty wybierasz ten, inny, własny albo żaden. Pytanie można wyłączyć.
