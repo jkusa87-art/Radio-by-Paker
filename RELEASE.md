@@ -1,3 +1,11 @@
+## radio 1.9.51
+
+- Foldery w Ulubionych: po kliknięciu gwiazdki program proponuje folder według gatunku stacji (np. „Rock i metal”), a Ty wybierasz ten, inny, własny albo żaden. Pytanie można wyłączyć.
+- Jeden przycisk „Ułóż według gatunku” rozkłada w folderach stacje, które już masz w Ulubionych. Foldery można zmieniać i usuwać, stacje zostają.
+- Przyciski „następna” i „poprzednia” chodzą po otwartym folderze. Foldery przenoszą się też przez synchronizację i kopię ulubionych.
+
+Folders in Favourites: when you add a station, the program suggests a folder by genre; you can pick it, choose another, create your own or skip it. “Sort by genre” files the favourites you already have. Next and previous stay within the open folder, and folders are included in sync and backup.
+
 ## radio 1.9.50
 
 - Dużo więcej stacji ma swoje logo zamiast liter: gdy katalog nie podaje obrazka albo link nie działa, program bierze logo sieci (m.in. Radio ZET, Złote Przeboje, Nowy Świat, RMF, ESKA, Polskie Radio) albo ikonę ze strony stacji. Litery zostają tylko tam, gdzie żadnego obrazka nie ma.

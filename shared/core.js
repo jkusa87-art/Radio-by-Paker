@@ -292,6 +292,50 @@ const ALIAS = { PL: 'warsaw=Warszawa,trojmiasto=Gdańsk', DE: 'munich=München,n
     } catch (e) { return ''; }
   }
 
+  /* Gatunek stacji do propozycji folderu w Ulubionych. Od najdokładniejszych do ogólnych; nazwa stacji liczy się bardziej niż tagi katalogu. */
+  const GENRES = [
+    ['religia', /relig|christ(?!mas)|chrze[sś]cija|cathol|katol|gospel|worship|maryja|kirche|islam|quran|koran|bible/],
+    ['dzieci', /\b(kids?|children|dzieci\w*|kinder\w*|bajki|bajka|enfants|bambini|infantil)\b/],
+    ['sport', /\bsports?\b|football|soccer|deporte|fu[sß]ball/],
+    ['discopolo', /disco ?polo|vox ?fm/],
+    ['info', /\b(news\w*|talk\w*|informac\w*|information\w*|info|publicyst\w*|nachrichten|noticias|notizie|actualit\w*|wiadomo\w*|current affairs|speech|business|rmf ?24|tok ?fm|polskie radio 24)\b/],
+    ['klasyka', /\bclassical\b|\bclassic music\b|klassik|klasyczn|muzyka powa|\bopera\b|baroque|symphon|classique|clasica|rmf classic|\bchopin\b/],
+    ['jazz', /\bjazz|\bblues\b|\bswing\b|bossa/],
+    ['hiphop', /hip ?hop|\brap\b|\br ?n ?b\b|\br ?& ?b\b|\btrap\b|urban/],
+    ['reggae', /reggae|\bska\b|\bdub\b|dancehall/],
+    ['latino', /latin|salsa|bachata|reggaeton|cumbia|merengue/],
+    ['folk', /\bfolk\b|country|ludow|biesiad|schlager|szlagier|\bvolks/],
+    ['rock', /rock\b|rock ?fm|metal\b|\bpunk\b|grunge|alternativ|\bindie\b/],
+    ['dance', /\bdance\b|electro|elektro|techno|\btrance\b|\bhouse\b|\bedm\b|\bclub\b|drum and bass|\bdnb\b|\brmf maxx/],
+    ['spokojna', /chill|lounge|ambient|relax|\beasy listening\b|smooth|medita|\bslow\b/],
+    ['dawne', /oldies|\b(50|60|70|80|90)( ?s| ?er|'s)?\b|z[lł]ote ?prze|retro|classic hits|gold\b/],
+    ['pop', /\bpop\b|\bhits?\b|top ?40|przeboje|adult contemporary|charts?\b|\brmf fm\b|\bradio zet\b|\beska\b/],
+  ];
+  const plainG = (s) => clean(s).toLowerCase().replace(/[-_/]+/g, ' ');
+  function genre(s) {
+    if (!s) return '';
+    const name = plainG(s.name), hit = GENRES.find((g) => g[0] !== 'pop' && g[0] !== 'info' && g[1].test(name));
+    if (hit) return hit[0];
+    let best = '', top = 0; const tags = (s.tags || []).map(plainG);
+    GENRES.forEach((g) => { let n = 0; tags.forEach((t) => { if (g[1].test(t)) n++; }); if (n > top) { top = n; best = g[0]; } });
+    if (best) return best;
+    const last = GENRES.find((g) => g[1].test(name)); return last ? last[0] : '';
+  }
+
+  /* Foldery Ulubionych: { list: [{ id, n (nazwa), g (gatunek) }], of: { id stacji: id folderu } }. Dane z kopii i z synchronizacji bywają cudze, więc zawsze przechodzą przez to sito. */
+  function folders(o) {
+    const list = [], of = {}, ids = new Set();
+    (o && Array.isArray(o.list) ? o.list : []).forEach((d) => {
+      const id = clean(d && d.id).slice(0, 40), n = clean(d && d.n).slice(0, 40);
+      if (id && n && !ids.has(id) && list.length < 60) { ids.add(id); list.push({ id, n, g: clean(d.g).slice(0, 20) }); }
+    });
+    const src = o && o.of && typeof o.of === 'object' ? o.of : {};
+    Object.keys(src).forEach((k) => { if (k !== '__proto__' && typeof src[k] === 'string' && ids.has(src[k])) of[k] = src[k]; });
+    return { list, of };
+  }
+  /* Połączenie dwóch zestawów folderów; przy sporze wygrywa pierwszy. */
+  function joinFolders(a, b) { const x = folders(a), y = folders(b); return folders({ list: x.list.concat(y.list), of: Object.assign({}, y.of, x.of) }); }
+
   /* Porównanie wersji 1.2.3 */
   function newer(a, b) {
     const pa = String(a).replace(/^v/, '').split('.').map((x) => +x || 0), pb = String(b).replace(/^v/, '').split('.').map((x) => +x || 0);
@@ -299,5 +343,5 @@ const ALIAS = { PL: 'warsaw=Warszawa,trojmiasto=Gdańsk', DE: 'munich=München,n
     return false;
   }
 
-  return { logos, brandLogo, streamUrl, httpEnabled, SERVERS, LANG_CC, defaultCountry, station, stations, isHttps, query, spellings, spoken, REGIONS, regionRank, byRegion, regionOf, song, coverQuery, coverPick, withExtra, place, countriesIn, icyTitle, tidyTitle, icecastTitle, newer };
+  return { logos, brandLogo, streamUrl, httpEnabled, SERVERS, LANG_CC, defaultCountry, station, stations, isHttps, query, spellings, spoken, REGIONS, regionRank, byRegion, regionOf, song, coverQuery, coverPick, withExtra, place, countriesIn, icyTitle, tidyTitle, icecastTitle, newer, GENRES: GENRES.map((g) => g[0]), genre, folders, joinFolders };
 });

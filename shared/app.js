@@ -11,7 +11,7 @@
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const store = {
     get(k, d) { try { const v = localStorage.getItem('paker-radio-' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
-    set(k, v) { try { localStorage.setItem('paker-radio-' + k, JSON.stringify(v)); } catch (e) { /* brak miejsca */ } if (k === 'favs' || k === 'recent' || k === 'line') { if (A && A.lists) { try { A.lists(k, JSON.stringify(v.slice(0, k === 'line' ? 300 : 60).map((x) => ({ id: x.id, name: x.name, url: x.url, logo: x.logo || '', cc: x.cc || '' })))); } catch (e) { /* ignoruj */ } } if (store.onChange && k !== 'line') store.onChange(); } },
+    set(k, v) { try { localStorage.setItem('paker-radio-' + k, JSON.stringify(v)); } catch (e) { /* brak miejsca */ } if (k === 'favs' || k === 'recent' || k === 'line') { if (A && A.lists) { try { A.lists(k, JSON.stringify(v.slice(0, k === 'line' ? 300 : 60).map((x) => ({ id: x.id, name: x.name, url: x.url, logo: x.logo || '', cc: x.cc || '' })))); } catch (e) { /* ignoruj */ } } if (store.onChange && k !== 'line') store.onChange(); } if (k === 'dirs' && store.onChange) store.onChange(); },
   };
   const VERSION = (D && D.version && D.version()) || (A && A.version && A.version()) || (TV && TV.version) || '1.9.26';
   const REPO = 'jkusa87-art/Radio-by-Paker';
@@ -36,6 +36,8 @@
   let cc = store.get('cc', '') || C.defaultCountry(sysLangs, LANG);
   let favs = store.get('favs', []); // [stacja]
   let recent = store.get('recent', []); // [stacja], najnowsze pierwsze
+  let dirs = C.folders(store.get('dirs', null)); // foldery w Ulubionych
+  let dir = store.get('dir', ''); // otwarty folder: '' wszystkie, '-' stacje bez folderu
   let volume = store.get('volume', 0.8);
   let view = store.get('view', '') || (favs.length ? 'fav' : 'country');
   let tag = '', reorder = false;
@@ -49,6 +51,14 @@
   let playing = false, buffering = false, nowTitle = '', titleAt = 0;
   const favSet = () => new Set(favs.map((s) => s.id));
   const saveFavs = () => store.set('favs', favs);
+  const saveDirs = () => store.set('dirs', dirs);
+  const inDir = (d) => (d === '' ? favs : favs.filter((s) => (dirs.of[s.id] || '-') === d));
+  /* Stacje do pokazania w Ulubionych: z otwartego folderu, a gdy go już nie ma – wszystkie. */
+  function favItems() {
+    if (dir && !(dir === '-' ? dirs.list.length && inDir('-').length : dirs.list.some((d) => d.id === dir))) openDir('');
+    return inDir(dir).slice();
+  }
+  function openDir(d) { dir = d; store.set('dir', d); }
   /* Stacje włączone w samochodzie (Android Auto), gdy program nie był otwarty, też trafiają do ostatnio słuchanych. */
   const full = (s) => Object.assign({ logo: '', home: '', cc: '', country: '', tags: [], codec: '', br: 0, clicks: 0 }, s); // samochód zna tylko nazwę i adres stacji
   function carPlayed() {
@@ -131,7 +141,7 @@
   async function load(force) {
     const seq = ++loadSeq; loading = false; stale = false;
     if (view === 'map') { items = []; more = false; failed = false; loading = false; render(); return; }
-    if (view === 'fav') { items = favs.slice(); more = false; failed = false; loading = false; render(); return; }
+    if (view === 'fav') { items = favItems(); more = false; failed = false; loading = false; render(); return; }
     const key = viewKey();
     const c = cacheGet(key);
     if (c) { stale = Date.now() - c.at >= FRESH; items = playable(c.data); more = !tag.includes('|') && c.data.length >= 200; failed = false; render(); }
@@ -185,7 +195,7 @@
     recent = recent.map(upd).filter((s) => !s.gone); store.set('recent', recent);
     if (cur && fresh.get(cur.id)) { cur = Object.assign({}, fresh.get(cur.id)); store.set('current', cur); }
     store.set('savedAt', Date.now());
-    if (view === 'fav') { items = favs.slice(); }
+    if (view === 'fav') { items = favItems(); }
     render(); renderPlayer();
   }
 
@@ -459,10 +469,11 @@
   /* ====================== ulubione ====================== */
   function toggleFav(s) {
     const i = favs.findIndex((x) => x.id === s.id);
-    if (i >= 0) favs.splice(i, 1); else favs.push(Object.assign({}, s, { gone: false }));
+    if (i >= 0) { favs.splice(i, 1); if (dirs.of[s.id]) { delete dirs.of[s.id]; saveDirs(); } } else favs.push(Object.assign({}, s, { gone: false }));
     saveFavs();
-    if (view === 'fav') items = favs.slice();
+    if (view === 'fav') items = favItems();
     render(); renderPlayer();
+    if (i < 0 && askDir) pickDir(s, true);
   }
 
   /* ====================== wygląd ====================== */
@@ -482,6 +493,9 @@
     cast: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-5M3 12a8 8 0 0 1 8 8M3 16a4 4 0 0 1 4 4M3 20h.01"/></svg>',
     mic: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>',
     search: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>',
+    dir: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
+    pen: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M4 20l1-4L16 5l3 3L8 19z"/></svg>',
+    bin: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg>',
     x: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
     left: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
     help: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.2a2.6 2.6 0 1 1 3.6 2.5c-.8.4-1.1.9-1.1 1.8M12 17v.2"/></svg>',
@@ -556,7 +570,7 @@
     if (v === 'tag') return pickTag();
     if (v === 'country' && view === 'country') return pickCountry();
     // także w trakcie szukania: zakładka pokazuje całą swoją listę, a wpisana nazwa znika
-    clearTimeout(qt); setView(v); renderTabs(); if (v === 'map' && byPilot()) setTimeout(mapEnter, 150); // z pilota od razu wybiera się stacje
+    if (v === 'fav' && view === 'fav') openDir(''); clearTimeout(qt); setView(v); renderTabs(); if (v === 'map' && byPilot()) setTimeout(mapEnter, 150); // z pilota od razu wybiera się stacje
   });
   $('#mapw').addEventListener('pointerdown', () => mapLeave(false), true);
 
@@ -664,7 +678,8 @@
     const gs = getComputedStyle(g), px = (value) => parseFloat(value) || 0;
     const w = g.clientWidth - px(gs.paddingLeft) - px(gs.paddingRight);
     const h = g.clientHeight - px(gs.paddingTop) - px(gs.paddingBottom);
-    const cw = innerWidth < 480 ? 300 : innerWidth < 600 ? 170 : 230, ch = px(gs.getPropertyValue('--station-row')) || 72;
+    const big = view === 'fav' && matchMedia('(min-width: 900px) and (max-height: 760px), (pointer: coarse) and (min-width: 900px)').matches; // radio w samochodzie: duże przyciski gwiazdki i folderu
+    const cw = innerWidth < 480 ? 300 : innerWidth < 600 && view !== 'fav' ? 170 : big ? 300 : 230, ch = px(gs.getPropertyValue('--station-row')) || 72;
     const gx = px(gs.columnGap), gy = px(gs.rowGap);
     const cols = Math.max(1, Math.floor((w + gx) / (cw + gx)));
     const rows = Math.max(1, Math.floor((h + gy) / (ch + gy)));
@@ -691,17 +706,20 @@
     const tagChip = tag && view !== 'fav' ? `<button type="button" class="chip" id="untag">${ICO.tag}${esc(tagLabel(tag))}${ICO.x}</button>` : '';
     $('#crumbs').innerHTML = `<b>${esc(crumb)}</b>${regChip}${scopeChip}${tagChip}${count}${web && view !== 'fav' ? `<small class="hint" title="${esc(T('W przeglądarce działają tylko stacje z bezpiecznym strumieniem (https). Wszystkie stacje są w programie na komputer i Androida.'))}">https</small>` : ''}`;
     $('#crumbs').classList.toggle('cv', view === 'country');
+    g.classList.toggle('fv', view === 'fav'); $('#crumbs').classList.toggle('dirs', view === 'fav' && !!favs.length);
+    if (view === 'fav' && favs.length) dirChips();
     const rb = $('#reg'); if (rb) rb.onclick = pickRegion;
     const ut = $('#untag'); if (ut) ut.onclick = () => { tag = ''; page = 0; load(false); };
     $('#pn').textContent = T('Strona {a} z {b}', { a: page + 1, b: pc + (more ? '+' : '') });
-    $('#pager').style.visibility = pc > 1 || more ? '' : 'hidden';
+    $('#pager').style.visibility = pc > 1 || more ? '' : 'hidden'; $('#pager').hidden = view === 'fav' && pc < 2;
+    if (view === 'fav' && dirs.list.length && innerWidth < 900) $('#pn').textContent = (page + 1) + '/' + pc; // miejsce dla folderów
     $('#pp').disabled = page === 0; $('#pnx').disabled = page >= pc - 1 && !more;
     if (stale) { const note = document.createElement('small'); note.className = 'hint'; note.textContent = T('Katalog z pamięci (dane mogą być nieaktualne)'); $('#crumbs').appendChild(note); }
     if (loading && !items.length) { g.innerHTML = `<div class="empty"><span class="spin"></span><p>${T('Ładowanie…')}</p></div>`; return; }
     if (failed) { g.innerHTML = `<div class="empty"><img class="anim big" src="icon-anim.webp" alt=""><p>${T('Brak połączenia z katalogiem stacji. Spróbuj ponownie później.')}</p><button type="button" class="btn" id="retry">${T('Spróbuj ponownie')}</button></div>`; $('#retry').onclick = () => load(true); return; }
     if (!items.length) {
-      const msg = view === 'fav' ? T('Nie masz jeszcze ulubionych stacji. Kliknij gwiazdkę przy stacji, aby ją tu dodać.') : T('Nic nie znaleziono.');
-      g.innerHTML = `<div class="empty"><img class="anim big" src="icon-anim.webp" alt=""><p>${msg}</p>${view === 'fav' ? `<button type="button" class="btn" id="goc">${esc(regionName(cc))}</button>` : ''}${view === 'search' && inCountry() ? `<button type="button" class="btn" id="gow">${esc(T('Świat'))}</button>` : ''}</div>`;
+      const msg = view === 'fav' && favs.length ? T('Ten folder jest pusty. Stacje przeniesiesz tu ikoną folderu obok gwiazdki.') : view === 'fav' ? T('Nie masz jeszcze ulubionych stacji. Kliknij gwiazdkę przy stacji, aby ją tu dodać.') : T('Nic nie znaleziono.');
+      g.innerHTML = `<div class="empty"><img class="anim big" src="icon-anim.webp" alt=""><p>${msg}</p>${view === 'fav' && !favs.length ? `<button type="button" class="btn" id="goc">${esc(regionName(cc))}</button>` : ''}${view === 'search' && inCountry() ? `<button type="button" class="btn" id="gow">${esc(T('Świat'))}</button>` : ''}</div>`;
       const gc = $('#goc'); if (gc) gc.onclick = () => setView('country');
       const gw = $('#gow'); if (gw) gw.onclick = () => searchIn('world');
       return;
@@ -711,7 +729,7 @@
     g.innerHTML = slice.map((s) => `<div class="st${cur && cur.id === s.id ? ' cur' : ''}${s.gone ? ' gone' : ''}" data-id="${esc(s.id)}" tabindex="0" role="button" title="${esc(s.name)}">
       ${logo(s)}<span class="tx"><b>${esc(s.name)}</b><small>${esc(s.gone ? T('Stacja zniknęła z katalogu.') : sub(s))}</small></span>
       <span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>
-      ${reorder && view === 'fav' ? `<span class="mv"><button type="button" class="ic" data-mv="-1" title="${esc(T('Przesuń wcześniej'))}">${ICO.left}</button><button type="button" class="ic" data-mv="1" title="${esc(T('Przesuń później'))}">${ICO.right}</button></span>` : ''}
+      ${reorder && view === 'fav' ? `<span class="mv"><button type="button" class="ic" data-mv="-1" title="${esc(T('Przesuń wcześniej'))}">${ICO.left}</button><button type="button" class="ic" data-mv="1" title="${esc(T('Przesuń później'))}">${ICO.right}</button></span>` : view === 'fav' ? `<button type="button" class="dirb${dirs.of[s.id] ? ' on' : ''}" title="${esc(T('Przenieś do folderu'))}">${ICO.dir}</button>` : ''}
       <button type="button" class="fav${fs.has(s.id) ? ' on' : ''}" title="${esc(fs.has(s.id) ? T('Usuń z ulubionych') : T('Dodaj do ulubionych'))}">${ICO.star}</button></div>`).join('');
     markPlaying();
     if (page >= pc - 2 && more && !loading) loadMore();
@@ -728,10 +746,12 @@
     const s = byId(st.dataset.id); if (!s) return;
     const mv = e.target.closest('[data-mv]');
     if (mv) {
-      const i = favs.findIndex((x) => x.id === s.id), j = i + (+mv.dataset.mv);
-      if (i >= 0 && j >= 0 && j < favs.length) { const t = favs[i]; favs[i] = favs[j]; favs[j] = t; saveFavs(); items = favs.slice(); page = Math.floor(j / perPage); render(); }
+      const at = items.findIndex((x) => x.id === s.id) + (+mv.dataset.mv), other = items[at]; // sąsiad z otwartego folderu, a nie z całej listy
+      const i = favs.findIndex((x) => x.id === s.id), j = other ? favs.findIndex((x) => x.id === other.id) : -1;
+      if (i >= 0 && j >= 0) { const t = favs[i]; favs[i] = favs[j]; favs[j] = t; saveFavs(); items = favItems(); page = Math.floor(at / perPage); render(); }
       return;
     }
+    if (e.target.closest('.dirb')) { pickDir(s, false); return; }
     if (e.target.closest('.fav')) { toggleFav(s); return; }
     if (cur && cur.id === s.id && (playing || buffering)) stop(); else { setLine(items, s); play(s); }
   });
@@ -896,7 +916,7 @@
   /* ---------- synchronizacja ulubionych i ostatnich między urządzeniami (prywatny Gist na koncie GitHub) ---------- */
   let syn = Object.assign({ tok: '', id: '', t: 0, sig: '', last: 0, j: false }, store.get('syn', {}));
   let synBusy = false, synTm = 0;
-  const synSig = () => favs.map((x) => x.id).join(',') + '|' + recent.map((x) => x.id).join(',');
+  const synSig = () => favs.map((x) => x.id).join(',') + '|' + recent.map((x) => x.id).join(',') + (dirs.list.length ? '|' + JSON.stringify(dirs) : ''); // bez folderów podpis jest taki jak w starszych wersjach
   const synSave = () => store.set('syn', syn);
   store.onChange = () => {
     if (!syn.tok) return;
@@ -924,18 +944,20 @@
           const have = new Set((remote.favs || []).map((x) => x.id)), hr = new Set((remote.recent || []).map((x) => x.id));
           favs = (remote.favs || []).concat(favs.filter((x) => !have.has(x.id)));
           recent = (remote.recent || []).concat(recent.filter((x) => !hr.has(x.id))).slice(0, 12);
-          store.set('favs', favs); store.set('recent', recent); if (view === 'fav') items = favs.slice(); render();
+          dirs = C.joinFolders(remote.dirs, dirs);
+          store.set('favs', favs); store.set('recent', recent); saveDirs(); if (view === 'fav') items = favItems(); render();
         }
         syn.j = true; syn.t = Date.now(); syn.sig = synSig();
       }
       if (remote && remote.t > syn.t) {
         favs = Array.isArray(remote.favs) ? remote.favs : []; recent = Array.isArray(remote.recent) ? remote.recent.slice(0, 12) : [];
-        syn.t = remote.t; syn.sig = synSig(); store.set('favs', favs); store.set('recent', recent);
-        if (view === 'fav') { items = favs.slice(); }
+        if (remote.dirs) dirs = C.folders(remote.dirs); // starsza wersja na innym urządzeniu folderów nie zna i ich nie kasuje
+        syn.t = remote.t; syn.sig = synSig(); store.set('favs', favs); store.set('recent', recent); saveDirs();
+        if (view === 'fav') { items = favItems(); }
         render(); if (manual) toast(T('Pobrano dane z innego urządzenia.'));
       } else if (!remote || syn.t > remote.t || manual) {
         if (!syn.t) syn.t = Date.now();
-        const body = JSON.stringify({ description: 'Radio by Paker sync', public: false, files: { 'radio-by-paker.json': { content: JSON.stringify({ t: syn.t, favs, recent }) } } });
+        const body = JSON.stringify({ description: 'Radio by Paker sync', public: false, files: { 'radio-by-paker.json': { content: JSON.stringify({ t: syn.t, favs, recent, dirs }) } } });
         if (syn.id) await synApi('/gists/' + syn.id, { method: 'PATCH', body });
         else syn.id = (await synApi('/gists', { method: 'POST', body })).id;
         if (manual) toast(T('Zsynchronizowano.'));
@@ -1088,7 +1110,7 @@
       <h4>${T('Filtry')}</h4>
       <div class="row"><select id="fl"><option value="">${T('Dowolny język')}</option>${FLANG.map((c) => `<option value="${c[1]}"${flt.lang === c[1] ? ' selected' : ''}>${esc(I.NAMES[c[0]])}</option>`).join('')}</select>
       <select id="fb"><option value="0">${T('Dowolna jakość')}</option>${[64, 128, 192].map((b) => `<option value="${b}"${flt.br === b ? ' selected' : ''}>≥ ${b} kb/s</option>`).join('')}</select></div>
-      <div class="row">${cur && cur.tags && cur.tags[0] ? `<button type="button" class="btn s" id="sm">${T('Podobne stacje')}</button>` : ''}<button type="button" class="btn s" id="ro">${reorder ? T('Zakończ zmianę kolejności') : T('Zmień kolejność ulubionych')}</button></div>
+      <div class="row">${cur && cur.tags && cur.tags[0] ? `<button type="button" class="btn s" id="sm">${T('Podobne stacje')}</button>` : ''}<button type="button" class="btn s" id="ro">${reorder ? T('Zakończ zmianę kolejności') : T('Zmień kolejność ulubionych')}</button><button type="button" class="btn s" id="dd">${T('Foldery ulubionych')}</button></div>
       <h4>${T('Historia utworów')}</h4>
       <div class="hist">${hist.length ? hist.slice(0, 30).map((h, i) => `<div class="hi"><span class="ht">${hhmm(h.t)}</span><span class="hn"><b>${esc(h.title)}</b><i>${esc(h.n)}</i></span><button type="button" class="ic" data-yt="${i}" title="${esc(T('Szukaj w YouTube'))}">${ICO.search}</button><button type="button" class="ic" data-cp="${i}" title="${esc(T('Kopiuj tytuł'))}">${ICO.copy}</button></div>`).join('') : `<p class="mut">${T('Brak historii – utwory pojawią się tu, gdy stacja poda tytuł.')}</p>`}</div>
       ${android && A.setReserve ? `<h4>${T('Słaby zasięg')}</h4><label class="row"><input type="checkbox" id="rsv"${store.get('reserve', false) ? ' checked' : ''}> ${T('Większy zapas dźwięku (stacja włącza się kilka sekund dłużej)')}</label>` : ''}
@@ -1125,8 +1147,8 @@
     const applyF = () => { flt = { lang: $('#fl').value, br: +$('#fb').value }; store.set('flt', flt); page = 0; if (view !== 'fav') load(false); };
     $('#fl').onchange = applyF; $('#fb').onchange = applyF;
     const sm = $('#sm'); if (sm) sm.onclick = () => { tag = cur.tags[0]; view = 'world'; page = 0; closeDialog(); renderTabs(); load(false); };
-    $('#hw').onclick = () => howTo(1);
-    $('#ro').onclick = () => { reorder = !reorder; closeDialog(); if (reorder) { view = 'fav'; page = 0; items = favs.slice(); renderTabs(); toast(T('Strzałkami na stacjach zmienisz kolejność ulubionych.')); } render(); };
+    $('#hw').onclick = () => howTo(1); $('#dd').onclick = dirsDlg;
+    $('#ro').onclick = () => { reorder = !reorder; closeDialog(); if (reorder) { view = 'fav'; page = 0; items = favItems(); renderTabs(); toast(T('Strzałkami na stacjach zmienisz kolejność ulubionych.')); } render(); };
     const rv = $('#rsv'); if (rv) rv.onchange = () => { store.set('reserve', rv.checked); A.setReserve(rv.checked ? 20000 : 0); if (cur && (playing || buffering)) play(cur); };
     const ah = $('#allow-http'); if (ah) {
       ah.parentElement.hidden = web; ah.checked = allowHttp;
@@ -1142,9 +1164,9 @@
       let h = 0; for (const ch of url) h = (h * 31 + ch.charCodeAt(0)) | 0;
       const st = { id: 'c-' + Math.abs(h).toString(36), name: name || url.replace(/^https?:\/\//i, '').split('/')[0], url, logo: '', home: '', cc: '', country: '', tags: [], codec: '', br: 0, hls: /\.m3u8(\?|$)/i.test(url), ok: true, custom: true };
       if (!favs.some((x) => x.id === st.id)) { favs = [st].concat(favs); saveFavs(); }
-      closeDialog(); toast(T('Dodano do ulubionych.')); if (view === 'fav') { items = favs.slice(); render(); }
+      closeDialog(); toast(T('Dodano do ulubionych.')); if (view === 'fav') { items = favItems(); render(); }
     };
-    $('#bc').onclick = () => { const j = JSON.stringify({ paker: 'radio', favs }); $('#bk').value = j; copy(j); };
+    $('#bc').onclick = () => { const j = JSON.stringify({ paker: 'radio', favs, dirs }); $('#bk').value = j; copy(j); };
     const syt = $('#syt'); if (syt) syt.onclick = () => openUrl('https://github.com/settings/tokens/new?scopes=gist&description=Radio+by+Paker');
     const sy2 = $('#sy2'); if (sy2) sy2.onclick = () => { const v = $('#syk').value.trim(); if (!v) return; syn = { tok: v, id: '', t: 0, sig: synSig(), last: 0, j: false }; synSave(); synRun(true); toolsDlg(); };
     const sy1 = $('#sy1'); if (sy1) sy1.onclick = () => synRun(true);
@@ -1155,8 +1177,8 @@
         const ok = (list || []).filter((x) => x && x.id && /^https?:\/\//i.test(x.url || '') && x.name).map((x) => Object.assign({ logo: '', home: '', cc: '', country: '', tags: [], codec: '', br: 0, hls: false, ok: true }, x));
         if (!ok.length) throw new Error('pusto');
         const have = new Set(favs.map((x) => x.id));
-        favs = favs.concat(ok.filter((x) => !have.has(x.id))); saveFavs();
-        closeDialog(); toast(T('Wczytano ulubione.')); if (view === 'fav') { items = favs.slice(); render(); }
+        favs = favs.concat(ok.filter((x) => !have.has(x.id))); saveFavs(); dirs = C.joinFolders(dirs, o.dirs); saveDirs();
+        closeDialog(); toast(T('Wczytano ulubione.')); if (view === 'fav') { items = favItems(); render(); }
       } catch (e) { toast(T('Nieprawidłowe dane.')); }
     };
   }
@@ -1214,6 +1236,66 @@
       try { const raw = await api('/json/countries'); const slim = raw.map((x) => ({ cc: (x.iso_3166_1 || '').toUpperCase(), k: x.stationcount })); cachePut('countries', slim); if (!$('#dlg').hidden) fill(slim); }
       catch (e) { if (!list && $('#cl')) $('#cl').innerHTML = `<div class="empty"><p>${T('Brak połączenia z katalogiem stacji. Spróbuj ponownie później.')}</p></div>`; }
     }
+  }
+
+  /* ---------- foldery w Ulubionych ---------- */
+  const DIRN = { religia: T('Religia'), dzieci: T('Dla dzieci'), sport: T('Sport'), discopolo: T('Disco polo'), info: T('Wiadomości i rozmowy'), klasyka: T('Muzyka klasyczna'), jazz: T('Jazz i blues'), hiphop: T('Hip-hop i R&B'), reggae: T('Reggae'), latino: T('Latino'), folk: T('Folk i country'), rock: T('Rock i metal'), dance: T('Dance i elektroniczna'), spokojna: T('Spokojna muzyka'), dawne: T('Dawne przeboje'), pop: T('Pop i przeboje') };
+  let askDir = store.get('askDir', true);
+  const sameName = (a, b) => a.trim().toLocaleLowerCase(LANG) === b.trim().toLocaleLowerCase(LANG);
+  /* Folder pasujący do gatunku stacji: istniejący (także po zmianie nazwy) albo nowy, którego jeszcze nie ma na liście. */
+  function propose(s) { const g = C.genre(s); return g ? dirs.list.find((d) => d.g === g) || dirs.list.find((d) => sameName(d.n, DIRN[g])) || { id: 'g-' + g, n: DIRN[g], g, fresh: true } : null; }
+  function addDir(d) { if (!dirs.list.some((x) => x.id === d.id)) dirs = C.folders({ list: dirs.list.concat({ id: d.id, n: d.n, g: d.g }), of: dirs.of }); }
+  function newDir(name) {
+    const n = name.trim().slice(0, 40); if (!n) return null;
+    const old = dirs.list.find((d) => sameName(d.n, n)); if (old) return old;
+    if (dirs.list.length >= 60) return null;
+    const g = C.GENRES.find((k) => sameName(DIRN[k], n) && !dirs.list.some((d) => d.g === k)), d = { id: g ? 'g-' + g : 'd-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), n, g: g || '' };
+    addDir(d); return d;
+  }
+  function dirsChanged() { saveDirs(); if (view === 'fav') items = favItems(); render(); }
+  function dirChips() {
+    const chip = (id, n, k) => `<button type="button" class="chip dirc${dir === id ? ' on' : ''}" data-dir="${esc(id)}">${id && id !== '-' ? ICO.dir : ''}<span>${esc(n)}</span><i>${num.format(k)}</i></button>`, el = $('#crumbs'), rest = inDir('-').length, was = el.scrollLeft;
+    const edit = `<button type="button" class="chip dirc" data-dirs title="${esc(T('Foldery ulubionych'))}" aria-label="${esc(T('Foldery ulubionych'))}">${dirs.list.length ? ICO.pen : ICO.dir + `<span>${esc(T('Foldery'))}</span>`}</button>`;
+    el.innerHTML = (dirs.list.length ? edit + chip('', T('Wszystkie'), favs.length) + dirs.list.map((d) => chip(d.id, d.n, inDir(d.id).length)).join('') + (rest ? chip('-', T('Bez folderu'), rest) : '') : `<b>${esc(T('Ulubione'))}</b><small>${T('Stacje: {n}', { n: num.format(favs.length) })}</small>${edit}`);
+    el.scrollLeft = was; const on = el.querySelector('.on'); if (dir && on && (on.offsetLeft < el.scrollLeft || on.offsetLeft + on.offsetWidth > el.scrollLeft + el.clientWidth)) el.scrollLeft = on.offsetLeft - 8;
+  }
+  $('#crumbs').addEventListener('click', (e) => {
+    const b = e.target.closest('.dirc'); if (!b) return;
+    if (b.hasAttribute('data-dirs')) { dirsDlg(); return; }
+    openDir(b.dataset.dir); page = 0; items = favItems(); render();
+    const f = byPilot() && $('#crumbs .dirc.on'); if (f) { if (window.PakerPilot) window.PakerPilot.focus(f); else f.focus(); }
+  });
+  function focusIn(el) { if (el && byPilot()) { if (window.PakerPilot) window.PakerPilot.focus(el); else el.focus(); } }
+  /* Wybór folderu dla stacji: propozycja według gatunku jest pierwsza. Zamknięcie okna niczego nie zmienia. */
+  function pickDir(s, added) {
+    const p = propose(s), has = dirs.of[s.id] || '', rest = dirs.list.filter((d) => !p || d.id !== p.id);
+    const row = (d, sug) => `<button type="button" class="ci${has === d.id ? ' on' : ''}${sug ? ' sug' : ''}" data-d="${esc(d.id)}">${ICO.dir}<span>${esc(d.n)}</span>${sug ? `<small>${T('Proponowany')}</small>` : `<small>${num.format(inDir(d.id).length)}</small>`}</button>`;
+    const d = openDialog(added ? T('Dodano do ulubionych.') : T('Przenieś do folderu'), `<p class="mut rgn">${T('Folder dla stacji:')} <b>${esc(s.name)}</b></p><div class="list one">${p ? row(p, true) : ''}${rest.map((x) => row(x)).join('')}<button type="button" class="ci${has || added ? '' : ' on'}" data-d="">${ICO.star}<span>${T('Bez folderu')}</span></button></div>
+      <form class="tools dirn"><div class="row"><input id="dn" maxlength="40" autocomplete="off" placeholder="${esc(T('Nazwa nowego folderu'))}"><button type="submit" class="btn s">${T('Utwórz')}</button></div>${added ? `<label class="row"><input type="checkbox" id="dask" checked> ${T('Pytaj o folder przy dodawaniu stacji')}</label>` : ''}</form>`);
+    const put = (x) => { if (x) { addDir(x); dirs.of[s.id] = x.id; } else delete dirs.of[s.id]; closeDialog(); dirsChanged(); if (x) toast(T('Stacja jest w folderze: {n}', { n: x.n })); };
+    d.querySelector('.list').onclick = (e) => { const b = e.target.closest('[data-d]'); if (!b) return; put(b.dataset.d ? (p && p.id === b.dataset.d ? p : dirs.list.find((x) => x.id === b.dataset.d)) : null); };
+    d.querySelector('form').onsubmit = (e) => { e.preventDefault(); const x = newDir($('#dn').value); if (x) put(x); };
+    const a = $('#dask'); if (a) a.onchange = () => { askDir = a.checked; store.set('askDir', askDir); };
+    focusIn(d.querySelector('.ci'));
+  }
+  /* Wszystkie foldery: nowy, zmiana nazwy, usunięcie (stacje zostają w Ulubionych), ułożenie stacji według gatunku. */
+  function dirsDlg() {
+    const loose = inDir('-').filter((s) => propose(s));
+    const d = openDialog(T('Foldery ulubionych'), `<div class="tools">
+      ${dirs.list.map((x) => `<form class="row dre" data-d="${esc(x.id)}"><input maxlength="40" autocomplete="off" value="${esc(x.n)}" aria-label="${esc(T('Nazwa folderu'))}"><button type="submit" class="btn s off">${T('Zmień nazwę')}</button><button type="button" class="ic" data-del title="${esc(T('Usuń folder (stacje zostaną w ulubionych)'))}">${ICO.bin}</button></form>`).join('')}
+      <form class="row" id="dnew"><input id="dn" maxlength="40" autocomplete="off" placeholder="${esc(T('Nazwa nowego folderu'))}"><button type="submit" class="btn s">${T('Utwórz')}</button></form>
+      <h4>${T('Według gatunku')}</h4>
+      <p class="mut">${loose.length ? T('Program sam utworzy foldery i włoży do nich stacje, które nie mają jeszcze folderu: {n}', { n: num.format(loose.length) }) : T('Każda stacja ze znanym gatunkiem ma już folder.')}</p>
+      ${loose.length ? `<div class="row"><button type="button" class="btn s" id="dauto">${T('Ułóż według gatunku')}</button></div>` : ''}
+      <label class="row"><input type="checkbox" id="dask"${askDir ? ' checked' : ''}> ${T('Pytaj o folder przy dodawaniu stacji')}</label></div>`, 'tl');
+    d.querySelectorAll('.dre').forEach((f) => {
+      const x = dirs.list.find((y) => y.id === f.dataset.d), i = f.querySelector('input');
+      f.onsubmit = (e) => { e.preventDefault(); const n = i.value.trim().slice(0, 40); if (!n || dirs.list.some((y) => y !== x && sameName(y.n, n))) { i.value = x.n; toast(T('Podaj inną nazwę folderu.')); return; } x.n = n; dirsChanged(); toast(T('Nazwa folderu zmieniona.')); };
+      f.querySelector('[data-del]').onclick = () => { dirs = C.folders({ list: dirs.list.filter((y) => y.id !== x.id), of: dirs.of }); dirsChanged(); dirsDlg(); toast(T('Folder usunięty, stacje zostały w ulubionych.')); };
+    });
+    $('#dnew').onsubmit = (e) => { e.preventDefault(); if (!newDir($('#dn').value)) return; dirsChanged(); dirsDlg(); };
+    const au = $('#dauto'); if (au) au.onclick = () => { loose.forEach((s) => { const p = propose(s); addDir(p); if (dirs.list.some((x) => x.id === p.id)) dirs.of[s.id] = p.id; }); closeDialog(); openDir(''); page = 0; if (view !== 'fav') setView('fav'); dirsChanged(); toast(T('Stacje ułożone w folderach.')); };
+    $('#dask').onchange = (e) => { askDir = e.target.checked; store.set('askDir', askDir); };
   }
 
   function setRegion(r) { reg = r ? Object.assign({ cc }, r) : null; store.set('region', reg); tellRegion(); }

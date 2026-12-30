@@ -358,3 +358,25 @@ html.paker-pilot .search:focus-within { outline: 4px solid #f97316; outline-offs
 .logo.cov { cursor: pointer; }
 .cover { padding: 0 18px 18px; text-align: center; }
 .cover img { width: min(320px, 60vh, 100%); border-radius: 12px; }
+
+/* foldery w Ulubionych: pasek przewija się w bok, żeby nie zabierać miejsca stacjom */
+#pager[hidden] { display: none; }
+#crumbs.dirs { overflow-x: auto; scrollbar-width: none; gap: 6px; padding: 2px 0; }
+#crumbs.dirs::-webkit-scrollbar { display: none; }
+.chip.dirc { flex: none; min-height: 32px; padding: 4px 12px; font-size: 13px; gap: 6px; color: var(--tx); }
+.chip.dirc svg { width: 16px; height: 16px; } .chip.dirc i { font-style: normal; color: var(--tx2); }
+.chip.dirc span { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip.dirc.on { background: var(--acc); border-color: var(--acc); color: #110b04; } .chip.dirc.on i { color: inherit; }
+.st .dirb { position: absolute; right: 40px; top: 50%; transform: translateY(-50%); width: 30px; height: 30px; border: 0; background: none; cursor: pointer; display: grid; place-items: center; border-radius: 50%; color: var(--tx2); }
+.st .dirb svg { width: 19px; height: 19px; } .st .dirb.on, .st .dirb:hover { color: var(--acc); }
+#grid.fv .st { padding-right: 76px; } #grid.fv .st .eq { right: 76px; }
+.list.one { grid-template-columns: minmax(0, 1fr); padding: 0 12px 4px; min-height: 0; } .list.one .ci { padding: 10px; } .list.one .ci svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.ci.sug:not(.on) { background: var(--card2); border: 1px solid var(--acc); }
+.dirn { flex: none; padding-top: 10px; } .tools label.row { cursor: pointer; } .dirn label.row { margin-top: 10px; }
+.tools .dre { flex-wrap: nowrap; } .tools .dre .btn { white-space: nowrap; }
+@media (min-width: 900px) and (max-height: 760px), (pointer: coarse) and (min-width: 900px) {
+  .chip.dirc { min-height: 44px; font-size: 16px; padding: 6px 16px; }
+  #grid.fv .st { padding-right: 104px; } #grid.fv .st .eq { right: 104px; }
+  .st .fav { width: 44px; height: 44px; right: 4px; } .st .dirb { width: 44px; height: 44px; right: 52px; } .st .dirb svg, .st .fav svg { width: 24px; height: 24px; }
+}
+.nogap .chip.dirc > * + * { margin-left: 6px; } .nogap .ci > * + * { margin-left: 8px; }
