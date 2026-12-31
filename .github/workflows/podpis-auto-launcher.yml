@@ -1,5 +1,5 @@
-name: Podpis – Launcher do samochodu (wersja próbna)
-# Program z gałęzi auto-proba w Launcher-by-Paker podpisany wspólnym kluczem Paker, który jest zapisany tylko tutaj.
+name: Podpis – Launcher do samochodu
+# Program z folderu samochod w Launcher-by-Paker podpisany wspólnym kluczem Paker, który jest zapisany tylko tutaj.
 # Klucz widzi jedynie krok podpisywania, nie budowanie. Uruchamia go gałąź podpis-auto-launcher-vX.Y.Z, wynik trafia na gałąź podpisane-auto-launcher.
 on:
   push:
@@ -13,7 +13,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-        with: { repository: jkusa87-art/Launcher-by-Paker, ref: 86a40a4a8d4407776fa7b449d48cd89fa55d5670, path: app, persist-credentials: false }
+        with: { repository: jkusa87-art/Launcher-by-Paker, ref: 149959f17939bea1a57210b3693b3469aa617530, path: app, persist-credentials: false }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
@@ -23,8 +23,8 @@ jobs:
         run: |
           set -euo pipefail
           V="${GITHUB_REF_NAME#podpis-auto-launcher-v}"; [ "$V" = "$(node -p "require('./wersja.json').version")" ]
-          (cd android && gradle assembleRelease --no-daemon)
-          mkdir ../out; cp android/app/build/outputs/apk/release/app-release-unsigned.apk ../niepodpisany.apk; git rev-parse HEAD > ../out/commit.txt
+          (cd samochod/android && gradle assembleRelease --no-daemon)
+          mkdir ../out; cp samochod/android/app/build/outputs/apk/release/app-release-unsigned.apk ../niepodpisany.apk; git rev-parse HEAD > ../out/commit.txt
       - name: Podpis
         env:
           KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
