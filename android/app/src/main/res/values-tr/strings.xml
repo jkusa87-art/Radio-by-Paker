@@ -10,5 +10,8 @@
     <string name="cast_on">Çalınan cihaz:</string>
     <string name="song_keep">Şarkıyı kaydet</string>
     <string name="song_drop">Kaydedilenlerden çıkar</string>
+    <string name="pilot_on">Telepilot bekliyor</string>
+    <string name="pilot_text">Radyoyu diğer telefondan açabilirsiniz</string>
+    <string name="pilot_off">Telepilot’u kapat</string>
     <string name="cast_end">Yayını durdur</string>
 </resources>

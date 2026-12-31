@@ -44,6 +44,7 @@ class PlaybackService : MediaLibraryService() {
         private const val DIR = "dir:"
         /** Serduszko „Zapamiętaj utwór” w powiadomieniu i Android Auto. */
         internal const val KEEP = "io.github.jkusa87art.radio.KEEP"
+        private const val PILOT_OFF = "io.github.jkusa87art.radio.PILOT_OFF"
         private val main = android.os.Handler(android.os.Looper.getMainLooper())
         private var onList: ((String) -> Unit)? = null
         /** Okładka granego utworu: {title, url} dla interfejsu programu. */
@@ -220,9 +221,24 @@ class PlaybackService : MediaLibraryService() {
         return stationItem(o)
     }
     private fun playNative(o: JSONObject) {
-        val p = basePlayer ?: return
-        p.setMediaItem(chosen(o, true)); p.prepare(); p.play()
+        begin(o, true)
     }
+    /** Numer ostatniego polecenia: starsze ponowne próby go nie psują. */
+    private var order = 0
+    /** Włącza stację spoza interfejsu programu. Android potrafi na chwilę odmówić głośnika (rozmowa, powiadomienie, program w tle), więc próbujemy jeszcze kilka razy. */
+    private fun begin(o: JSONObject, keepLine: Boolean) {
+        val p = basePlayer ?: return; val n = ++order
+        p.setMediaItem(chosen(o, keepLine)); p.prepare(); p.play()
+        if (!p.playWhenReady) insist(n, 5)
+        // pierwsze połączenie utknęło i nie dało żadnego dźwięku: jeden raz zaczynamy od nowa
+        main.postDelayed({ if (n == order && basePlayer === p && p.playWhenReady && p.playbackState == Player.STATE_BUFFERING && p.totalBufferedDuration == 0L && !reconnecting && p.mediaItemCount > 0) { android.util.Log.i("RadioPaker", "start again"); p.stop(); p.seekToDefaultPosition(); p.prepare() } }, 15_000L)
+    }
+    private fun insist(n: Int, left: Int) { main.postDelayed({
+        val p = basePlayer
+        if (p != null && n == order && !p.playWhenReady && p.mediaItemCount > 0) { android.util.Log.i("RadioPaker", "no audio focus, again"); if (p.playbackState == Player.STATE_IDLE) p.prepare(); p.play(); if (!p.playWhenReady && left > 1) insist(n, left - 1) }
+    }, 800) }
+    /** Zatrzymanie na życzenie: kasuje też zaplanowane ponowne łączenie, bo inaczej radio włączyłoby się samo. */
+    private fun halt() { order++; recovery?.reset(); basePlayer?.stop() }
     /** Następna/poprzednia stacja, gdy interfejs programu nie jest uruchomiony (np. start z Android Auto). */
     private fun stepNative(d: Int) {
         val now = try { JSONObject(stationJson).optString("id") } catch (e: Exception) { "" }
@@ -336,14 +352,15 @@ class PlaybackService : MediaLibraryService() {
     }
     private fun pilot(c: JSONObject): JSONObject? {
         val id = c.optString("id")
+        if (c.optString("a") !in setOf("st", "list")) onMain { arm() }
         when (c.optString("a")) {
             "list" -> {
                 val l = when (c.optString("k")) { "favs" -> stations("favs"); "recent" -> stations("recent"); "popular" -> try { popular() } catch (e: Exception) { return null }; "find" -> if (c.optString("q").isBlank()) emptyList() else try { search(c.optString("q")) } catch (e: Exception) { return null }; else -> return null }
                 return JSONObject().put("first", true).put("list", JSONArray(l.take(100).map { JSONObject().put("id", it.optString("id")).put("name", it.optString("name")).put("logo", it.optString("logo")) }))
             }
-            "play" -> onMain { find(id)?.let { o -> basePlayer?.let { p -> p.setMediaItem(chosen(o)); p.prepare(); p.play() } } }
-            "start" -> onMain { last()?.let { o -> basePlayer?.let { p -> p.setMediaItem(chosen(o, true)); p.prepare(); p.play() } } }
-            "stop" -> onMain { basePlayer?.stop() }
+            "play" -> onMain { find(id)?.let { begin(it, false) } }
+            "start" -> onMain { last()?.let { begin(it, true) } }
+            "stop" -> onMain { halt() }
             "next" -> onMain { session?.player?.seekToNext() }
             "prev" -> onMain { session?.player?.seekToPrevious() }
             "up", "down" -> try { (getSystemService(AUDIO_SERVICE) as android.media.AudioManager).adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, if (c.optString("a") == "up") android.media.AudioManager.ADJUST_RAISE else android.media.AudioManager.ADJUST_LOWER, android.media.AudioManager.FLAG_SHOW_UI) } catch (e: SecurityException) { /* tryb „Nie przeszkadzać” */ }
@@ -360,6 +377,41 @@ class PlaybackService : MediaLibraryService() {
             val s = o.optJSONObject("st")?.optJSONObject(id) ?: o.optJSONObject("all") ?: return; val g = s.optJSONArray("g")
             fx.set(FloatArray(10) { (g?.optDouble(it, 0.0) ?: 0.0).toFloat() }, s.optBoolean("night"), s.optBoolean("level"))
         } catch (e: org.json.JSONException) { /* zostają poprzednie ustawienia */ }
+    }
+
+    /* Po zatrzymaniu radia Android zamyka program działający w tle, a z nim Telepilota (od Androida 15 nie daje mu też głośnika).
+       Dlatego przy włączonym Telepilocie usługa zostaje na pierwszym planie, z powiadomieniem, najdłużej trzy godziny od ostatniego polecenia. */
+    private var tired = false
+    private val rest = Runnable { tired = true; restand() }
+    private fun arm() { tired = false; main.removeCallbacks(rest); main.postDelayed(rest, 3 * 3600_000L) }
+    private fun standing() = Telepilot.wanted(this) && !tired
+    private fun quiet(): Boolean = basePlayer.let { it == null || it.mediaItemCount == 0 || it.playbackState == Player.STATE_IDLE }
+    private fun sounding(): Boolean = basePlayer.let { it != null && it.playWhenReady && (it.playbackState == Player.STATE_READY || it.playbackState == Player.STATE_BUFFERING) }
+    private fun restand() { session?.let { onUpdateNotification(it, sounding()) } }
+    private fun standby(enter: Boolean): Boolean {
+        val flag = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        val off = PendingIntent.getService(this, 3, Intent(this, PlaybackService::class.java).setAction(PILOT_OFF), flag)
+        val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), flag)
+        if (android.os.Build.VERSION.SDK_INT >= 26) (getSystemService(NOTIFICATION_SERVICE) as android.app.NotificationManager).createNotificationChannel(android.app.NotificationChannel("telepilot", "Telepilot", android.app.NotificationManager.IMPORTANCE_LOW))
+        val n = androidx.core.app.NotificationCompat.Builder(this, "telepilot").setSmallIcon(R.drawable.cast).setContentTitle(getString(R.string.pilot_on)).setContentText(getString(R.string.pilot_text))
+            .setOngoing(true).setShowWhen(false).setContentIntent(open).addAction(0, getString(R.string.pilot_off), off).build()
+        return try {
+            if (enter) androidx.core.content.ContextCompat.startForegroundService(this, Intent(this, PlaybackService::class.java))
+            // ten sam numer co powiadomienie odtwarzacza: jedno zastępuje drugie
+            val id = androidx.media3.session.DefaultMediaNotificationProvider.DEFAULT_NOTIFICATION_ID
+            if (android.os.Build.VERSION.SDK_INT >= 29) startForeground(id, n, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK) else startForeground(id, n)
+            true
+        } catch (e: RuntimeException) { android.util.Log.w("RadioPaker", "standby", e); false /* program jest w tle: Android nie pozwolił */ }
+    }
+    override fun onUpdateNotification(session: MediaSession, startInForegroundRequired: Boolean) {
+        if (startInForegroundRequired) arm()
+        if (standing() && quiet() && standby(false)) return
+        try { super.onUpdateNotification(session, startInForegroundRequired || standing() && !quiet()) }
+        catch (e: IllegalStateException) { if (startInForegroundRequired) throw e; super.onUpdateNotification(session, false) }
+    }
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == PILOT_OFF) Telepilot.want(this, false)
+        return super.onStartCommand(intent, flags, startId)
     }
 
     override fun onCreate() {
@@ -380,7 +432,7 @@ class PlaybackService : MediaLibraryService() {
             override fun onPlayWhenReadyChanged(on: Boolean, reason: Int) { if (!on) Recorder.stop() }
             override fun onPlaybackStateChanged(state: Int) { if (state == Player.STATE_IDLE && recovery?.active != true) Recorder.ended() }
         })
-        stopPlayback = { player.stop() }
+        stopPlayback = { halt() }
         tune(); onSound = { tune() }
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -391,6 +443,7 @@ class PlaybackService : MediaLibraryService() {
                 command == Player.COMMAND_SEEK_TO_NEXT || command == Player.COMMAND_SEEK_TO_PREVIOUS ||
                 command == Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM || command == Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM ||
                 super.isCommandAvailable(command)
+            override fun stop() { halt() }
             override fun seekToNext() { val f = onStep; if (f != null) f(1) else stepNative(1) }
             override fun seekToNextMediaItem() { seekToNext() }
             override fun seekToPrevious() { val f = onStep; if (f != null) f(-1) else stepNative(-1) }
@@ -404,6 +457,7 @@ class PlaybackService : MediaLibraryService() {
             } else session?.notifyChildrenChanged(k, stations(k).size.coerceAtLeast(1), null)
         }
         Telepilot.attach(this, ::pilot)
+        Telepilot.onWant = { on -> main.post { if (session != null) { if (on) arm(); if (on && quiet()) standby(true) else restand() } } }
     }
 
     @Volatile private var cellular = false
@@ -433,7 +487,7 @@ class PlaybackService : MediaLibraryService() {
 
     override fun onDestroy() {
         Telepilot.detach()
-        timer.removeCallbacksAndMessages(null); stopPlayback = null; onList = null; SavedSongs.onChange = null; main.removeCallbacks(showHeart); work.shutdown()
+        timer.removeCallbacksAndMessages(null); stopPlayback = null; onList = null; SavedSongs.onChange = null; main.removeCallbacks(showHeart); main.removeCallbacks(rest); order++; work.shutdown()
         try { (getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager).unregisterNetworkCallback(network) } catch (e: Exception) { /* nie było zgłoszone */ }
         recovery?.release(); recovery = null; reserve?.release(); reserve = null; Recorder.ended()
         session?.run { player.release(); release() }
