@@ -46,7 +46,7 @@ class PilotTest {
         val l = JSONObject(ask("list?k=favs").second).getJSONArray("list"); assertEquals("Moja a", l.getJSONObject(0).getString("name")); assertEquals(false, l.getJSONObject(0).has("url"))
         ask("do?a=play&id=b", "POST"); waitFor("gra b") { st().let { it.optBoolean("on") && it.optString("id") == "b" } }
         ask("do?a=next", "POST"); waitFor("następna") { st().let { it.optBoolean("on") && it.optString("id") == "a" } }
-        ask("do?a=stop", "POST"); waitFor("cisza") { st().let { !it.optBoolean("on") && !it.optBoolean("busy") } }; ask("do?a=start", "POST"); waitFor("znowu gra") { st().let { it.optBoolean("on") && it.optString("id") == "a" } }
+        for (i in 1..12) { ask("do?a=stop", "POST"); waitFor("cisza $i") { st().let { !it.optBoolean("on") && !it.optBoolean("busy") } }; ask("do?a=start", "POST"); waitFor("znowu gra $i") { st().let { it.optBoolean("on") && it.optString("id") == "a" } } }
         assertEquals(200, ask("do?a=down", "POST").first); assertEquals(200, ask("do?a=up", "POST").first)
         val old = base; Telepilot.newKey(ctx); assertEquals(404, ask("st", root = old).first); Telepilot.want(ctx, false); waitFor("wyłączony") { try { ask("st"); false } catch (e: java.io.IOException) { true } }
     }
