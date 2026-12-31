@@ -932,7 +932,7 @@
       <div class="side">
         ${K ? `<button type="button" id="ct" class="ic${castTo ? ' on' : ''}" title="${esc(castTo ? T('Odtwarzanie na:') + ' ' + castTo.name : T('Prześlij na urządzenie'))}">${ICO.cast}</button>` : ''}
         <button type="button" id="tl" class="ic${sleepAt ? ' on' : ''}" title="${esc(T('Narzędzia'))}">${ICO.tune}</button>
-        ${playing || nowTitle ? `<button type="button" id="ks" class="ic song${kept(cur, nowTitle) ? ' on' : ''}" title="${esc(keepTip())}">${ICO.heart}</button>` : ''}
+        <button type="button" id="ks" class="ic song${keepOn() ? ' on' : ''}" title="${esc(keepTip())}">${ICO.heart}</button>
         ${nowTitle ? `<button type="button" id="cp" class="ic" title="${esc(T('Kopiuj tytuł'))}">${ICO.copy}</button>` : ''}
         <button type="button" id="pf" class="ic fav${fav ? ' on' : ''}" title="${esc(fav ? T('Usuń z ulubionych') : T('Dodaj do ulubionych'))}">${ICO.star}</button>
         <span class="vol"><button type="button" id="mute" class="ic" title="${esc(T('Głośność'))}">${volume > 0 ? ICO.vol : ICO.mute}</button><input id="vl" type="range" min="0" max="100" value="${Math.round(volume * 100)}" aria-label="${esc(T('Głośność'))}"></span>
@@ -945,7 +945,7 @@
     const big = !TV && p.querySelector('.logo.big'); if (big) { big.setAttribute('role', 'button'); big.tabIndex = 0; big.title = T('Pełny ekran'); big.setAttribute('aria-label', T('Pełny ekran')); big.onclick = fullDlg; big.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); fullDlg(); } }; }
     fullDraw();
     const cv = TV && p.querySelector('.logo.cov'); if (cv) cv.onclick = () => { openDialog(nowTitle, `<div class="cover"><img src="${esc(cover)}" alt="" referrerpolicy="no-referrer"><p class="mut">${T('Okładka: MusicBrainz, Cover Art Archive')}</p></div>`); };
-    const ks = $('#ks'); if (ks) ks.onclick = () => { keepSong(cur, nowTitle); ks.classList.toggle('on', kept(cur, nowTitle)); ks.title = keepTip(); };
+    const ks = $('#ks'); ks.onclick = () => { if (!canKeep()) { songsDlg(); return; } keepSong(cur, nowTitle); ks.classList.toggle('on', keepOn()); ks.title = keepTip(); };
     const cp = $('#cp'); if (cp) cp.onclick = () => copy(nowTitle);
     let lastVol = volume || 0.8;
     $('#vl').oninput = (e) => { setVolume(e.target.value / 100); $('#mute').innerHTML = volume > 0 ? ICO.vol : ICO.mute; };
@@ -1034,7 +1034,10 @@
   loadSongs();
   const songAt = (st, title) => (title ? songs.findIndex((x) => x.title.toLowerCase() === title.toLowerCase()) : songs.findIndex((x) => !x.title && x.id === st.id && Date.now() - x.t < 180000));
   const kept = (st, title) => songAt(st, title) >= 0;
-  const keepTip = () => T(kept(cur, nowTitle) ? 'Usuń z zapamiętanych' : 'Zapamiętaj utwór');
+  /* Serduszko widać zawsze. Gdy radio stoi, nie ma czego zapamiętać, więc otwiera listę zapamiętanych. */
+  const canKeep = () => playing || !!nowTitle;
+  const keepOn = () => canKeep() && kept(cur, nowTitle);
+  const keepTip = () => T(!canKeep() ? 'Zapamiętane utwory' : keepOn() ? 'Usuń z zapamiętanych' : 'Zapamiętaj utwór');
   function keepSong(st, title, t) {
     loadSongs(); const i = songAt(st, title);
     if (i >= 0) { songs.splice(i, 1); toast(T('Usunięto z zapamiętanych.')); }
@@ -1157,8 +1160,8 @@
     const b = (n, i, t, c) => `<button type="button" class="${c || 'ic'}" data-f="${n}" title="${esc(t)}" aria-label="${esc(t)}">${ICO[i]}</button>`;
     box.querySelector('.fbody').innerHTML = `${logo(art ? Object.assign({}, cur, { logo: art }) : cur, 'huge')}<div class="ftx">${state ? `<i class="st8${playing ? ' on' : ''}">${esc(state)}</i>` : ''}<h2>${esc(nowTitle || cur.name)}</h2><p>${esc(nowTitle ? cur.name : sub(cur))}</p>
       <div class="ctl">${b('prev', 'prev', T('Poprzednia stacja'))}${b('pl', on ? 'stop' : 'play', T(on ? 'Zatrzymaj' : 'Odtwórz'), 'main' + (buffering && !playing ? ' wait' : ''))}${b('next', 'next', T('Następna stacja'))}</div>
-      <div class="ctl">${b('fav', 'star', T(fav ? 'Usuń z ulubionych' : 'Dodaj do ulubionych'), 'ic fav' + (fav ? ' on' : ''))}${on || nowTitle ? b('song', 'heart', keepTip(), 'ic song' + (kept(cur, nowTitle) ? ' on' : '')) : ''}${canSound ? b('snd', 'eq', T('Dźwięk')) : ''}</div>${art ? `<small>${T('Okładka: MusicBrainz, Cover Art Archive')}</small>` : ''}</div>`;
-    const does = { prev: () => step(-1), next: () => step(1), pl: toggle, fav: () => toggleFav(cur, true), song: () => { keepSong(cur, nowTitle); renderPlayer(); }, snd: soundDlg };
+      <div class="ctl">${b('fav', 'star', T(fav ? 'Usuń z ulubionych' : 'Dodaj do ulubionych'), 'ic fav' + (fav ? ' on' : ''))}${b('song', 'heart', keepTip(), 'ic song' + (keepOn() ? ' on' : ''))}${canSound ? b('snd', 'eq', T('Dźwięk')) : ''}</div>${art ? `<small>${T('Okładka: MusicBrainz, Cover Art Archive')}</small>` : ''}</div>`;
+    const does = { prev: () => step(-1), next: () => step(1), pl: toggle, fav: () => toggleFav(cur, true), song: () => { if (!canKeep()) { songsDlg(); return; } keepSong(cur, nowTitle); renderPlayer(); }, snd: soundDlg };
     box.querySelectorAll('[data-f]').forEach((x) => { x.onclick = does[x.dataset.f]; }); const x = f && box.querySelector(`[data-f="${f}"]`); if (x) x.focus();
     tints(art || logoUrl(cur), cur.name).then((c) => { if (!box.isConnected) return; box.style.setProperty('--c1', c[0]); box.style.setProperty('--c2', c[1]); });
   }
