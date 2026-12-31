@@ -69,7 +69,9 @@ class SoundFx : BaseAudioProcessor() {
     }
 
     override fun onFlush() {
-        rate = inputAudioFormat.sampleRate; ch = inputAudioFormat.channelCount; if (rate <= 0) return
+        val r = inputAudioFormat.sampleRate; val n = inputAudioFormat.channelCount
+        if (r <= 0 || r == rate && n == ch) return // zmiana tempa w trasie też tu trafia: filtry grają dalej, bez stuknięcia
+        rate = r; ch = n
         fun k(ms: Double) = 1 - exp(-1000.0 / (ms * rate))
         attack = k(8.0); release = k(220.0); glide = k(25.0); slow = k(400.0); env = 0.0; made = null; sum = 0.0; count = 0
     }

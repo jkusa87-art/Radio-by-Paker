@@ -50,4 +50,9 @@ class SoundFxTest {
         val q = tone(1.0, 440.0) { 0.02 }; val l = tone(1.0, 440.0) { 0.95 }; val yq = play(fx(night = true), q); val yl = play(fx(night = true), l)
         assertTrue(db(yq, 0.6, 0.95) - db(q, 0.6, 0.95) > 6); assertTrue(db(yl, 0.6, 0.95) - db(l, 0.6, 0.95) < -4); assertTrue(peak(yl) < 32767)
     }
+    @Test fun zmianaTempaNieStuka() {
+        val x = tone(2.0, 440.0) { 0.5 }; val g = FloatArray(10) { 4f }; val whole = play(fx(g, true, true), x)
+        val f = fx(g, true, true); val half = x.size / 2; val y = play(f, x.copyOf(half)) + f.run { flush(); play(this, x.copyOfRange(half, x.size)) }
+        assertArrayEquals(whole, y)
+    }
 }
