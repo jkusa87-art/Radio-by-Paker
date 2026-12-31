@@ -74,16 +74,20 @@ class PlaybackService : MediaLibraryService() {
         /** Trwa ponowne łączenie: program pokazuje to zamiast błędu. */
         val reconnecting: Boolean get() = recovery?.active == true
         private var recovery: Recovery? = null
+        private var reserve: Reserve? = null
 
+        private class RadioLoad(private val rule: StartRule) : androidx.media3.exoplayer.DefaultLoadControl(androidx.media3.exoplayer.upstream.DefaultAllocator(true, C.DEFAULT_BUFFER_SEGMENT_SIZE), 120_000, 240_000, 12_000, 12_000, C.LENGTH_UNSET, false, 0, false) {
+            override fun shouldStartPlayback(p: androidx.media3.exoplayer.LoadControl.Parameters): Boolean = rule.ready(p.bufferedDurationUs / 1000, p.rebuffering) || super.shouldStartPlayback(p)
+        }
         /** Odtwarzacz odporny na słaby zasięg: gra z zapasu, a strumień w tle łączy się ponownie. */
         internal fun buildPlayer(ctx: android.content.Context, reserveMs: () -> Int): ExoPlayer {
             val http = DefaultHttpDataSource.Factory()
                 .setUserAgent("RadioByPaker/" + (try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName } catch (e: Exception) { "1" }))
                 .setAllowCrossProtocolRedirects(false)
-                .setConnectTimeoutMs(8_000).setReadTimeoutMs(6_000)
+                .setConnectTimeoutMs(8_000).setReadTimeoutMs(8_000)
             return ExoPlayer.Builder(ctx)
-                .setMediaSourceFactory(DefaultMediaSourceFactory(ctx).setDataSourceFactory(LiveDataSource.Factory(http, reserveMs)))
-                .setLoadControl(androidx.media3.exoplayer.DefaultLoadControl.Builder().setBufferDurationsMs(120_000, 240_000, 2_500, 6_000).build())
+                .setMediaSourceFactory(DefaultMediaSourceFactory(ctx).setDataSourceFactory(LiveDataSource.Factory(http)))
+                .setLoadControl(RadioLoad(StartRule({ reserveMs() > 0 })))
                 .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true)
                 .setHandleAudioBecomingNoisy(true)
                 .setWakeMode(C.WAKE_MODE_NETWORK)
@@ -219,9 +223,8 @@ class PlaybackService : MediaLibraryService() {
         val p = basePlayer ?: return; val n = ++order
         p.setMediaItem(chosen(o, keepLine)); p.prepare(); p.play()
         if (!p.playWhenReady) insist(n, 5)
-        // pierwsze połączenie utknęło: jeden raz zaczynamy od nowa
-        main.postDelayed({ if (n == order && basePlayer === p && p.playWhenReady && p.playbackState == Player.STATE_BUFFERING && !reconnecting && p.mediaItemCount > 0) { android.util.Log.i("RadioPaker", "start again"); p.stop(); p.seekToDefaultPosition(); p.prepare() } },
-            15_000L + getSharedPreferences("radio", 0).getInt("reserve", 0) * 3L / 2)
+        // pierwsze połączenie utknęło i nie dało żadnego dźwięku: jeden raz zaczynamy od nowa
+        main.postDelayed({ if (n == order && basePlayer === p && p.playWhenReady && p.playbackState == Player.STATE_BUFFERING && p.totalBufferedDuration == 0L && !reconnecting && p.mediaItemCount > 0) { android.util.Log.i("RadioPaker", "start again"); p.stop(); p.seekToDefaultPosition(); p.prepare() } }, 15_000L)
     }
     private fun insist(n: Int, left: Int) { main.postDelayed({
         val p = basePlayer
@@ -397,7 +400,10 @@ class PlaybackService : MediaLibraryService() {
         super.onCreate()
         val player = buildPlayer(this) { getSharedPreferences("radio", 0).getInt("reserve", 0) }
         basePlayer = player
-        recovery = Recovery(player, { getSharedPreferences("radio", 0).getInt("reserve", 0) }) { online() }.also { player.addListener(it) }
+        recovery = Recovery(player) { online() }.also { player.addListener(it) }
+        val big = { getSharedPreferences("radio", 0).getInt("reserve", 0) > 0 }
+        // w domu tempo zostaje bez zmian: zapas rośnie tylko na karcie SIM, po niedawnym zacięciu albo gdy ktoś go włączył
+        reserve = Reserve(player, { if (big()) 60_000L else 30_000L }) { big() || cellular || Link.troubleAt.let { it > 0 && Link.now() - it < 30 * 60_000L } }
         try { (getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager).registerDefaultNetworkCallback(network) } catch (e: Exception) { /* bez powiadomień o sieci */ }
         player.addListener(SongTitles(player, { try { JSONObject(stationJson).optString("cc") } catch (e: Exception) { "" } }, ::findCover) { try { val o = JSONObject(stationJson); LogoProvider.uri(this, o.optString("name"), o.optString("logo")) } catch (e: Exception) { null } })
         player.addListener(object : Player.Listener { override fun onMediaMetadataChanged(md: MediaMetadata) = refreshHeart() })
@@ -439,12 +445,17 @@ class PlaybackService : MediaLibraryService() {
         Telepilot.onWant = { on -> main.post { if (session != null) { if (on) arm(); if (on && quiet()) standby(true) else restand() } } }
     }
 
+    @Volatile private var cellular = false
     /** Zasięg wrócił: łączymy się od razu, nie czekając na kolejną próbę. */
     private val network = object : android.net.ConnectivityManager.NetworkCallback() {
         private var valid = false
+        private var last: android.net.Network? = null
+        /** Inna sieć (np. z Wi-Fi na kartę SIM): stare połączenia na niej nie zadziałają. */
+        override fun onAvailable(n: android.net.Network) { if (last != null && last != n) Link.changed.incrementAndGet(); last = n }
         override fun onLost(n: android.net.Network) { valid = false }
         override fun onCapabilitiesChanged(n: android.net.Network, c: android.net.NetworkCapabilities) {
             val v = c.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED); val back = v && !valid; valid = v
+            cellular = c.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR)
             if (back) timer.post { recovery?.networkBack(); if (popularFailed) onList?.invoke("popular") }
         }
     }
@@ -463,7 +474,7 @@ class PlaybackService : MediaLibraryService() {
         Telepilot.detach()
         timer.removeCallbacksAndMessages(null); stopPlayback = null; onList = null; SavedSongs.onChange = null; main.removeCallbacks(showHeart); main.removeCallbacks(rest); order++; work.shutdown()
         try { (getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager).unregisterNetworkCallback(network) } catch (e: Exception) { /* nie było zgłoszone */ }
-        recovery?.release(); recovery = null; Recorder.ended()
+        recovery?.release(); recovery = null; reserve?.release(); reserve = null; Recorder.ended()
         session?.run { player.release(); release() }
         basePlayer = null; audioSession = 0
         session = null

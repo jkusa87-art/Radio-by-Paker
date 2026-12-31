@@ -9,13 +9,10 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.ByteArrayOutputStream
-import java.io.IOException
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
@@ -33,6 +30,10 @@ class WeakSignalTest {
         @Volatile var up = true
         @Volatile var frozen = false
         val opened = AtomicInteger()
+        private val born = SystemClock.elapsedRealtime()
+        @Volatile private var muted = 0
+        /** Dotychczasowe połączenia milkną bez błędu, jak po zmianie nadajnika. */
+        fun mute() { muted = opened.get() }
         private val server = ServerSocket(port, 50, InetAddress.getByName("127.0.0.1"))
         val port = server.localPort
         private val clients = CopyOnWriteArrayList<Socket>()
@@ -43,10 +44,10 @@ class WeakSignalTest {
             val r = s.getInputStream().bufferedReader(); while (true) { val l = r.readLine() ?: return; if (l.isEmpty()) break }
             opened.incrementAndGet(); val o = s.getOutputStream(); val meta = 4000
             o.write("HTTP/1.0 200 OK\r\nContent-Type: audio/mpeg\r\nicy-name: Test\r\nicy-br: 64\r\nicy-metaint: $meta\r\n\r\n".toByteArray())
-            val t0 = SystemClock.elapsedRealtime(); var at = 0; val title = "StreamTitle='Paker - Test';".toByteArray().copyOf(32)
+            val me = opened.get(); var at = ((SystemClock.elapsedRealtime() - born) * 8).toInt() / meta * meta; val title = "StreamTitle='Paker - Test';".toByteArray().copyOf(32)
             while (up) {
-                while (frozen) Thread.sleep(50)
-                if (at > 4 * 8000 + (SystemClock.elapsedRealtime() - t0) * 8) { Thread.sleep(30); continue }
+                while (frozen || me <= muted) Thread.sleep(50)
+                if (at > 4 * 8000 + (SystemClock.elapsedRealtime() - born) * 8) { Thread.sleep(30); continue }
                 val b = ByteArray(meta) { sound[(at + it) % sound.size] }; o.write(b); at += meta; o.write(2); o.write(title); o.flush()
             }
         }
@@ -61,7 +62,7 @@ class WeakSignalTest {
 
     private fun run(port: Int, reserve: Int, online: () -> Boolean, body: (ExoPlayer, Watch, Recovery) -> Unit) {
         val w = Watch(); lateinit var r: Recovery
-        val p = main { PlaybackService.buildPlayer(inst.targetContext) { reserve }.also { r = Recovery(it, { reserve }, online = online); it.addListener(r); it.addListener(w); it.volume = 0f; it.setMediaItem(MediaItem.fromUri("http://127.0.0.1:$port/radio")); it.prepare(); it.play() } }
+        val p = main { PlaybackService.buildPlayer(inst.targetContext) { reserve }.also { r = Recovery(it, online = online); it.addListener(r); it.addListener(w); it.volume = 0f; it.setMediaItem(MediaItem.fromUri("http://127.0.0.1:$port/radio")); it.prepare(); it.play() } }
         try { body(p, w, r) } finally { main { r.release(); p.release() } }
     }
 
@@ -112,8 +113,24 @@ class WeakSignalTest {
         val hold = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")); val port = hold.localPort; hold.close()
         run(port, 0, { true }) { p, w, r -> waitFor(60_000, "poddaje się") { p.playbackState == Player.STATE_IDLE && w.errors.isNotEmpty() && !r.active } }
     }
-    @Test fun reserveIsBigger() {
-        val s = Station(sound()); run(s.port, 10_000, { true }) { p, _, _ -> waitFor(30_000, "start") { p.isPlaying }; val b = main { p.totalBufferedDuration }; assertTrue("zapas $b ms", b > 8500) }; s.close()
+    @Test fun reserveIsBigger() { // stacja daje od razu 4 s; większy zapas czeka najwyżej ok. 8 s
+        val s = Station(sound()); run(s.port, 10_000, { true }) { p, _, _ -> val t = SystemClock.elapsedRealtime(); waitFor(20_000, "start") { p.isPlaying }; val b = main { p.totalBufferedDuration }; assertTrue("zapas $b ms", b > 8500); assertTrue(SystemClock.elapsedRealtime() - t < 14_000) }; s.close()
+    }
+    @Test fun reserveGrowsWhilePlaying() { // w trasie gra odrobinę wolniej, aż zbierze się zapas, potem w zwykłym tempie
+        val s = Station(sound()); run(s.port, 0, { true }) { p, w, _ ->
+            waitFor(15_000, "start") { p.isPlaying }; val far = java.util.concurrent.atomic.AtomicLong(60_000); val r = main { Reserve(p, { far.get() }) { true } }
+            try {
+                waitFor(5_000, "wolniej") { p.playbackParameters.speed == Reserve.SPEED }; Thread.sleep(3_000); val a = main { p.totalBufferedDuration }; Thread.sleep(25_000); val b = main { p.totalBufferedDuration }
+                assertTrue("zapas $a -> $b ms", b > a + 150); far.set(1_000); waitFor(5_000, "zwykłe tempo") { p.playbackParameters.speed == 1f && p.isPlaying }; assertEquals(emptyList<String>(), w.errors.toList())
+            } finally { main { r.release() } }
+        }; s.close()
+    }
+    @Test fun changedNetworkDoesNotStopMusic() { // zmiana nadajnika: stare połączenie milknie, nowe działa – ani chwili ciszy
+        val s = Station(sound()); run(s.port, 0, { true }) { p, _, _ ->
+            waitFor(15_000, "start") { p.isPlaying && p.currentPosition > 1000 }; val quiet = AtomicInteger(); main { p.addListener(object : Player.Listener { override fun onIsPlayingChanged(on: Boolean) { if (!on) quiet.incrementAndGet() } }) }
+            repeat(3) { s.mute(); Thread.sleep(8_000) }
+            assertEquals("cisza", 0, quiet.get()); assertTrue("połączenia ${s.opened.get()}", s.opened.get() >= 4)
+        }; s.close()
     }
     @Test fun stopEndsReconnecting() {
         val s = Station(sound()); run(s.port, 0, { true }) { p, _, r ->
@@ -121,21 +138,4 @@ class WeakSignalTest {
             assertEquals(n, s.opened.get()); assertTrue(!r.active)
         }; s.close()
     }
-
-    /** Tytuły nie mieszają się z dźwiękiem niezależnie od miejsca zerwania. */
-    @Test fun titlesStayAligned() {
-        val meta = 50; val title = "StreamTitle='x';".toByteArray() // 16 bajtów
-        fun stream(): ByteArray { val o = ByteArrayOutputStream(); repeat(40) { o.write(ByteArray(meta) { 7 }); if (it % 3 == 0) { o.write(1); o.write(title) } else o.write(0) }; return o.toByteArray() }
-        for (cut in 1..260) {
-            var opens = 0
-            class C(val end: Int) : LiveReader.Conn { val d = stream(); var at = 0; override val metaInt = meta; override val icy = true; override fun close() {}
-                override fun read(b: ByteArray, off: Int, len: Int): Int { if (at >= end) throw IOException("cut"); val n = minOf(len, 13, end - at); System.arraycopy(d, at, b, off, n); at += n; return n } }
-            var t = 0L; val r = LiveReader({ opens++; if (opens % 2 == 1) throw IOException("brak zasięgu"); C(d(opens, cut)) }, { t += it }, { t }); r.start(C(cut))
-            val out = ByteArrayOutputStream(); val b = ByteArray(64); while (out.size() < 1500) { val n = r.read(b, 0, 64); out.write(b, 0, n) }
-            val a = out.toByteArray(); var i = 0; val audio = ByteArrayOutputStream()
-            while (i + meta < a.size) { audio.write(a, i, meta); i += meta; i += 1 + a[i] * 16 }
-            assertArrayEquals("zerwanie po $cut", ByteArray(audio.size()) { 7 }, audio.toByteArray())
-        }
-    }
-    private fun d(opens: Int, cut: Int) = if (opens == 2) cut + 97 else 100_000
 }
