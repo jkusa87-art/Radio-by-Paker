@@ -18,7 +18,7 @@ const raw = Array.from({ length: 6 }, (_, i) => ({ stationuuid: 's' + i, name: '
   const songs = () => p.evaluate(() => JSON.parse(localStorage.getItem('paker-radio-songs') || '[]')), title = (t) => p.evaluate((x) => window.Radio.onTitle(x), t), shot = async (n) => { if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/${n}.png` }); }, tip = () => p.locator('#ks').getAttribute('title');
   await p.locator('#grid .st').first().click(); await p.locator('#ks').waitFor();
   // radio zatrzymane: serduszko zostaje i otwiera listę, niczego nie zapisując
-  const quiet = () => p.waitForFunction(() => document.querySelector('#ks').title === 'Zapamiętane utwory'), sings = () => p.waitForFunction(() => document.querySelector('#ks').title === 'Zapamiętaj utwór');
+  const quiet = () => p.locator('#ks[title="Zapamiętane utwory"]').waitFor(), sings = () => p.locator('#ks[title="Zapamiętaj utwór"]').waitFor();
   await sings(); await p.locator('#pl').click(); await quiet(); await shot('zatrzymane'); await p.locator('#ks').click(); await p.locator('.songs').waitFor(); assert.strictEqual((await songs()).length, 0); await p.keyboard.press('Escape');
   await p.locator('#player .logo.big').click(); await p.locator('.full [data-f="song"]').click(); await p.locator('.songs').waitFor(); assert.strictEqual((await songs()).length, 0); await p.keyboard.press('Escape'); await p.locator('#pl').click(); await sings();
   // stacja bez tytułu: nazwa stacji i godzina, drugi klik cofa
@@ -48,7 +48,7 @@ const raw = Array.from({ length: 6 }, (_, i) => ({ stationuuid: 's' + i, name: '
       window.__songs = '[]'; window.PakerAndroid = new Proxy({ songs: () => window.__songs, saveSongs: (j) => { window.__songs = j; }, version: () => '1.0.0', current: () => '{}', carPlayed: () => '[]', recState: () => '{}', castState: () => '{}', canVoice: () => false, play: () => setTimeout(() => window.Radio.onPlayer('playing'), 10) }, { get: (t, k) => (k in t ? t[k] : () => '') });
     });
     await q.goto(url); await q.locator('#grid .st').nth(2).waitFor(); await q.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => d.close()));
-    await q.locator('#grid .st').first().click(); await q.waitForFunction(() => document.querySelector('#ks').title === 'Zapamiętaj utwór'); await q.evaluate(() => window.Radio.onTitle('A1 - B1')); await q.locator('#ks').click();
+    await q.locator('#grid .st').first().click(); await q.locator('#ks[title="Zapamiętaj utwór"]').waitFor(); await q.evaluate(() => window.Radio.onTitle('A1 - B1')); await q.locator('#ks').click();
     assert.strictEqual(await q.evaluate(() => JSON.parse(window.__songs)[0].title), 'A1 - B1');
     await q.evaluate(() => { window.__songs = '[]'; window.Radio.onSongs(); }); assert.strictEqual(await q.locator('#ks').getAttribute('title'), 'Zapamiętaj utwór');
     await q.evaluate(() => { window.__songs = JSON.stringify([{ t: 2, id: 'z', n: 'Z auta', title: 'C1 - D1' }]); }); await q.locator('#ks').click(); assert.deepStrictEqual(await q.evaluate(() => JSON.parse(window.__songs).map((x) => x.title)), ['A1 - B1', 'C1 - D1']);
