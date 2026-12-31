@@ -429,3 +429,20 @@ html.big2 #player .logo.big { width: 84px; height: 84px; } html.big3 #player .lo
 
 /* Telepilot */
 .pilot .pq{display:flex;gap:14px;align-items:center;flex-wrap:wrap}.pilot .pq>div{flex:1 1 200px;min-width:0}.pilot canvas{width:200px;height:200px;border-radius:10px;image-rendering:pixelated;flex:none}.pilot p{margin:4px 0}
+
+/* ---------- okno „Dźwięk” ---------- */
+#dlg .box.snd { width: min(540px, 100%); max-height: 100%; }
+.eqz { display: flex; justify-content: space-between; gap: 4px; padding: 4px 0 10px; } .eqz label { display: flex; flex-direction: column; align-items: center; font-size: 11px; color: var(--tx2); flex: 1; min-width: 0; }
+.tools .eqz input { -webkit-appearance: slider-vertical; writing-mode: vertical-lr; direction: rtl; flex: none; width: 22px; min-width: 0; height: 128px; padding: 0; margin: 0 0 6px; border: 0; background: none; accent-color: var(--acc); }
+.tools .chk.big { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; color: var(--tx); padding: 6px 0; cursor: pointer; } .tools .chk.big input { margin-top: 2px; width: 18px; height: 18px; accent-color: var(--acc); } .chk.big span { min-width: 0; overflow-wrap: anywhere; } .chk.big small { display: block; font-size: 12px; color: var(--tx2); margin-top: 2px; }
+/* ---------- pełny ekran: zawsze jasny napis na kolorach okładki ---------- */
+.logo.big[role] { cursor: pointer; } .logo.big[role]:focus-visible { outline: 3px solid var(--acc); outline-offset: 2px; }
+#dlg .box.full { --tx: #fff; --tx2: rgba(255,255,255,.8); --card2: rgba(255,255,255,.18); position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: auto; height: auto; max-height: none; border: 0; border-radius: 0; color: #fff; background: #1a2340; background: linear-gradient(135deg, var(--c1, #243250), var(--c2, #10182b)); }
+.full .dh { flex: none; } .full .dh b { visibility: hidden; } .full .dh .ic { width: 44px; height: 44px; color: #fff; }
+.fbody { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 0 32px 40px; }
+.logo.huge { width: 40vw; height: 40vw; max-width: 58vh; max-height: 58vh; border-radius: 18px; box-shadow: 0 18px 50px rgba(0,0,0,.45); flex: none; } .logo.huge img { padding: 0; } .logo.huge .ph { font-size: 72px; }
+.ftx { flex: 0 1 480px; min-width: 0; margin-left: 48px; text-align: center; } .ftx .st8 { display: inline-block; margin: 0 0 12px; } .ftx h2 { margin: 0 0 8px; font-size: 32px; line-height: 1.2; max-height: 3.6em; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; } .ftx p { margin: 0; font-size: 17px; color: var(--tx2); overflow: hidden; text-overflow: ellipsis; } .ftx small { display: block; margin-top: 16px; font-size: 11px; color: var(--tx2); }
+.ftx .ctl { justify-content: center; margin-top: 24px; gap: 14px; } .ftx .ctl + .ctl { margin-top: 14px; } .ftx .ic { width: 52px; height: 52px; color: #fff; } .ftx .ic svg { width: 28px; height: 28px; } .ftx .ctl .main { width: 76px; height: 76px; } .ftx .ctl .main svg { width: 34px; height: 34px; } .ftx .ic.fav svg, .ftx .ic.song svg { fill: none; stroke: #fff; stroke-width: 1.8; } .ftx .ic.fav.on svg, .ftx .ic.song.on svg { fill: #fff; }
+.full button:focus-visible { outline-color: #fff; }
+@media (orientation: portrait) { .fbody { flex-direction: column; padding: 0 20px 20px; } .logo.huge { width: 72vw; height: 72vw; max-width: 42vh; max-height: 42vh; } .ftx { flex: none; width: 100%; margin: 24px 0 0; } .ftx h2 { font-size: 24px; } }
+@media (max-height: 480px) and (orientation: landscape) { .full .dh { position: absolute; top: 0; right: 0; z-index: 1; padding: 4px; } .fbody { padding: 8px 56px 8px 24px; } .logo.huge { max-width: 72vh; max-height: 72vh; } .ftx { margin-left: 28px; } .ftx h2 { font-size: 20px; max-height: 2.4em; -webkit-line-clamp: 2; } .ftx p { font-size: 14px; } .ftx .st8 { margin-bottom: 6px; } .ftx .ctl { margin-top: 10px; } .ftx .ctl + .ctl { margin-top: 6px; } .ftx .ic { width: 44px; height: 44px; } .ftx .ctl .main { width: 56px; height: 56px; } .ftx small { margin-top: 6px; } .tools .eqz input { height: 90px; } }

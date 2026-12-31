@@ -203,20 +203,34 @@
   }
 
   /* ====================== odtwarzacz ====================== */
-  const audio = android ? null : new Audio();
+  let audio = android ? null : new Audio(), ghost = null, ghostT = 0; // „ghost” to poprzednia stacja, która gra, dopóki nowa się nie połączy
   let hls = null, titleTimer = null, retried = false, weak = false, heard = false, tries = 0, sinceLost = 0, againT = 0, stallT = 0, playSeq = 0, titleSeq = 0, active = false;
   let allowHttp = C.httpEnabled(desktop || !!TV, android, store.get('allowHttpStreams', undefined));
   if (A && A.setHttpAllowed) A.setHttpAllowed(allowHttp);
-  if (audio) {
-    audio.preload = 'none';
-    if (desktop) audio.crossOrigin = 'anonymous';
-    audio.volume = volume;
-    audio.addEventListener('playing', () => { okNow(); renderPlayer(); });
-    audio.addEventListener('waiting', () => { if (heard) { playing = false; weak = true; } buffering = true; renderPlayer(); clearTimeout(stallT); stallT = setTimeout(() => { if (active && heard && buffering) reconnect(); }, 15000); });
-    audio.addEventListener('ended', () => { if (active && heard) reconnect(); });
-    audio.addEventListener('pause', () => { if (!audio.ended) { playing = false; buffering = false; renderPlayer(); } });
-    audio.addEventListener('error', () => onError());
+  function wire(el) {
+    const on = (n, f) => el.addEventListener(n, () => { if (el === audio) f(); }); // cichnąca stacja nie steruje programem
+    el.preload = 'none';
+    if (desktop) el.crossOrigin = 'anonymous';
+    el.volume = volume;
+    on('playing', () => { okNow(); if (ghost) { fadeGhost(); applySound(); } renderPlayer(); });
+    on('waiting', () => { if (heard) { playing = false; weak = true; } buffering = true; renderPlayer(); clearTimeout(stallT); stallT = setTimeout(() => { if (active && heard && buffering) reconnect(); }, 15000); });
+    on('ended', () => { if (active && heard) reconnect(); });
+    on('pause', () => { if (!audio.ended) { playing = false; buffering = false; renderPlayer(); } });
+    on('error', () => onError());
+    return el;
   }
+  if (audio) wire(audio);
+  /* Płynna zmiana stacji (komputer): stara gra dalej, aż nowa się połączy, a potem szybko cichnie. */
+  let smooth = store.get('smooth', true);
+  function handOver() {
+    dropGhost(); if (!desktop || !smooth || !audio || !playing || hls || castTo || tsCan() || !audio.src) return;
+    ghost = audio; audio = wire(new Audio()); ghostT = setTimeout(fadeGhost, 10000);
+  }
+  function fadeGhost() {
+    clearTimeout(ghostT); const g = ghost; if (!g) return; const from = g.volume; let n = 0;
+    ghostT = setInterval(() => { if (g !== ghost) return; if (++n >= 12) dropGhost(); else g.volume = from * (1 - n / 12); }, 50);
+  }
+  function dropGhost() { clearTimeout(ghostT); clearInterval(ghostT); const g = ghost; ghost = null; if (!g) return; g.pause(); g.removeAttribute('src'); try { g.load(); } catch (e) { /* ignoruj */ } if (chain) chain.drop(g); }
   /* Słaby zasięg: stacja, która już grała, wraca sama. Na Androidzie robi to usługa odtwarzania, tu komputer i przeglądarka. */
   let lostT = 0;
   /* Android: usługa łączy się sama; po pół minuty ciszy sprawdzamy jeszcze, czy stacja nie zmieniła adresu. */
@@ -249,7 +263,7 @@
   async function play(s) {
     const seq = ++playSeq; active = true; tsSeq++;
     stopTitle(); if (desktop && D.tsStop) D.tsStop();
-    if (!android) stopAudio(); // Android: usługa sama podmienia stację, bez przerwy na „stop” (z kierownicy bywa w tle)
+    if (!android) { handOver(); stopAudio(); } // Android: usługa sama podmienia stację, bez przerwy na „stop” (z kierownicy bywa w tle)
     cur = Object.assign({}, s); store.set('current', cur);
     calm(); nowTitle = ''; playing = false; buffering = true; retried = false;
     recent = [cur].concat(recent.filter((x) => x.id !== cur.id)).slice(0, 12); store.set('recent', recent);
@@ -326,7 +340,7 @@
     if (desktop && D.streamStop) D.streamStop();
     tsSeq++; tsPaused = 0; tsBehind = 0; if (desktop && D.tsStop) D.tsStop();
     if (castTo) K.stop(castTo.host);
-    if (android) A.stop(); else stopAudio();
+    dropGhost(); if (android) A.stop(); else stopAudio();
     playing = false; buffering = false; nowTitle = ''; stopTitle(); renderPlayer(); markPlaying();
   }
   function toggle() {
@@ -490,17 +504,18 @@
   }
 
   /* ====================== ulubione ====================== */
-  function toggleFav(s) {
+  function toggleFav(s, quiet) { // quiet: bez pytania o folder
     const i = favs.findIndex((x) => x.id === s.id);
     if (i >= 0) { favs.splice(i, 1); if (dirs.of[s.id]) { delete dirs.of[s.id]; saveDirs(); } } else favs.push(Object.assign({}, s, { gone: false }));
     saveFavs();
     if (view === 'fav') items = favItems();
     render(); renderPlayer();
-    if (i < 0 && askDir) pickDir(s, true);
+    if (i < 0 && askDir && !quiet) pickDir(s, true);
   }
 
   /* ====================== wygląd ====================== */
   const ICO = {
+    eq: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h2v8H5zM5 17h2v4H5zM3 12h6v4H3zM11 3h2v3h-2zM11 12h2v9h-2zM9 7h6v4H9zM17 3h2v10h-2zM17 19h2v2h-2zM15 14h6v4h-6z"/></svg>',
     star: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2l2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17.1l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>',
     play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg>',
     stop: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg>',
@@ -927,7 +942,9 @@
     $('#prev').onclick = () => step(-1);
     $('#next').onclick = () => step(1);
     $('#pf').onclick = () => toggleFav(cur);
-    const cv = p.querySelector('.logo.cov'); if (cv) cv.onclick = () => { openDialog(nowTitle, `<div class="cover"><img src="${esc(cover)}" alt="" referrerpolicy="no-referrer"><p class="mut">${T('Okładka: MusicBrainz, Cover Art Archive')}</p></div>`); };
+    const big = !TV && p.querySelector('.logo.big'); if (big) { big.setAttribute('role', 'button'); big.tabIndex = 0; big.title = T('Pełny ekran'); big.setAttribute('aria-label', T('Pełny ekran')); big.onclick = fullDlg; big.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); fullDlg(); } }; }
+    fullDraw();
+    const cv = TV && p.querySelector('.logo.cov'); if (cv) cv.onclick = () => { openDialog(nowTitle, `<div class="cover"><img src="${esc(cover)}" alt="" referrerpolicy="no-referrer"><p class="mut">${T('Okładka: MusicBrainz, Cover Art Archive')}</p></div>`); };
     const ks = $('#ks'); if (ks) ks.onclick = () => { keepSong(cur, nowTitle); ks.classList.toggle('on', kept(cur, nowTitle)); ks.title = keepTip(); };
     const cp = $('#cp'); if (cp) cp.onclick = () => copy(nowTitle);
     let lastVol = volume || 0.8;
@@ -1069,36 +1086,88 @@
 
 
   /* ---------- dźwięk: korektor i wyrównanie głośności; nagrywanie (komputer i Android) ---------- */
-  const EQ = { flat: [0, 0, 0], bass: [8, 1, -1], voice: [-3, 5, 2], bright: [-2, 0, 8] }; // dB: niskie, średnie, wysokie
-  let snd = store.get('snd', { eq: 'flat', norm: false });
-  let actx = null, gLow, gMid, gHigh, gComp;
+  const S = window.PakerSound, FLAT = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], canSound = !!S && (desktop || (android && !!A.sounds));
+  const PRE = [[T('Płaski'), FLAT], [T('Więcej basu'), [6, 5, 4, 2, 0, 0, 0, 0, 0, 0]], [T('Wokal'), [-2, -2, -1, 1, 3, 4, 3, 1, 0, -1]], [T('Więcej góry'), [0, 0, 0, 0, 0, 1, 2, 4, 5, 6]],
+    [T('Impreza'), [5, 5, 3, 0, -1, -1, 1, 3, 4, 4]], [T('Akustycznie'), [2, 3, 2, 1, 1, 0, 1, 2, 2, 1]], [T('Mniej basu'), [-8, -6, -4, -2, 0, 0, 0, 0, 0, 0]], [T('Mowa'), [-8, -6, -3, 0, 2, 4, 4, 2, 0, -3]]];
+  // ustawienia ze starszych wersji: cztery nazwy zamiast suwaków
+  let snd = store.get('sound', null), sndSt = store.get('soundSt', {});
+  if (!snd) { const o = store.get('snd', {}); snd = { g: { bass: PRE[1][1], voice: PRE[2][1], bright: PRE[3][1] }[o.eq] || FLAT, night: false, level: !!o.norm }; }
+  const own = () => !!cur && !!sndSt[cur.id], sndNow = () => (own() ? sndSt[cur.id] : snd);
+  function setSnd(x) {
+    const v = Object.assign({}, sndNow(), x);
+    if (own()) { sndSt[cur.id] = v; store.set('soundSt', sndSt); } else { snd = v; store.set('sound', snd); }
+    applySound();
+  }
+  var chain = null; // var: używa go też odtwarzacz wyżej
   function applySound() {
-    if (android && A.sound) { A.sound(snd.eq, !!snd.norm); return; }
-    if (!desktop || !audio) return;
-    if (!actx) {
-      if (snd.eq === 'flat' && !snd.norm) return;
-      try {
-        const AC = window.AudioContext || window.webkitAudioContext; actx = new AC();
-        const src = actx.createMediaElementSource(audio);
-        gLow = actx.createBiquadFilter(); gLow.type = 'lowshelf'; gLow.frequency.value = 150;
-        gMid = actx.createBiquadFilter(); gMid.type = 'peaking'; gMid.frequency.value = 1500; gMid.Q.value = 0.8;
-        gHigh = actx.createBiquadFilter(); gHigh.type = 'highshelf'; gHigh.frequency.value = 5000;
-        gComp = actx.createDynamicsCompressor();
-        src.connect(gLow); gLow.connect(gMid); gMid.connect(gHigh); gHigh.connect(gComp); gComp.connect(actx.destination);
-      } catch (e) { actx = null; return; }
-    }
-    const g = EQ[snd.eq] || EQ.flat;
-    gLow.gain.value = g[0]; gMid.gain.value = g[1]; gHigh.gain.value = g[2];
-    // „normalizacja”: kompresor wyrównuje cichsze i głośniejsze fragmenty; bez niej ustawiony jak przezroczysty
-    gComp.threshold.value = snd.norm ? -30 : 0; gComp.ratio.value = snd.norm ? 6 : 1; gComp.knee.value = snd.norm ? 20 : 0;
-    if (actx.state === 'suspended') actx.resume();
+    if (!canSound) return;
+    if (android) { A.sounds(JSON.stringify({ all: snd, st: sndSt })); return; }
+    const v = sndNow();
+    if (!chain) { if (!v.night && !v.level && v.g.every((x) => !x)) return; try { chain = new S.Chain(); } catch (e) { chain = null; return; } if (ghost) chain.add(ghost); }
+    chain.add(audio); if (!ghost || playing) { chain.set(v); chain.lev.fresh(); } // przy zmianie stacji poczeka, aż nowa zagra
+    if (chain.ctx.state === 'suspended') chain.ctx.resume();
+  }
+  if (android) applySound(); // usługa zna ustawienia, zanim ktoś włączy radio w samochodzie
+  function soundDlg() {
+    const v = sndNow(), old = $('.sbody'), at = old ? old.scrollTop : 0, ck = (id, on, n, h) => `<label class="chk big"><input type="checkbox" id="${id}"${on ? ' checked' : ''}><span>${esc(n)}${h ? `<small>${esc(h)}</small>` : ''}</span></label>`;
+    const d = openDialog(T('Dźwięk'), `<div class="tools sbody">
+      ${cur ? ck('s-own', own(), T('Osobno dla stacji') + ': ' + cur.name, T('Ta stacja zapamięta swoje ustawienia, inne zostaną bez zmian.')) : ''}
+      <h4>${T('Korektor')}</h4><div class="eqz">${S.F.map((f, i) => `<label><input type="range" min="-12" max="12" step="0.5" value="${v.g[i]}" data-eq="${i}" aria-label="${f} Hz">${f < 1000 ? f : f / 1000 + 'k'}</label>`).join('')}</div>
+      <div class="row">${PRE.map((x, i) => { const on = String(x[1]) === String(v.g); return `<button type="button" class="btn s${on ? '' : ' off'}" data-pre="${i}" aria-pressed="${on}">${esc(x[0])}</button>`; }).join('')}</div>
+      <div class="row"><button type="button" class="btn s off" id="s-prof">${T('Wczytaj profil słuchawek')}</button></div><p class="mut">${T('Plik AutoEq albo Equalizer APO dla Twojego modelu słuchawek.')}</p>
+      <h4>${T('Głośność')}</h4>${ck('s-lev', v.level, T('Równa głośność stacji'), T('Każda stacja gra podobnie głośno.'))}${ck('s-ngt', v.night, T('Tryb nocny'), T('Ścisza głośne fragmenty i podbija ciche.'))}
+      ${desktop ? `<h4>${T('Zmiana stacji')}</h4>${ck('s-smo', smooth, T('Płynna zmiana stacji'), T('Poprzednia stacja gra, dopóki nowa się nie połączy.'))}` : ''}
+      ${castTo ? `<p class="mut">${T('Podczas przesyłania na inne urządzenie dźwięk ustawia się na tym urządzeniu.')}</p>` : ''}
+    </div>`, 'snd'), again = (sel) => { soundDlg(); const x = $(sel); if (x) x.focus({ preventScroll: true }); };
+    $('.sbody').scrollTop = at;
+    if (cur) $('#s-own').onchange = (e) => { if (e.target.checked) { sndSt[cur.id] = Object.assign({}, snd); const k = Object.keys(sndSt); if (k.length > 300) delete sndSt[k[0]]; } else delete sndSt[cur.id]; store.set('soundSt', sndSt); applySound(); again('#s-own'); };
+    d.querySelectorAll('[data-eq]').forEach((x) => { const i = +x.dataset.eq; x.oninput = () => { const g = sndNow().g.slice(); g[i] = +x.value; setSnd({ g }); }; x.onchange = () => again(`[data-eq="${i}"]`); });
+    d.querySelectorAll('[data-pre]').forEach((x) => { x.onclick = () => { setSnd({ g: PRE[+x.dataset.pre][1].slice() }); again(`[data-pre="${x.dataset.pre}"]`); }; });
+    $('#s-lev').onchange = (e) => setSnd({ level: e.target.checked }); $('#s-ngt').onchange = (e) => setSnd({ night: e.target.checked });
+    if (desktop) $('#s-smo').onchange = (e) => { smooth = e.target.checked; store.set('smooth', smooth); };
+    $('#s-prof').onclick = () => {
+      const i = document.createElement('input'); i.type = 'file'; i.hidden = true; if (desktop) i.accept = '.txt'; document.body.append(i); i.addEventListener('cancel', () => i.remove());
+      i.onchange = async () => { const f = i.files[0]; i.remove(); if (!f) return; const g = f.size < 1e6 ? S.readProfile(await new Response(f).text()) : null; if (!g) { toast(T('To nie jest profil słuchawek.')); return; } setSnd({ g }); if ($('.sbody')) again('#s-prof'); toast(T('Wczytano profil:') + ' ' + f.name.replace(/\.[^.]*$/, '')); };
+      i.click();
+    };
+  }
+
+  /* ---------- pełny ekran: duża okładka albo logo, tytuł i kolory z obrazka ---------- */
+  let tint = { k: '', v: null }, fullKey = '';
+  function tints(src, name) {
+    const h = hue(name), plain = [`hsl(${h}, 50%, 30%)`, `hsl(${(h + 40) % 360}, 50%, 14%)`]; if (!src) return Promise.resolve(plain); if (tint.k === src) return Promise.resolve(tint.v || plain);
+    return new Promise((ok) => {
+      const im = new Image(), end = (v) => { tint = { k: src, v }; ok(v || plain); }; im.crossOrigin = 'anonymous'; im.referrerPolicy = 'no-referrer'; im.onerror = () => end(null); // serwer nie pozwala czytać obrazka: kolor z nazwy stacji
+      im.onload = () => {
+        try {
+          const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'); x.drawImage(im, 0, 0, 32, 32); const p = x.getImageData(0, 0, 32, 32).data, b = Array.from({ length: 18 }, () => [0, 0, 0]);
+          for (let i = 0; i < p.length; i += 4) { if (p[i + 3] < 128) continue; const r = p[i] / 255, g = p[i + 1] / 255, u = p[i + 2] / 255, mx = Math.max(r, g, u), w = mx - Math.min(r, g, u); if (w < 0.1) continue; const q = (mx === r ? (g - u) / w + 6 : mx === g ? (u - r) / w + 2 : (r - g) / w + 4) * 60 % 360, k = b[Math.floor(q / 20)]; k[0] += w; k[1] += q * w; k[2] += w * w; }
+          const o = b.filter((k) => k[0] > 6).sort((m, n) => n[0] - m[0]).map((k) => [Math.round(k[1] / k[0]), Math.round(Math.min(70, 25 + k[2] / k[0] * 70))]);
+          end(o.length ? [`hsl(${o[0][0]}, ${o[0][1]}%, 26%)`, `hsl(${(o[1] || o[0])[0]}, ${(o[1] || o[0])[1]}%, 12%)`] : null);
+        } catch (e) { end(null); }
+      };
+      im.src = src;
+    });
+  }
+  function fullDlg() { if (!cur) return; fullKey = ''; openDialog(cur.name, '<div class="fbody"></div>', 'full'); fullDraw(); const b = $('.full .main'); if (b) b.focus(); }
+  function fullDraw() {
+    const box = $('#dlg .full'); if (!box) return; if (!cur) { closeDialog(); return; }
+    const art = coverNow() ? cover : '', on = playing || buffering, fav = favSet().has(cur.id), k = [cur.id, art, nowTitle, playing, buffering, weak, fav, kept(cur, nowTitle)].join('|'); if (k === fullKey) return; fullKey = k;
+    const f = document.activeElement && box.contains(document.activeElement) ? document.activeElement.dataset.f : '', state = buffering && !playing ? T(weak ? 'Słaby zasięg, łączę ponownie…' : 'Łączenie…') : playing ? T('Na żywo') : '';
+    const b = (n, i, t, c) => `<button type="button" class="${c || 'ic'}" data-f="${n}" title="${esc(t)}" aria-label="${esc(t)}">${ICO[i]}</button>`;
+    box.querySelector('.fbody').innerHTML = `${logo(art ? Object.assign({}, cur, { logo: art }) : cur, 'huge')}<div class="ftx">${state ? `<i class="st8${playing ? ' on' : ''}">${esc(state)}</i>` : ''}<h2>${esc(nowTitle || cur.name)}</h2><p>${esc(nowTitle ? cur.name : sub(cur))}</p>
+      <div class="ctl">${b('prev', 'prev', T('Poprzednia stacja'))}${b('pl', on ? 'stop' : 'play', T(on ? 'Zatrzymaj' : 'Odtwórz'), 'main' + (buffering && !playing ? ' wait' : ''))}${b('next', 'next', T('Następna stacja'))}</div>
+      <div class="ctl">${b('fav', 'star', T(fav ? 'Usuń z ulubionych' : 'Dodaj do ulubionych'), 'ic fav' + (fav ? ' on' : ''))}${on || nowTitle ? b('song', 'heart', keepTip(), 'ic song' + (kept(cur, nowTitle) ? ' on' : '')) : ''}${canSound ? b('snd', 'eq', T('Dźwięk')) : ''}</div>${art ? `<small>${T('Okładka: MusicBrainz, Cover Art Archive')}</small>` : ''}</div>`;
+    const does = { prev: () => step(-1), next: () => step(1), pl: toggle, fav: () => toggleFav(cur, true), song: () => { keepSong(cur, nowTitle); renderPlayer(); }, snd: soundDlg };
+    box.querySelectorAll('[data-f]').forEach((x) => { x.onclick = does[x.dataset.f]; }); const x = f && box.querySelector(`[data-f="${f}"]`); if (x) x.focus();
+    tints(art || logoUrl(cur), cur.name).then((c) => { if (!box.isConnected) return; box.style.setProperty('--c1', c[0]); box.style.setProperty('--c2', c[1]); });
   }
   /* Chromecast (komputer) i przesyłanie z przeglądarki (Chrome: Chromecast, Safari: AirPlay) */
   let castTo = null, castDevs = [], castAt = 0; // castAt: telefon jeszcze przez chwilę zgłasza dźwięk, który właśnie wyłączamy
   /* Komputer: Chromecast; Android: Chromecast i DLNA. Na telefonie głośność urządzenia zostaje taka, jaka była, dopóki ktoś jej nie zmieni. */
   const K = desktop && D.castScan ? { scan: () => D.castScan(), play: (h, u, s) => { D.castPlay(h, u, s.name, logoUrl(s), s.codec || ''); D.castVolume(h, volume); }, stop: (h) => D.castStop(h), volume: (h, v) => D.castVolume(h, v) }
     : android && A.castScan ? { scan: () => A.castScan(), play: (h, u, s) => A.castPlay(h, u, s.name, logoUrl(s), s.codec || '', JSON.stringify(s)), stop: () => A.castStop(), volume: (h, v) => A.castVolume(v) } : null;
-  function hush() { if (android) A.stop(); else stopAudio(); }
+  function hush() { dropGhost(); if (android) A.stop(); else stopAudio(); }
   const webCast = web && audio && ((audio.remote && audio.remote.prompt) || audio.webkitShowPlaybackTargetPicker);
   function onCast(o) {
     if (o.devices) castDevs = o.devices;
@@ -1173,8 +1242,8 @@
       <p class="mut">${alarm ? `${T('Budzik gra stację:')} ${esc(alarm.st.name)}` : T('Budzik włączy aktualną stację codziennie o wybranej godzinie.')}</p>
       ${K ? `<h4>${T('Przesyłanie')}</h4><div class="row"><button type="button" class="btn s" id="ct2">${T('Prześlij na urządzenie')}</button></div>` : ''}
       ${webCast ? `<h4>${T('Przesyłanie')}</h4><div class="row"><button type="button" class="btn s" id="wc">${T('Prześlij na urządzenie')}</button></div>` : ''}
-      ${desktop || android ? `<h4>${T('Dźwięk')}</h4>
-      <div class="row"><select id="se">${[['flat', 'Płaski'], ['bass', 'Bas'], ['voice', 'Wokal'], ['bright', 'Jasny']].map((e) => `<option value="${e[0]}"${snd.eq === e[0] ? ' selected' : ''}>${T(e[1])}</option>`).join('')}</select><label class="chk"><input type="checkbox" id="sn"${snd.norm ? ' checked' : ''}> ${T('Wyrównaj głośność')}</label></div>` : ''}
+      ${canSound ? `<h4>${T('Dźwięk')}</h4>
+      <div class="row"><button type="button" class="btn s" id="sdl">${T('Korektor i głośność')}</button></div>` : ''}
       ${desktop && D.tsOpen ? `<h4>${T('Cofanie transmisji')}</h4>
       <div class="row"><label class="chk"><input type="checkbox" id="tsc"${tsOn ? ' checked' : ''}> ${T('Włącz bufor (pauza i cofanie)')}</label></div>
       ${tsOn && cur && !cur.hls ? `<div class="row" id="tsb">${[30, 120, 600].map((n) => `<button type="button" class="btn s" data-tb="${n}">−${n < 60 ? n + ' s' : n / 60 + ' ' + T('min')}</button>`).join('')}<button type="button" class="btn s${tsBehind ? '' : ' off'}" data-tb="0">${T('Na żywo')}</button></div>
@@ -1209,7 +1278,7 @@
     d.querySelectorAll('[data-ks]').forEach((b) => { b.onclick = () => { const h = hist[+b.dataset.ks]; keepSong({ id: h.id, name: h.n }, h.title, h.t); d.querySelectorAll('[data-ks]').forEach((x) => { const g = hist[+x.dataset.ks], on = kept(g, g.title); x.classList.toggle('on', on); x.title = T(on ? 'Usuń z zapamiętanych' : 'Zapamiętaj utwór'); }); $('#sgs').textContent = T('Zapamiętane utwory') + (songs.length ? ` (${num.format(songs.length)})` : ''); renderPlayer(); }; });
     d.querySelectorAll('[data-yt]').forEach((b) => { b.onclick = () => openUrl('https://www.youtube.com/results?search_query=' + encodeURIComponent(hist[+b.dataset.yt].title)); });
     d.querySelectorAll('[data-cp]').forEach((b) => { b.onclick = () => copy(hist[+b.dataset.cp].title); });
-    const se = $('#se'); if (se) { const ap = () => { const was = snd.eq !== 'flat' || snd.norm; snd = { eq: se.value, norm: $('#sn').checked }; store.set('snd', snd); applySound(); }; se.onchange = ap; $('#sn').onchange = ap; }
+    if ($('#sdl')) $('#sdl').onclick = soundDlg;
     const tc = $('#tsc'); if (tc) tc.onchange = () => { tsOn = tc.checked; store.set('ts', tsOn); if (!tsOn && D.tsStop) D.tsStop(); if (cur && (playing || buffering)) start(cur.url); toolsDlg(); };
     document.querySelectorAll('[data-tb]').forEach((b) => { b.onclick = () => { const n = +b.dataset.tb; tsSeek(n === 0 ? 0 : tsBehind + n); }; });
     $('#cov').onchange = (e) => { covers = e.target.checked; store.set('covers', covers); if (A && A.setCovers) A.setCovers(covers); if (covers) findCover(nowTitle); else cover = ''; renderPlayer(); mediaSession(); };

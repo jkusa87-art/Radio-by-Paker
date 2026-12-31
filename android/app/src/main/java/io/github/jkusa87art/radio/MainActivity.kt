@@ -41,33 +41,7 @@ import java.util.Locale
 class MainActivity : Activity() {
 
     private lateinit var web: WebView
-    private var eqFx: android.media.audiofx.Equalizer? = null
-    private var loudFx: android.media.audiofx.LoudnessEnhancer? = null
-    private var fxSession = 0
-    private var wantEq = "flat"
-    private var wantNorm = false
-
-    /** Korektor (niskie/średnie/wysokie) i wyrównanie głośności na sesji dźwięku odtwarzacza. */
-    private fun applyFx() {
-        val sid = PlaybackService.audioSession
-        if (sid == 0) return
-        try {
-            if (sid != fxSession) { eqFx?.release(); loudFx?.release(); eqFx = null; loudFx = null; fxSession = sid }
-            if (eqFx == null) eqFx = android.media.audiofx.Equalizer(0, sid)
-            val e = eqFx!!
-            val g = when (wantEq) { "bass" -> intArrayOf(8, 1, -1); "voice" -> intArrayOf(-3, 5, 2); "bright" -> intArrayOf(-2, 0, 8); else -> intArrayOf(0, 0, 0) }
-            val n = e.numberOfBands.toInt()
-            val lo = e.bandLevelRange[0].toInt(); val hi = e.bandLevelRange[1].toInt()
-            for (b in 0 until n) {
-                val db = if (b == 0) g[0] else if (b == n - 1) g[2] else g[1]
-                e.setBandLevel(b.toShort(), (db * 100).coerceIn(lo, hi).toShort())
-            }
-            e.enabled = wantEq != "flat"
-            if (loudFx == null) loudFx = android.media.audiofx.LoudnessEnhancer(sid)
-            loudFx!!.setTargetGain(if (wantNorm) 600 else 0)
-            loudFx!!.enabled = wantNorm
-        } catch (e: Exception) { /* urządzenie bez efektów dźwiękowych */ }
-    }
+    private var chooser: android.webkit.ValueCallback<Array<Uri>>? = null
 
     private val sleepHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private var texts: Context? = null
@@ -131,6 +105,12 @@ class MainActivity : Activity() {
         web.webChromeClient = object : WebChromeClient() {
             // bez domyślnego szarego obrazka ze strzałką w pustym filmie
             override fun getDefaultVideoPoster(): android.graphics.Bitmap = android.graphics.Bitmap.createBitmap(1, 1, android.graphics.Bitmap.Config.ARGB_8888)
+            /** Profil słuchawek wybrany z plików telefonu. */
+            override fun onShowFileChooser(view: WebView, cb: android.webkit.ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
+                chooser?.onReceiveValue(null); chooser = cb
+                @Suppress("DEPRECATION")
+                return try { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").addFlags(Intent.FLAG_ACTIVITY_NO_USER_ACTION), 9); true } catch (e: ActivityNotFoundException) { chooser = null; false }
+            }
             override fun onJsConfirm(view: WebView, url: String, message: String, result: JsResult): Boolean {
                 if (url != APP_URL) { result.cancel(); return true }
                 AlertDialog.Builder(this@MainActivity).setMessage(message)
@@ -267,6 +247,7 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(code: Int, result: Int, data: Intent?) {
         @Suppress("DEPRECATION") super.onActivityResult(code, result, data)
+        if (code == 9) { val u = data?.data.takeIf { result == RESULT_OK }; chooser?.onReceiveValue(if (u == null) null else arrayOf(u)); chooser = null }
         if (code == 8) voiceEnd(if (result == RESULT_OK) data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS).orEmpty() else null)
     }
 
@@ -289,7 +270,6 @@ class MainActivity : Activity() {
         PlaybackService.onStep = null; PlaybackService.onStation = null; Caster.onEvent = null; PlaybackService.onCover = null; SavedSongs.onOutside = null; Recorder.onChange = null
         ear?.destroy(); ear = null; if (voiceVolume >= 0) { controller?.volume = voiceVolume; voiceVolume = -1f }
         pending.clear(); sleepHandler.removeCallbacksAndMessages(null)
-        eqFx?.release(); loudFx?.release()
         controller?.removeListener(listener)
         future?.let { MediaController.releaseFuture(it) }
         web.removeJavascriptInterface("PakerAndroid"); web.destroy()
@@ -366,7 +346,6 @@ class MainActivity : Activity() {
                 c.setMediaItem(b.build())
                 c.prepare()
                 c.play()
-                sleepHandler.postDelayed({ applyFx() }, 1500)
             }
         }
         /** Ulubione, ich foldery i ostatnie stacje dla Android Auto i sterowania z kierownicy (k = "favs", "dirs" lub "recent"). */
@@ -425,7 +404,8 @@ class MainActivity : Activity() {
                 if (atMs <= 0) am.cancel(pi) else am.setAlarmClock(android.app.AlarmManager.AlarmClockInfo(atMs, pi), pi)
             } catch (e: Exception) { /* brak uprawnień – budzik zadziała tylko przy otwartym programie */ }
         }
-        @JavascriptInterface fun sound(eq: String, norm: Boolean) { wantEq = eq; wantNorm = norm; runOnUiThread { applyFx() } }
+        /** Dźwięk: {all: {g: [10 pasm], night, level}, st: {id stacji: to samo}}. Ustawia go usługa, więc działa też w Android Auto. */
+        @JavascriptInterface fun sounds(json: String) { if (json.length <= 262144) PlaybackService.sounds(this@MainActivity, json) }
         @JavascriptInterface fun openUrl(url: String) { runOnUiThread { openExternal(url) } }
         @JavascriptInterface fun copy(text: String) {
             runOnUiThread { (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Radio by Paker", text)) }

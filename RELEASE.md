@@ -1,9 +1,13 @@
-## radio 1.9.60
+## radio 1.10.0
 
-**Radio w trasie (Android):** zmiana nadajnika nie powinna już przerywać muzyki. Gdy dane przestają płynąć, program po 2 sekundach otwiera drugie połączenie i skleja dźwięk dokładnie w miejscu, w którym się urwał. W trasie sam powiększa zapas dźwięku do około 30 sekund: do tego czasu stacja gra o 2% wolniej.
+**Lepszy dźwięk** (Narzędzia → Korektor i głośność; Windows, Linux i Android, także w Android Auto):
+- korektor z 10 suwakami, gotowe ustawienia (np. „Mowa” do audycji) i profile słuchawek z plików AutoEq i Equalizer APO,
+- **równa głośność stacji**: każda stacja gra podobnie głośno,
+- **tryb nocny**: ścisza głośne fragmenty i podbija ciche,
+- **osobne ustawienia dla stacji**, np. „Mowa” dla informacyjnej i „Więcej basu” dla tanecznej.
 
-**Większy zapas dźwięku** (Narzędzia, Słaby zasięg): zapas rośnie do około minuty, a stacja włącza się szybciej niż dotąd. Po dłuższej przerwie w zasięgu radio wraca od razu, gdy ma kilka sekund dźwięku.
+**Pełny ekran:** dotknij logo albo okładki w odtwarzaczu. Zobaczysz duży obrazek, tytuł i duże przyciski, wygodne w samochodzie.
 
-**Radio on the road (Android):** switching between cell towers should no longer interrupt the music. When data stops flowing, the app opens a second connection after 2 seconds and joins the sound exactly where it broke off. While travelling it builds up a sound reserve of about 30 seconds by itself: until then the station plays 2% slower.
+**Płynna zmiana stacji** (Windows i Linux): poprzednia stacja gra, dopóki nowa się nie połączy.
 
-**Larger sound buffer** (Tools, Weak signal): the reserve grows to about a minute, and the station starts faster than before. After a longer loss of signal the radio comes back as soon as it has a few seconds of sound.
+**Better sound** (Tools → Equalizer and volume; Windows, Linux and Android, also in Android Auto): a 10-band equalizer with presets and headphone profiles, even volume across stations, night mode and separate settings for any station. **Full screen:** tap the logo or cover in the player. **Smooth station change** (Windows and Linux): the previous station keeps playing until the new one connects.

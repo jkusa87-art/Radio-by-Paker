@@ -66,8 +66,12 @@ class PlaybackService : MediaLibraryService() {
             val w = ctx.getSharedPreferences("w", 0); if (w.getString("region", "") == json) return
             w.edit().putString("region", json).apply(); main.post { onList?.invoke("popular") }
         }
-        /** Identyfikator sesji dźwięku (do korektora i wyrównania głośności). */
-        @Volatile var audioSession: Int = 0
+        /** Ustawienia dźwięku z programu; każda stacja może mieć własne. */
+        fun sounds(ctx: android.content.Context, json: String) {
+            val w = ctx.getSharedPreferences("radio", 0); if (w.getString("sound", "") == json) return
+            w.edit().putString("sound", json).apply(); main.post { onSound?.invoke() }
+        }
+        private var onSound: (() -> Unit)? = null
         private val timer = android.os.Handler(android.os.Looper.getMainLooper())
         private var stopPlayback: (() -> Unit)? = null
         /** Trwa ponowne łączenie: program pokazuje to zamiast błędu. */
@@ -79,12 +83,15 @@ class PlaybackService : MediaLibraryService() {
             override fun shouldStartPlayback(p: androidx.media3.exoplayer.LoadControl.Parameters): Boolean = rule.ready(p.bufferedDurationUs / 1000, p.rebuffering) || super.shouldStartPlayback(p)
         }
         /** Odtwarzacz odporny na słaby zasięg: gra z zapasu, a strumień w tle łączy się ponownie. */
-        internal fun buildPlayer(ctx: android.content.Context, reserveMs: () -> Int): ExoPlayer {
+        internal fun buildPlayer(ctx: android.content.Context, fx: SoundFx = SoundFx(), reserveMs: () -> Int): ExoPlayer {
             val http = DefaultHttpDataSource.Factory()
                 .setUserAgent("RadioByPaker/" + (try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName } catch (e: Exception) { "1" }))
                 .setAllowCrossProtocolRedirects(false)
                 .setConnectTimeoutMs(8_000).setReadTimeoutMs(8_000)
-            return ExoPlayer.Builder(ctx)
+            return ExoPlayer.Builder(ctx, object : androidx.media3.exoplayer.DefaultRenderersFactory(ctx) {
+                override fun buildAudioSink(c: android.content.Context, float: Boolean, params: Boolean): androidx.media3.exoplayer.audio.AudioSink =
+                    androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(c).setEnableFloatOutput(float).setEnableAudioTrackPlaybackParams(params).setAudioProcessors(arrayOf(fx)).build()
+            })
                 .setMediaSourceFactory(DefaultMediaSourceFactory(ctx).setDataSourceFactory(LiveDataSource.Factory(http)))
                 .setLoadControl(RadioLoad(StartRule({ reserveMs() > 0 })))
                 .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true)
@@ -344,9 +351,20 @@ class PlaybackService : MediaLibraryService() {
         return onMain { pilotState() }
     }
 
+    private val fx = SoundFx()
+    /** Dźwięk dla granej stacji: jej własny albo wspólny. */
+    private fun tune() {
+        try {
+            val o = JSONObject(getSharedPreferences("radio", 0).getString("sound", "").orEmpty().ifEmpty { return })
+            val id = try { JSONObject(stationJson).optString("id") } catch (e: org.json.JSONException) { "" }
+            val s = o.optJSONObject("st")?.optJSONObject(id) ?: o.optJSONObject("all") ?: return; val g = s.optJSONArray("g")
+            fx.set(FloatArray(10) { (g?.optDouble(it, 0.0) ?: 0.0).toFloat() }, s.optBoolean("night"), s.optBoolean("level"))
+        } catch (e: org.json.JSONException) { /* zostają poprzednie ustawienia */ }
+    }
+
     override fun onCreate() {
         super.onCreate()
-        val player = buildPlayer(this) { getSharedPreferences("radio", 0).getInt("reserve", 0) }
+        val player = buildPlayer(this, fx) { getSharedPreferences("radio", 0).getInt("reserve", 0) }
         basePlayer = player
         recovery = Recovery(player) { online() }.also { player.addListener(it) }
         val big = { getSharedPreferences("radio", 0).getInt("reserve", 0) > 0 }
@@ -358,15 +376,12 @@ class PlaybackService : MediaLibraryService() {
         SavedSongs.onChange = { refreshHeart() }
         Recorder.rescue(this)
         player.addListener(object : Player.Listener { // nagranie kończy się razem ze słuchaniem stacji, ale nie przy chwilowym braku zasięgu
-            override fun onMediaItemTransition(item: MediaItem?, reason: Int) { Recorder.stop() }
+            override fun onMediaItemTransition(item: MediaItem?, reason: Int) { Recorder.stop(); tune(); fx.fresh() }
             override fun onPlayWhenReadyChanged(on: Boolean, reason: Int) { if (!on) Recorder.stop() }
             override fun onPlaybackStateChanged(state: Int) { if (state == Player.STATE_IDLE && recovery?.active != true) Recorder.ended() }
         })
         stopPlayback = { player.stop() }
-        audioSession = player.audioSessionId
-        player.addAnalyticsListener(object : androidx.media3.exoplayer.analytics.AnalyticsListener {
-            override fun onAudioSessionIdChanged(eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, audioSessionId: Int) { audioSession = audioSessionId }
-        })
+        tune(); onSound = { tune() }
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val stepper = object : ForwardingPlayer(player) {
@@ -422,7 +437,7 @@ class PlaybackService : MediaLibraryService() {
         try { (getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager).unregisterNetworkCallback(network) } catch (e: Exception) { /* nie było zgłoszone */ }
         recovery?.release(); recovery = null; reserve?.release(); reserve = null; Recorder.ended()
         session?.run { player.release(); release() }
-        basePlayer = null; audioSession = 0
+        basePlayer = null; onSound = null
         session = null
         super.onDestroy()
     }

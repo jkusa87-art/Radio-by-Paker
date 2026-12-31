@@ -176,7 +176,7 @@ jobs:
         run: ./sync.sh
       - name: Build APK
         working-directory: android
-        run: gradle assembleRelease --no-daemon
+        run: gradle testReleaseUnitTest assembleRelease --no-daemon
       - name: Check APK and previous signature
         env:
           GH_TOKEN: ${{ github.token }}
@@ -232,6 +232,7 @@ jobs:
           node tests/zapamietane.cjs
           node tests/telepilot.cjs
           node tests/wielkosc.cjs
+          node tests/dzwiek.cjs
           (cd tv && npm ci --no-audit --no-fund && node build.js)
           node tests/tv.js
       - uses: actions/upload-artifact@v4

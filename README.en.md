@@ -84,6 +84,8 @@ Something not working or missing? **[Write or record a voice message](https://pa
 - **Station logos** and **the song that is playing right now** (stream metadata; in the browser when the station server provides it).
 - **The station list updates itself**: the [Radio Browser](https://www.radio-browser.info) directory is loaded live, and favourite stations get a new stream address, logo and name every few hours if the station changes them. Broken stations are hidden.
 - **Favourites**, **Recently played** (3 items + “Show more”), previous/next station, volume, copy song title, station website.
+- **Sound** (Windows, Linux, Android and Android Auto): 10-band equalizer with presets and headphone profiles (AutoEq, Equalizer APO), even volume across stations, night mode and separate settings for any station.
+- **Full screen**: large cover or logo, title and colours from the picture. On a computer the previous station plays until the new one connects.
 - **Android**: plays in the background with a notification and lock-screen/headset controls.
 - **Desktop**: media keys and the Windows media overlay with station and song.
 - The program tells you when a new version is out.

@@ -35,7 +35,7 @@ function css(text) {
 
 fs.rmSync(out, { recursive: true, force: true });
 const app = path.join(out, 'app'); fs.mkdirSync(path.join(app, 'lib'), { recursive: true });
-for (const f of ['app.js', 'core.js', 'i18n.js', 'paker-theme.js', 'layout-check.js', 'miasta.js']) fs.writeFileSync(path.join(app, f), js(read(path.join(shared, f))));
+for (const f of ['app.js', 'core.js', 'sound.js', 'i18n.js', 'paker-theme.js', 'layout-check.js', 'miasta.js']) fs.writeFileSync(path.join(app, f), js(read(path.join(shared, f))));
 /* bez paska z innymi programami i bez pytania o nową wersję (robi to sklep telewizora); zostaje pilot i klawiatura ekranowa */
 const ads = read(path.join(shared, 'paker-ads.js')), a = ads.indexOf('/* Klawiatura telewizora'), b = ads.indexOf('/* Paker – pytanie o nową wersję');
 if (a < 0 || b < a) throw new Error('paker-ads.js: brak pilota');

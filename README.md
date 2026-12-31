@@ -84,6 +84,8 @@ Coś nie działa albo czegoś brakuje? **[Napisz albo nagraj wiadomość głosow
 - **Lista stacji aktualizuje się sama**: katalog [Radio Browser](https://www.radio-browser.info) jest pobierany na bieżąco, a ulubione stacje co kilka godzin dostają nowy adres strumienia, logo i nazwę, jeśli stacja je zmieni. Niedziałające stacje są ukryte.
 - **Ulubione**, **Ostatnio słuchane** (3 pozycje + „Pokaż więcej”), poprzednia/następna stacja, głośność, kopiowanie tytułu utworu, strona stacji.
 - **Telepilot**: drugi telefon steruje radiem przez przeglądarkę, bez instalowania. Włącz go w Narzędziach i zeskanuj kod QR; w samochodzie stację zmieni pasażer.
+- **Dźwięk** (Windows, Linux, Android i Android Auto): korektor 10 pasm z gotowymi ustawieniami i profilami słuchawek (AutoEq, Equalizer APO), równa głośność stacji, tryb nocny i osobne ustawienia dla wybranej stacji.
+- **Pełny ekran**: duża okładka albo logo, tytuł i kolory z obrazka. Na komputerze przy zmianie stacji poprzednia gra, dopóki nowa się nie połączy.
 - **Android**: radio gra w tle, z powiadomieniem i sterowaniem z ekranu blokady i słuchawek.
 - **Komputer**: klawisze multimedialne i nakładka Windows z nazwą stacji i utworem.
 - Program sam informuje o nowej wersji.
