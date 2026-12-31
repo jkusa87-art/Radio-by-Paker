@@ -10,5 +10,8 @@
     <string name="cast_on">Odtwarzanie na:</string>
     <string name="song_keep">Zapamiętaj utwór</string>
     <string name="song_drop">Usuń z zapamiętanych</string>
+    <string name="pilot_on">Telepilot czeka</string>
+    <string name="pilot_text">Radio można włączyć z drugiego telefonu</string>
+    <string name="pilot_off">Wyłącz Telepilot</string>
     <string name="cast_end">Zakończ przesyłanie</string>
 </resources>

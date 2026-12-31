@@ -25,17 +25,19 @@ internal object Telepilot {
     @Volatile private var seen = -60_000L
     /** Usługa radia: wykonuje polecenie {a, id, k, q} i zwraca odpowiedź (null: nie teraz). */
     @Volatile private var ask: ((JSONObject) -> JSONObject?)? = null
+    /** Usługa radia: Telepilot właśnie włączono albo wyłączono. */
+    @Volatile var onWant: ((Boolean) -> Unit)? = null
     @Volatile private var page = ByteArray(0)
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("radio", 0)
     fun wanted(ctx: Context) = prefs(ctx).getBoolean("pilot", false)
     private fun key(ctx: Context): String = prefs(ctx).getString("pilotKey", null) ?: newKey(ctx)
     fun newKey(ctx: Context): String { val b = ByteArray(12); SecureRandom().nextBytes(b); return Base64.encodeToString(b, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING).also { prefs(ctx).edit().putString("pilotKey", it).apply() } }
-    fun want(ctx: Context, on: Boolean) { prefs(ctx).edit().putBoolean("pilot", on).apply(); val f = ask; if (!on) close() else if (f != null) open(ctx, f) }
+    fun want(ctx: Context, on: Boolean) { prefs(ctx).edit().putBoolean("pilot", on).apply(); val f = ask; if (!on) close() else if (f != null) open(ctx, f); onWant?.invoke(on) }
 
     /** Wywołuje usługa przy starcie; serwer rusza tylko, gdy Telepilot jest włączony. */
     fun attach(ctx: Context, f: (JSONObject) -> JSONObject?) { ask = f; if (wanted(ctx)) open(ctx, f) }
-    fun detach() { ask = null; close() }
+    fun detach() { ask = null; onWant = null; close() }
     @Synchronized private fun close() { val s = server; server = null; try { s?.close() } catch (e: java.io.IOException) { /* już zamknięty */ } }
     @Synchronized private fun open(ctx: Context, f: (JSONObject) -> JSONObject?) {
         if (server != null) return; val app = ctx.applicationContext
@@ -69,7 +71,10 @@ internal object Telepilot {
         val p = m.groupValues[3].split('&').mapNotNull { x -> val i = x.indexOf('='); if (i < 1) null else x.substring(0, i) to URLDecoder.decode(x.substring(i + 1), "UTF-8").take(300) }.toMap()
         val cmd = when { get && what == "st" -> JSONObject().put("a", "st"); get && what == "list" -> JSONObject().put("a", "list").put("k", p["k"].orEmpty()).put("q", p["q"].orEmpty().take(100))
             r[0] == "POST" && what == "do" && p["a"] in ACTIONS -> JSONObject().put("a", p["a"]).put("id", p["id"].orEmpty()); else -> { none(); return } }
-        seen = SystemClock.elapsedRealtime(); val o = f(cmd)
+        seen = SystemClock.elapsedRealtime()
+        // przy zgaszonym ekranie telefon mógłby zasnąć w połowie polecenia
+        val wake = (ctx.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "paker:telepilot").apply { setReferenceCounted(false); acquire(20_000) }
+        val o = try { f(cmd) } finally { if (wake.isHeld) wake.release() }
         if (o == null) send(c, "503 Service Unavailable", "text/plain", ByteArray(0)) else send(c, "200 OK", "application/json; charset=utf-8", o.toString().toByteArray())
     }
 

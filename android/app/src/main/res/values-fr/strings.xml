@@ -10,5 +10,8 @@
     <string name="cast_on">Lecture sur :</string>
     <string name="song_keep">Mémoriser le titre</string>
     <string name="song_drop">Retirer des titres mémorisés</string>
+    <string name="pilot_on">Telepilot est en attente</string>
+    <string name="pilot_text">Vous pouvez allumer la radio depuis l’autre téléphone</string>
+    <string name="pilot_off">Désactiver Telepilot</string>
     <string name="cast_end">Arrêter la diffusion</string>
 </resources>

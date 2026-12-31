@@ -10,5 +10,8 @@
     <string name="cast_on">Přehrává se na:</string>
     <string name="song_keep">Zapamatovat skladbu</string>
     <string name="song_drop">Odebrat ze zapamatovaných</string>
+    <string name="pilot_on">Telepilot čeká</string>
+    <string name="pilot_text">Rádio můžete zapnout z druhého telefonu</string>
+    <string name="pilot_off">Vypnout Telepilot</string>
     <string name="cast_end">Ukončit přenos</string>
 </resources>

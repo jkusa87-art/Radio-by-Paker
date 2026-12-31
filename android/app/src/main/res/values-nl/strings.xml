@@ -10,5 +10,8 @@
     <string name="cast_on">Speelt af op:</string>
     <string name="song_keep">Nummer onthouden</string>
     <string name="song_drop">Uit onthouden nummers verwijderen</string>
+    <string name="pilot_on">Telepilot wacht</string>
+    <string name="pilot_text">Je kunt de radio aanzetten met de andere telefoon</string>
+    <string name="pilot_off">Telepilot uitschakelen</string>
     <string name="cast_end">Casten stoppen</string>
 </resources>
