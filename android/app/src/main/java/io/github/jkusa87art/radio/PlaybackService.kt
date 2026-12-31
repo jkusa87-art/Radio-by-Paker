@@ -315,7 +315,7 @@ class PlaybackService : MediaLibraryService() {
     /* ---------- Telepilot: polecenia z drugiego telefonu (Telepilot.kt woła to ze swojego wątku) ---------- */
     private fun <T> onMain(f: () -> T): T? {
         val r = java.util.concurrent.FutureTask(f); main.post(r)
-        return try { r.get(4, java.util.concurrent.TimeUnit.SECONDS) } catch (e: Exception) { null }
+        return try { r.get(4, java.util.concurrent.TimeUnit.SECONDS) } catch (e: Exception) { android.util.Log.w("RadioPaker", "telepilot", e); null }
     }
     private fun pilotState(): JSONObject {
         val p = basePlayer; val now = try { JSONObject(stationJson) } catch (e: org.json.JSONException) { JSONObject() }; val song = nowPlaying()?.third.orEmpty()

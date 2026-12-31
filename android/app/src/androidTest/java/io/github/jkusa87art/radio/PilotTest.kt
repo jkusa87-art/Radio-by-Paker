@@ -24,7 +24,9 @@ class PilotTest {
     private val ctx = inst.targetContext
     private lateinit var station: WeakSignalTest.Station
     private lateinit var controller: MediaController
-    private fun waitFor(what: String, f: () -> Boolean) { val end = SystemClock.elapsedRealtime() + 20_000; while (SystemClock.elapsedRealtime() < end) { if (f()) return; Thread.sleep(100) }; throw AssertionError(what) }
+    private fun waitFor(what: String, f: () -> Boolean) { val end = SystemClock.elapsedRealtime() + 20_000; while (SystemClock.elapsedRealtime() < end) { if (f()) return; Thread.sleep(100) }; var p = ""; inst.runOnMainSync { p = "stan ${controller.playbackState} gra ${controller.isPlaying} pwr ${controller.playWhenReady} cisza ${controller.playbackSuppressionReason} n ${controller.mediaItemCount} blad ${controller.playerError?.errorCodeName}" }
+        val log = try { ProcessBuilder("logcat", "-d", "-t", "60", "RadioPaker:V", "ExoPlayerImplInternal:V", "MediaSessionService:V", "MSImplBase:V", "MediaNtfMng:V", "AudioFocusManager:V", "*:S").start().inputStream.bufferedReader().readText().takeLast(1500) } catch (e: java.io.IOException) { "" }
+        throw AssertionError("$what; ${try { ask("st") } catch (e: Exception) { e }}; $p; otwarte ${station.opened.get()}; stacja ${PlaybackService.stationJson.take(120)}\n$log") }
     private fun one(id: String) = JSONObject().put("id", id).put("name", "Moja $id").put("url", StreamPolicy.testStation).put("logo", "").put("cc", "PL")
     private var base = ""
     private fun ask(path: String, method: String = "GET", root: String = base): Pair<Int, String> { val c = URL(root + path).openConnection() as HttpURLConnection; c.requestMethod = method; c.connectTimeout = 5000; c.readTimeout = 8000; val code = c.responseCode; return code to (if (code == 200) c.inputStream.bufferedReader().readText() else "").also { c.disconnect() } }
