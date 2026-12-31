@@ -10,5 +10,8 @@
     <string name="cast_on">Playing on:</string>
     <string name="song_keep">Save song</string>
     <string name="song_drop">Remove from saved songs</string>
+    <string name="pilot_on">Telepilot is waiting</string>
+    <string name="pilot_text">You can turn the radio on from the other phone</string>
+    <string name="pilot_off">Turn off Telepilot</string>
     <string name="cast_end">Stop casting</string>
 </resources>

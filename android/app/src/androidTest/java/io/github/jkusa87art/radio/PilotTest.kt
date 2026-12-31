@@ -41,6 +41,27 @@ class PilotTest {
     }
     @After fun stop() { inst.runOnMainSync { controller.stop(); controller.release() }; Telepilot.want(ctx, false); StreamPolicy.testStation = ""; PlaybackService.stationJson = ""; ctx.getSharedPreferences("w", 0).edit().clear().commit(); station.close() }
 
+    @Suppress("DEPRECATION")
+    private fun front() = (ctx.getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager).getRunningServices(50).any { it.service.className == PlaybackService::class.java.name && it.foreground }
+
+    /** Po „Zatrzymaj” usługa zostaje na pierwszym planie, żeby Android jej nie zamknął; po wyłączeniu Telepilota już nie. */
+    @Test fun waitsAfterStop() {
+        ask("do?a=play&id=a", "POST"); waitFor("gra") { st().optBoolean("on") }; waitFor("pierwszy plan") { front() }
+        ask("do?a=stop", "POST"); waitFor("cisza") { st().let { !it.optBoolean("on") && !it.optBoolean("busy") } }
+        val end = SystemClock.elapsedRealtime() + 5_000; while (SystemClock.elapsedRealtime() < end) { assertTrue("usługa zeszła z pierwszego planu", front()); Thread.sleep(200) }
+        ask("do?a=start", "POST"); waitFor("znowu gra") { st().optBoolean("on") }; assertTrue(front())
+        ask("do?a=stop", "POST"); waitFor("znowu cisza") { !st().optBoolean("on") }; Telepilot.want(ctx, false); waitFor("koniec czekania") { !front() }
+        Telepilot.want(ctx, true); waitFor("włączony bez grania") { front() }
+    }
+
+    /** „Zatrzymaj” w czasie ponownego łączenia: radio nie włącza się potem samo. */
+    @Test fun stopWhileReconnecting() {
+        station.up = false; ask("do?a=play&id=a", "POST"); waitFor("łączy się ponownie") { PlaybackService.reconnecting }
+        ask("do?a=stop", "POST"); station.up = true
+        val end = SystemClock.elapsedRealtime() + 6_000; while (SystemClock.elapsedRealtime() < end) { st().let { assertTrue("ruszyło samo", !it.optBoolean("on") && !it.optBoolean("busy")) }; Thread.sleep(200) }
+        ask("do?a=start", "POST"); waitFor("gra po starcie") { st().optBoolean("on") }
+    }
+
     @Test fun secondPhone() {
         assertTrue(ask("").second.contains("Telepilot")); assertEquals(404, ask("st", root = "http://127.0.0.1:47815/zly-klucz-testowy/").first); assertEquals(404, ask("do?a=play&id=a").first); assertEquals(404, ask("do?a=quit", "POST").first)
         val l = JSONObject(ask("list?k=favs").second).getJSONArray("list"); assertEquals("Moja a", l.getJSONObject(0).getString("name")); assertEquals(false, l.getJSONObject(0).has("url"))

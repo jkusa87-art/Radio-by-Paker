@@ -10,5 +10,8 @@
     <string name="cast_on">正在播放于：</string>
     <string name="song_keep">记住歌曲</string>
     <string name="song_drop">从已记住的歌曲中移除</string>
+    <string name="pilot_on">Telepilot 正在等待</string>
+    <string name="pilot_text">可以用另一部手机打开收音机</string>
+    <string name="pilot_off">关闭 Telepilot</string>
     <string name="cast_end">停止投放</string>
 </resources>
