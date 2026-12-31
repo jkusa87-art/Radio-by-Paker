@@ -9,128 +9,18 @@ import android.os.SystemClock
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.TransferListener
 import java.io.IOException
-import java.io.InterruptedIOException
-
-/** Czyta strumień stacji i po zerwaniu połączenia sam łączy się ponownie, a odtwarzacz w tym czasie gra z zapasu.
- *  Pilnuje położenia tytułów wplecionych w dźwięk (co metaInt bajtów), żeby po przerwie nie trafiły do głośnika. */
-internal class LiveReader(
-    private val open: () -> Conn,
-    private val sleep: (Long) -> Unit = { Thread.sleep(it) },
-    private val now: () -> Long = { SystemClock.elapsedRealtime() },
-    private val maxOutageMs: Long = 60 * 60_000L,
-    /** Sam dźwięk (bez tytułów) dla nagrywania. */
-    private val tap: ((ByteArray, Int, Int) -> Unit)? = null,
-) {
-    interface Conn {
-        val metaInt: Int
-        val icy: Boolean
-        fun read(b: ByteArray, off: Int, len: Int): Int
-        fun close()
-    }
-    /** Serwer odpowiedział, ale odmówił (np. 404). */
-    class Refused(cause: IOException) : IOException(cause)
-
-    private var conn: Conn? = null
-    private var metaInt = 0
-    private var audioLeft = 0
-    private var metaLeft = 0
-    private var filler = 0
-    private var openedAt = 0L
-    private var delivered = 0L
-    private var progressAt = 0L
-    private var attempts = 0
-    private var refused = 0
-    private var held: ByteArray? = null
-    private var heldAt = 0
-    private var hold = 0
-    private var holdUntil = 0L
-
-    fun start(first: Conn, holdBytes: Int = 0, holdMs: Long = 0) {
-        conn = first; metaInt = first.metaInt; audioLeft = metaInt; openedAt = now(); progressAt = openedAt
-        hold = holdBytes; holdUntil = openedAt + holdMs
-    }
-
-    fun read(b: ByteArray, off: Int, len: Int): Int {
-        if (len == 0) return 0
-        if (hold > 0) fill()
-        val h = held
-        if (h != null) {
-            val n = minOf(len, h.size - heldAt)
-            System.arraycopy(h, heldAt, b, off, n); heldAt += n
-            if (heldAt >= h.size) held = null
-            return n
-        }
-        return next(b, off, len)
-    }
-
-    /** Większy zapas: zanim odtwarzacz dostanie pierwszy dźwięk, zbieramy go na zadany czas. */
-    private fun fill() {
-        val out = java.io.ByteArrayOutputStream(hold); val b = ByteArray(8192)
-        while (out.size() < hold && now() < holdUntil) { val n = next(b, 0, b.size); if (n < 0) break; out.write(b, 0, n) }
-        hold = 0
-        if (out.size() > 0) { held = out.toByteArray(); heldAt = 0 }
-    }
-
-    private fun next(b: ByteArray, off: Int, len: Int): Int {
-        while (true) {
-            if (filler > 0) { // przerwany tytuł dopełniamy zerami, odtwarzacz go pominie
-                val n = minOf(len, filler); java.util.Arrays.fill(b, off, off + n, 0); filler -= n; consume(b, off, n); return n
-            }
-            val c = conn ?: connect()
-            val n = try { c.read(b, off, len) } catch (e: InterruptedIOException) { if (Thread.currentThread().isInterrupted) throw e; drop(); continue } catch (e: IOException) { drop(); continue }
-            if (n < 0) { if (!c.icy && now() - openedAt < 10_000) return -1; drop(); continue }
-            if (n == 0) continue
-            consume(b, off, n); delivered += n
-            if (delivered > 16_384) { attempts = 0; refused = 0; progressAt = now() }
-            return n
-        }
-    }
-
-    private fun drop() { try { conn?.close() } catch (_: Exception) { }; conn = null; filler = metaLeft }
-
-    private fun connect(): Conn {
-        while (true) {
-            if (now() - progressAt > maxOutageMs) throw IOException("stream lost")
-            val wait = minOf(3000L, 400L * attempts); attempts++
-            if (wait > 0) try { sleep(wait) } catch (e: InterruptedException) { Thread.currentThread().interrupt(); throw InterruptedIOException() }
-            var c: Conn? = null
-            try {
-                c = open()
-                if (c.metaInt != metaInt) { refused = 99; throw Refused(IOException("stream changed")) }
-                var skip = if (metaInt > 0) metaInt - audioLeft else 0; val t = ByteArray(4096)
-                while (skip > 0) { val n = c.read(t, 0, minOf(skip, t.size)); if (n < 0) throw IOException("end"); skip -= n }
-                conn = c; openedAt = now(); delivered = 0; return c
-            } catch (e: IOException) {
-                try { c?.close() } catch (_: Exception) { }
-                if (Thread.currentThread().isInterrupted) throw InterruptedIOException()
-                if (e is Refused && ++refused >= 8) throw e
-            }
-        }
-    }
-
-    private fun consume(b: ByteArray, start: Int, count: Int) {
-        if (metaInt <= 0) { tap?.invoke(b, start, count); return }
-        var off = start; var n = count
-        while (n > 0) {
-            if (metaLeft > 0) { val k = minOf(n, metaLeft); metaLeft -= k; off += k; n -= k; if (metaLeft == 0) audioLeft = metaInt }
-            else if (audioLeft > 0) { val k = minOf(n, audioLeft); tap?.invoke(b, off, k); audioLeft -= k; off += k; n -= k }
-            else { metaLeft = (b[off].toInt() and 255) * 16; off++; n--; if (metaLeft == 0) audioLeft = metaInt }
-        }
-    }
-
-    fun close() { val c = conn; conn = null; held = null; c?.close() }
-}
 
 /** Źródło danych odtwarzacza: strumienie MP3/AAC na żywo przechodzą przez LiveReader, cała reszta (HLS, pliki) bez zmian. */
-internal class LiveDataSource(private val factory: DataSource.Factory, private val reserveMs: () -> Int) : DataSource {
-    class Factory(private val http: DataSource.Factory, private val reserveMs: () -> Int) : DataSource.Factory {
-        override fun createDataSource(): DataSource = LiveDataSource(http, reserveMs)
+internal class LiveDataSource(private val factory: DataSource.Factory) : DataSource {
+    class Factory(private val http: DataSource.Factory) : DataSource.Factory {
+        override fun createDataSource(): DataSource = LiveDataSource(http)
     }
     private val listeners = ArrayList<TransferListener>()
     private var plain: DataSource? = null
@@ -155,13 +45,13 @@ internal class LiveDataSource(private val factory: DataSource.Factory, private v
         val live = length == C.LENGTH_UNSET.toLong() && spec.position == 0L && spec.httpRequestHeaders.keys.any { it.equals("Icy-MetaData", true) } &&
             Regex("audio/(mpeg|mp3|aac|aacp|x-aac|x-mpeg)\\b", RegexOption.IGNORE_CASE).containsMatchIn(header(headers, "Content-Type"))
         if (live) {
-            val rate = (Regex("\\d+").find(header(headers, "icy-br"))?.value?.toIntOrNull() ?: 128).coerceIn(32, 320); val ms = reserveMs()
             val rec = Recorder.opened(spec.uri.toString(), header(headers, "Content-Type"), Regex("\\d+").find(header(headers, "icy-br"))?.value?.toIntOrNull() ?: 0)
             reader = LiveReader({
-                val n = create()
+                val n = factory.createDataSource() // bez słuchaczy: zapasowe połączenia otwierają się w innych wątkach
                 try { n.open(spec) } catch (e: HttpDataSource.InvalidResponseCodeException) { closeQuietly(n); throw LiveReader.Refused(e) } catch (e: IOException) { closeQuietly(n); throw e }
                 HttpConn(n)
-            }, tap = { b, off, n -> Recorder.feed(rec, b, off, n) }).also { it.start(HttpConn(d), rate * 125 * (ms / 1000), ms * 3L / 2) }
+            }, tap = { b, off, n -> Recorder.feed(rec, b, off, n) }).also { it.start(HttpConn(d)) }
+            Link.live.incrementAndGet()
         }
         return length
     }
@@ -169,11 +59,11 @@ internal class LiveDataSource(private val factory: DataSource.Factory, private v
     override fun read(b: ByteArray, off: Int, len: Int): Int = reader?.read(b, off, len) ?: plain!!.read(b, off, len)
     override fun getUri(): Uri? = address
     override fun getResponseHeaders(): Map<String, List<String>> = headers
-    override fun close() { val r = reader; val p = plain; reader = null; plain = null; address = null; if (r != null) r.close() else p?.close() }
+    override fun close() { val r = reader; val p = plain; reader = null; plain = null; address = null; if (r != null) { Link.live.decrementAndGet(); r.close() } else p?.close() }
 }
 
 /** Gdy odtwarzacz mimo to się podda (np. start bez zasięgu, stacje HLS), uruchamia tę samą stację ponownie, aż zagra albo użytkownik ją zatrzyma. */
-internal class Recovery(private val player: Player, private val reserveMs: () -> Int = { 0 }, private val stuckMs: Long = 15_000L, private val online: () -> Boolean) : Player.Listener {
+internal class Recovery(private val player: Player, private val stuckMs: Long = 15_000L, private val online: () -> Boolean) : Player.Listener {
     @Volatile var active = false
         private set
     private val main = Handler(Looper.getMainLooper())
@@ -185,9 +75,12 @@ internal class Recovery(private val player: Player, private val reserveMs: () ->
     }
     /** Strażnik: stacja, która już grała, stoi za długo w ciszy (np. próba połączenia utknęła w martwej sieci) – zaczynamy ją od nowa. */
     private var quiet = 0L
+    private var had = 0L
     private val guard = object : Runnable { override fun run() {
         val t = SystemClock.elapsedRealtime(); val waits = player.playWhenReady && player.mediaItemCount > 0 && played && player.playbackState == Player.STATE_BUFFERING
-        if (!waits) quiet = 0L else if (quiet == 0L) quiet = t else if (t - quiet > stuckMs + reserveMs() * 3L / 2) restart()
+        // dźwięk przybywa, choćby powoli: nie wolno go wyrzucać i zaczynać od zera
+        val has = player.totalBufferedDuration; val grows = has > had; had = has
+        if (!waits) quiet = 0L else if (quiet == 0L || grows) quiet = t else if (t - quiet > stuckMs) restart()
         main.postDelayed(this, 1000)
     } }
     init { main.postDelayed(guard, 1000) }
@@ -198,8 +91,10 @@ internal class Recovery(private val player: Player, private val reserveMs: () ->
         player.stop(); main.removeCallbacks(again); main.post(again)
     }
     fun networkBack() {
+        Link.changed.incrementAndGet()
         if (!player.playWhenReady || player.mediaItemCount == 0 || player.isPlaying) return
-        if (active || played && player.playbackState == Player.STATE_BUFFERING) { tries = 0; restart() }
+        // strumień na żywo sam otwiera nowe połączenie (Link.changed), a to, co już pobrał, zostaje
+        if (active || played && player.playbackState == Player.STATE_BUFFERING && Link.live.get() == 0) { tries = 0; restart() }
     }
     fun reset() { main.removeCallbacks(again); active = false; tries = 0; since = 0 }
     fun release() { reset(); main.removeCallbacks(guard); player.removeListener(this) }
@@ -223,5 +118,36 @@ internal class Recovery(private val player: Player, private val reserveMs: () ->
         val t = SystemClock.elapsedRealtime(); if (since == 0L) since = t
         if (t - since > 60 * 60_000L) return false
         active = true; tries++; main.removeCallbacks(again); main.postDelayed(again, delay); return true
+    }
+}
+
+/** Zapas dźwięku rośnie w trakcie słuchania: w trasie stacja gra o 2% wolniej, aż zbierze się zapas na dziury w zasięgu. Potem wraca zwykłe tempo.
+ *  Stacja nadaje na żywo, więc inaczej zapasu nie da się powiększyć bez czekania w ciszy. */
+internal class Reserve(private val player: Player, private val targetMs: () -> Long, private val travelling: () -> Boolean) {
+    private val main = Handler(Looper.getMainLooper())
+    private var slow = false
+    private val step = object : Runnable { override fun run() {
+        val target = targetMs(); val has = player.totalBufferedDuration
+        slow = Link.live.get() > 0 && player.isPlaying && travelling() && has < (if (slow) target else target - 5_000)
+        val speed = if (slow) SPEED else 1f
+        if (player.playbackParameters.speed != speed) player.playbackParameters = PlaybackParameters(speed, speed)
+        main.postDelayed(this, 1000)
+    } }
+    init { main.postDelayed(step, 1000) }
+    fun release() = main.removeCallbacks(step)
+    companion object { const val SPEED = 0.98f }
+}
+
+/** Kiedy zacząć grać: krótko po włączeniu stacji, a po przerwie w zasięgu – gdy zbierze się rozsądny zapas albo gdy dłużej nie ma na co czekać. */
+internal class StartRule(private val bigReserve: () -> Boolean, private val now: () -> Long = { SystemClock.elapsedRealtime() }) {
+    private var since = 0L
+    private var asked = 0L
+    fun ready(bufferedMs: Long, again: Boolean): Boolean {
+        val t = now(); if (since == 0L || t - asked > 3_000) since = t
+        asked = t; val waited = t - since
+        val ok = if (bigReserve()) bufferedMs >= 12_000 || bufferedMs >= 3_000 && waited >= 8_000
+            else if (again) bufferedMs >= 5_000 || bufferedMs >= 2_500 && waited >= 3_000 else bufferedMs >= 2_500
+        if (ok) since = 0L
+        return ok
     }
 }
