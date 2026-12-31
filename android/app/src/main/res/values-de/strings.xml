@@ -10,5 +10,8 @@
     <string name="cast_on">Wiedergabe auf:</string>
     <string name="song_keep">Titel merken</string>
     <string name="song_drop">Aus gemerkten Titeln entfernen</string>
+    <string name="pilot_on">Telepilot wartet</string>
+    <string name="pilot_text">Das Radio lässt sich vom anderen Handy einschalten</string>
+    <string name="pilot_off">Telepilot ausschalten</string>
     <string name="cast_end">Streaming beenden</string>
 </resources>

@@ -10,5 +10,8 @@
     <string name="cast_on">In riproduzione su:</string>
     <string name="song_keep">Salva brano</string>
     <string name="song_drop">Rimuovi dai brani salvati</string>
+    <string name="pilot_on">Telepilot è in attesa</string>
+    <string name="pilot_text">Puoi accendere la radio dall’altro telefono</string>
+    <string name="pilot_off">Disattiva Telepilot</string>
     <string name="cast_end">Interrompi trasmissione</string>
 </resources>

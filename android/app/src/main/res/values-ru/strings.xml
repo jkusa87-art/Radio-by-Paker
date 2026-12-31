@@ -10,5 +10,8 @@
     <string name="cast_on">Играет на:</string>
     <string name="song_keep">Запомнить песню</string>
     <string name="song_drop">Удалить из запомненных</string>
+    <string name="pilot_on">Telepilot ждёт</string>
+    <string name="pilot_text">Радио можно включить с другого телефона</string>
+    <string name="pilot_off">Выключить Telepilot</string>
     <string name="cast_end">Остановить трансляцию</string>
 </resources>
