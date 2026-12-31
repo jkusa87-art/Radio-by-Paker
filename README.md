@@ -83,6 +83,7 @@ Coś nie działa albo czegoś brakuje? **[Napisz albo nagraj wiadomość głosow
 - **Logo stacji** i **tytuł utworu, który właśnie leci** (metadane strumienia; w przeglądarce – gdy serwer stacji go udostępnia).
 - **Lista stacji aktualizuje się sama**: katalog [Radio Browser](https://www.radio-browser.info) jest pobierany na bieżąco, a ulubione stacje co kilka godzin dostają nowy adres strumienia, logo i nazwę, jeśli stacja je zmieni. Niedziałające stacje są ukryte.
 - **Ulubione**, **Ostatnio słuchane** (3 pozycje + „Pokaż więcej”), poprzednia/następna stacja, głośność, kopiowanie tytułu utworu, strona stacji.
+- **Telepilot**: drugi telefon steruje radiem przez przeglądarkę, bez instalowania. Włącz go w Narzędziach i zeskanuj kod QR; w samochodzie stację zmieni pasażer.
 - **Android**: radio gra w tle, z powiadomieniem i sterowaniem z ekranu blokady i słuchawek.
 - **Komputer**: klawisze multimedialne i nakładka Windows z nazwą stacji i utworem.
 - Program sam informuje o nowej wersji.

@@ -11,6 +11,7 @@ const https = require('https');
 const { pathToFileURL } = require('url');
 const { randomBytes } = require('crypto');
 const S = require('./security');
+const pilot = require('./pilot'); // Telepilot: sterowanie z drugiego telefonu
 const mowa = require('./mowa'); // szukanie stacji głosem
 const APP_URL = pathToFileURL(path.join(__dirname, 'app', 'index.html')).href;
 const trusted = e => win && !win.isDestroyed() && e.sender === win.webContents && e.senderFrame === win.webContents.mainFrame && e.senderFrame.url === APP_URL;
@@ -188,6 +189,16 @@ function recStart(url, name, hops = 0, seq = 0) {
   req.on('error', () => { if (seq !== recSeq) return; recPending = null; if (!rec) recSend({ on: false, error: 1 }); else recStop(); });
 }
 
+/* ---------- Telepilot: pytania z telefonu odpowiada okno programu ---------- */
+let pilotN = 0; const pilotWait = new Map();
+const pilotFile = () => path.join(app.getPath('userData'), 'telepilot.json');
+const pilotRead = () => { try { return JSON.parse(fs.readFileSync(pilotFile(), 'utf8')) || {}; } catch { return {}; } };
+const pilotAsk = (c) => new Promise((ok, no) => { if (!win || win.isDestroyed()) return no(new Error('okno')); const n = ++pilotN, t = setTimeout(() => { pilotWait.delete(n); no(new Error('czas')); }, 14000); pilotWait.set(n, (s) => { clearTimeout(t); pilotWait.delete(n); if (s) ok(s); else no(new Error('odmowa')); }); win.webContents.send('pilot', n, c); });
+async function pilotSet(on, fresh) {
+  const o = pilotRead(); if (fresh) { pilot.stop(); o.key = ''; } if (on) try { o.key = await pilot.start(o.key, pilotAsk); } catch { on = false; } else pilot.stop();
+  o.on = on; try { fs.mkdirSync(path.dirname(pilotFile()), { recursive: true }); fs.writeFileSync(pilotFile(), JSON.stringify(o)); } catch { /* tylko do odczytu */ } return pilot.state();
+}
+
 /* ---------- Chromecast: wyszukiwanie urządzeń w sieci i przesyłanie strumienia ---------- */
 let castClient = null;
 function castList() { return castClient ? castClient.devices.map((d) => ({ host: d.host, name: d.friendlyName || d.name || d.host })) : []; }
@@ -315,6 +326,9 @@ else {
     if (win && !win.isDestroyed()) win.focus(); return r;
   });
   safeOn('voiceStop', () => mowa.stop());
+  safeHandle('pilot', (e, on, fresh) => pilotSet(on === true, fresh === true));
+  safeHandle('pilotState', () => pilot.state());
+  safeOn('pilotRe', (e, n, s) => { const f = pilotWait.get(n); if (f) f(typeof s === 'string' ? s : ''); });
   safeOn('castScan', () => castScan());
   safeOn('castPlay', (e, h, u, n, l, c) => authorize(u) && castPlay(String(h), String(u), String(n || ''), String(l || ''), String(c || '')));
   safeOn('castStop', (e, h) => castStop(String(h)));
@@ -350,9 +364,10 @@ else {
       cb({ responseHeaders: h });
     });
     createWindow();
+    if (pilotRead().on) pilotSet(true);
     try { buildTray(); } catch { tray = null; }
     mediaKeys(true);
   });
-  app.on('will-quit', () => { globalShortcut.unregisterAll(); mowa.quit(); recStop(); tsStop(); if (tsSrv) tsSrv.close(); try { if (castClient) castClient.devices.forEach((d) => { try { d.close(); } catch { /* ignoruj */ } }); } catch { /* ignoruj */ } });
+  app.on('will-quit', () => { globalShortcut.unregisterAll(); pilot.stop(); mowa.quit(); recStop(); tsStop(); if (tsSrv) tsSrv.close(); try { if (castClient) castClient.devices.forEach((d) => { try { d.close(); } catch { /* ignoruj */ } }); } catch { /* ignoruj */ } });
   app.on('window-all-closed', () => app.quit());
 }

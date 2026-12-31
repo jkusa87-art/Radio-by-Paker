@@ -230,6 +230,7 @@ jobs:
           node tests/loga.cjs
           node tests/foldery.cjs
           node tests/zapamietane.cjs
+          node tests/telepilot.cjs
           node tests/wielkosc.cjs
           (cd tv && npm ci --no-audit --no-fund && node build.js)
           node tests/tv.js

@@ -1,6 +1,7 @@
 Radio by Paker – biblioteki obce / third-party libraries
 
 hls.js 1.x — Apache License 2.0 — Copyright (c) 2017 Dailymotion; video-dev contributors — https://github.com/video-dev/hls.js
+QR Code Generator for JavaScript — MIT License — Copyright (c) 2009 Kazuhiko Arase — http://www.d-project.com/
 AndroidX Media3 (ExoPlayer, Session) — Apache License 2.0 — Copyright The Android Open Source Project — https://github.com/androidx/media
 AndroidX WebKit, AndroidX Core — Apache License 2.0 — Copyright The Android Open Source Project
 Electron — MIT License — Copyright (c) Electron contributors; Copyright (c) 2013-2020 GitHub Inc. — https://www.electronjs.org/

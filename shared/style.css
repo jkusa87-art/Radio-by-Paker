@@ -426,3 +426,6 @@ html.big2 #player .logo.big { width: 84px; height: 84px; } html.big3 #player .lo
   html.big2 #grid:not(.fd) { --station-row: 76px; } html.big3 #grid:not(.fd) { --station-row: 84px; }
   html.big2 #grid .logo { width: 58px; height: 58px; } html.big3 #grid .logo { width: 66px; height: 66px; } html.big3 .st .tx b { font-size: 25px; line-height: 1.05; } html.big3 .st .tx small { font-size: 15px; }
 }
+
+/* Telepilot */
+.pilot .pq{display:flex;gap:14px;align-items:center;flex-wrap:wrap}.pilot .pq>div{flex:1 1 200px;min-width:0}.pilot canvas{width:200px;height:200px;border-radius:10px;image-rendering:pixelated;flex:none}.pilot p{margin:4px 0}

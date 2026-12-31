@@ -376,6 +376,10 @@ class MainActivity : Activity() {
         /** Zapamiętane utwory: jedna lista dla programu, powiadomienia i Android Auto. */
         @JavascriptInterface fun songs(): String = SavedSongs.json(this@MainActivity)
         @JavascriptInterface fun saveSongs(json: String) { if (json.length <= 1024 * 1024) SavedSongs.save(this@MainActivity, json) }
+        /** Telepilot: sterowanie radiem z drugiego telefonu; pilotState() → {on, used, urls}. */
+        @JavascriptInterface fun pilot(on: Boolean) { Telepilot.want(this@MainActivity, on) }
+        @JavascriptInterface fun pilotNew() { Telepilot.newKey(this@MainActivity) }
+        @JavascriptInterface fun pilotState(): String = Telepilot.state(this@MainActivity).toString()
         /** Kraj wybrany w programie – z niego samochód bierze popularne stacje. */
         @JavascriptInterface fun country(cc: String) { PlaybackService.saveCountry(this@MainActivity, cc) }
         /** Okładki płyt przy utworach (tytuł jest wysyłany do bazy MusicBrainz). */

@@ -5,20 +5,15 @@ ManifestDPIAware true
 !define APPNAME "Radio by Paker"
 !define EXE "Radio by Paker.exe"
 !ifndef VERSION
-  !define VERSION "1.9.57"
+  !define VERSION "1.9.6"
 !endif
 !ifndef SRCDIR
   !define SRCDIR "..\dist\win-unpacked"
 !endif
 !define UNINSTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\PakerRadio"
 
-!ifdef LEGACY ; 32 bity, Windows 7 i nowsze
-OutFile "Radio-Windows7.exe"
-InstallDir "$PROGRAMFILES32\Radio by Paker"
-!else
 OutFile "Radio-Setup-${VERSION}.exe"
 InstallDir "$PROGRAMFILES64\Radio by Paker"
-!endif
 InstallDirRegKey HKLM "${UNINSTKEY}" "InstallLocation"
 RequestExecutionLevel admin
 SetCompressor /SOLID lzma
@@ -35,11 +30,7 @@ VIAddVersionKey "CompanyName" "Paker"
 !include "x64.nsh"
 !include "FileFunc.nsh"
 !include "LogicLib.nsh"
-!ifdef LEGACY
-  !include "WinVer.nsh"
-!endif
 !include "nsDialogs.nsh"
-!include "skroty.nsh"
 
 !define MUI_ICON "icon.ico"
 !define MUI_UNICON "icon.ico"
@@ -54,11 +45,7 @@ VIAddVersionKey "CompanyName" "Paker"
 !define MUI_LANGDLL_REGISTRY_VALUENAME "InstallerLanguage"
 
 !define MUI_WELCOMEPAGE_TITLE "$(T_WELCOME)"
-!ifdef LEGACY
-  !define MUI_WELCOMEPAGE_TEXT "$(T_WELCOME_TEXT)$\r$\n$\r$\n$(T_WIN7)"
-!else
-  !define MUI_WELCOMEPAGE_TEXT "$(T_WELCOME_TEXT)"
-!endif
+!define MUI_WELCOMEPAGE_TEXT "$(T_WELCOME_TEXT)"
 !define MUI_PAGE_CUSTOMFUNCTION_SHOW WelcomeAnimShow
 !define MUI_PAGE_CUSTOMFUNCTION_LEAVE WelcomeAnimLeave
 !insertmacro MUI_PAGE_WELCOME
@@ -129,9 +116,6 @@ FunctionEnd
 !insertmacro MUI_LANGUAGE "Turkish"
 !insertmacro MUI_LANGUAGE "SimpChinese"
 !include "langpage.nsh"
-!ifdef LEGACY
-  !include "win7.nsh"
-!endif
 !insertmacro MUI_RESERVEFILE_LANGDLL
 
 Name "$(APPTITLE)"
@@ -270,13 +254,13 @@ Section "Program" SecMain
   ${If} $0 != "Radio by Paker"
     StrCpy $INSTDIR "$INSTDIR\Radio by Paker"
   ${EndIf}
-!ifdef LEGACY
-  !insertmacro PakerInnaKopia "${UNINSTKEY}"
-!endif
   SetOutPath "$INSTDIR"
   File /r /x "*.pdb" "${SRCDIR}\*.*"
   File "license.txt"
   WriteUninstaller "$INSTDIR\Odinstaluj.exe"
+  ; Telepilot: telefony z tej samej sieci mogą sterować radiem, gdy użytkownik go włączy
+  nsExec::Exec 'netsh advfirewall firewall delete rule name="Radio by Paker"'
+  nsExec::Exec 'netsh advfirewall firewall add rule name="Radio by Paker" dir=in action=allow program="$INSTDIR\${EXE}" enable=yes profile=any remoteip=localsubnet'
 
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\App Paths\${EXE}" "" "$INSTDIR\${EXE}"
   Delete "$SMPROGRAMS\Radio by Paker.lnk"
@@ -320,38 +304,26 @@ FunctionEnd
 
 Function .onInit
   Call LangParse
-!ifdef LEGACY
-  ${IfNot} ${AtLeastWin7}
-    MessageBox MB_ICONSTOP "$(M_WIN7)"
-    Abort
-  ${EndIf}
-  ${If} ${RunningX64} ; ten sam wpis co wydanie 64-bitowe, żeby widział go Menedżer
-    SetRegView 64
-  ${EndIf}
-!else
   ${IfNot} ${RunningX64}
     MessageBox MB_ICONSTOP "$(M_X64)"
     Abort
   ${EndIf}
   SetRegView 64
-!endif
 FunctionEnd
 
 Function un.onInit
   !insertmacro MUI_UNGETLANGUAGE
-  ${If} ${RunningX64}
-    SetRegView 64
-  ${EndIf}
+  SetRegView 64
 FunctionEnd
 
 Section "Uninstall"
   SetShellVarContext all
   nsExec::Exec 'taskkill /im "${EXE}" /f'
   Sleep 300
+  nsExec::Exec 'netsh advfirewall firewall delete rule name="Radio by Paker"'
   DeleteRegKey HKLM "Software\Microsoft\Windows\CurrentVersion\App Paths\${EXE}"
   DeleteRegKey HKLM "Software\Paker\Radio"
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "io.github.jkusa87art.radio"
-  !insertmacro PakerUsunSkroty "$INSTDIR\${EXE}" all
   Delete "$SMPROGRAMS\Radio by Paker.lnk"
   Delete "$SMPROGRAMS\Radio by Paker.lnk"
   Delete "$SMPROGRAMS\Radio by Paker.lnk"
@@ -367,7 +339,6 @@ Section "Uninstall"
   Delete "$SMPROGRAMS\Radyo by Paker.lnk"
   Delete "$SMPROGRAMS\电台 by Paker.lnk"
   !include "uninstall-files.nsh"
-  Delete "$INSTDIR\license.txt"
   Delete "$INSTDIR\Odinstaluj.exe"
   RMDir "$INSTDIR"
   DeleteRegKey HKLM "${UNINSTKEY}"

@@ -312,6 +312,34 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
+    /* ---------- Telepilot: polecenia z drugiego telefonu (Telepilot.kt woła to ze swojego wątku) ---------- */
+    private fun <T> onMain(f: () -> T): T? {
+        val r = java.util.concurrent.FutureTask(f); main.post(r)
+        return try { r.get(4, java.util.concurrent.TimeUnit.SECONDS) } catch (e: Exception) { null }
+    }
+    private fun pilotState(): JSONObject {
+        val p = basePlayer; val now = try { JSONObject(stationJson) } catch (e: org.json.JSONException) { JSONObject() }; val song = nowPlaying()?.third.orEmpty()
+        val on = p != null && p.playWhenReady && p.mediaItemCount > 0 && p.playbackState != Player.STATE_IDLE && p.playbackState != Player.STATE_ENDED
+        return JSONObject().put("name", now.optString("name")).put("id", now.optString("id")).put("logo", now.optString("logo")).put("title", song).put("cover", cover.second.takeIf { song.isNotEmpty() && cover.first == song }.orEmpty())
+            .put("on", on && p?.isPlaying == true).put("busy", (on && p?.isPlaying != true) || (p?.playWhenReady == true && reconnecting))
+    }
+    private fun pilot(c: JSONObject): JSONObject? {
+        val id = c.optString("id")
+        when (c.optString("a")) {
+            "list" -> {
+                val l = when (c.optString("k")) { "favs" -> stations("favs"); "recent" -> stations("recent"); "popular" -> try { popular() } catch (e: Exception) { return null }; "find" -> if (c.optString("q").isBlank()) emptyList() else try { search(c.optString("q")) } catch (e: Exception) { return null }; else -> return null }
+                return JSONObject().put("first", true).put("list", JSONArray(l.take(100).map { JSONObject().put("id", it.optString("id")).put("name", it.optString("name")).put("logo", it.optString("logo")) }))
+            }
+            "play" -> onMain { find(id)?.let { o -> basePlayer?.let { p -> p.setMediaItem(chosen(o)); p.prepare(); p.play() } } }
+            "start" -> onMain { last()?.let { o -> basePlayer?.let { p -> p.setMediaItem(chosen(o, true)); p.prepare(); p.play() } } }
+            "stop" -> onMain { basePlayer?.stop() }
+            "next" -> onMain { session?.player?.seekToNext() }
+            "prev" -> onMain { session?.player?.seekToPrevious() }
+            "up", "down" -> try { (getSystemService(AUDIO_SERVICE) as android.media.AudioManager).adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, if (c.optString("a") == "up") android.media.AudioManager.ADJUST_RAISE else android.media.AudioManager.ADJUST_LOWER, android.media.AudioManager.FLAG_SHOW_UI) } catch (e: SecurityException) { /* tryb „Nie przeszkadzać” */ }
+        }
+        return onMain { pilotState() }
+    }
+
     override fun onCreate() {
         super.onCreate()
         val player = buildPlayer(this) { getSharedPreferences("radio", 0).getInt("reserve", 0) }
@@ -353,6 +381,7 @@ class PlaybackService : MediaLibraryService() {
                 shown.toList().forEach { session?.notifyChildrenChanged(it, inDir(it.removePrefix(DIR)).size.coerceAtLeast(1), null) }
             } else session?.notifyChildrenChanged(k, stations(k).size.coerceAtLeast(1), null)
         }
+        Telepilot.attach(this, ::pilot)
     }
 
     /** Zasięg wrócił: łączymy się od razu, nie czekając na kolejną próbę. */
@@ -376,6 +405,7 @@ class PlaybackService : MediaLibraryService() {
     }
 
     override fun onDestroy() {
+        Telepilot.detach()
         timer.removeCallbacksAndMessages(null); stopPlayback = null; onList = null; SavedSongs.onChange = null; main.removeCallbacks(showHeart); work.shutdown()
         try { (getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager).unregisterNetworkCallback(network) } catch (e: Exception) { /* nie było zgłoszone */ }
         recovery?.release(); recovery = null; Recorder.ended()

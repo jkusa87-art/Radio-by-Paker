@@ -134,6 +134,9 @@ Section "Program" SecMain
   File /r /x "*.pdb" "${SRCDIR}\*.*"
   File "license.txt"
   WriteUninstaller "$INSTDIR\Odinstaluj.exe"
+  ; Telepilot: telefony z tej samej sieci mogą sterować radiem, gdy użytkownik go włączy
+  nsExec::Exec 'netsh advfirewall firewall delete rule name="Radio by Paker"'
+  nsExec::Exec 'netsh advfirewall firewall add rule name="Radio by Paker" dir=in action=allow program="$INSTDIR\${EXE}" enable=yes profile=any remoteip=localsubnet'
 
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\App Paths\${EXE}" "" "$INSTDIR\${EXE}"
 @DELLINKS@
@@ -180,6 +183,7 @@ Section "Uninstall"
   SetShellVarContext all
   nsExec::Exec 'taskkill /im "${EXE}" /f'
   Sleep 300
+  nsExec::Exec 'netsh advfirewall firewall delete rule name="Radio by Paker"'
   DeleteRegKey HKLM "Software\Microsoft\Windows\CurrentVersion\App Paths\${EXE}"
   DeleteRegKey HKLM "Software\Paker\Radio"
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "io.github.jkusa87art.radio"

@@ -79,6 +79,7 @@ Something not working or missing? **[Write or record a voice message](https://pa
 
 ## Features
 
+- **Telepilot**: a second phone controls the radio in its browser, nothing to install. Turn it on in Tools and scan the QR code; in the car a passenger can change the station.
 - **Thousands of stations** from 200+ countries: most popular in a chosen country, most popular worldwide, **genres** and **search** by name.
 - **Station logos** and **the song that is playing right now** (stream metadata; in the browser when the station server provides it).
 - **The station list updates itself**: the [Radio Browser](https://www.radio-browser.info) directory is loaded live, and favourite stations get a new stream address, logo and name every few hours if the station changes them. Broken stations are hidden.

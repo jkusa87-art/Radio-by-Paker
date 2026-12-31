@@ -457,6 +457,24 @@
   };
 
   if (D && D.onKey) D.onKey((k) => window.Radio.key(k));
+  /* Telepilot na komputerze: polecenie z drugiego telefonu → odpowiedź (na Androidzie robi to usługa radia) */
+  let pilotList = [];
+  if (D && D.onPilot) D.onPilot(async (c) => {
+    if (c.a === 'list') {
+      const s = String(c.q || '').trim(); let l = [];
+      if (c.k === 'favs') l = favs; else if (c.k === 'recent') l = recent;
+      else if (c.k === 'popular') l = C.withExtra(C.stations(await api(C.query({ cc, limit: 100 }))), { cc });
+      else if (c.k === 'find' && s) l = C.withExtra(C.stations([].concat(...await Promise.all(C.spellings(s).map((name) => api(C.query({ name, limit: 100 })))))), { q: s, cc: '' });
+      l = playable(l).slice(0, 100); pilotList = l.concat(pilotList).slice(0, 500);
+      return { first: true, list: l.map((x) => ({ id: x.id, name: x.name, logo: logoUrl(x) || '' })) };
+    }
+    if (c.a === 'play') { const f = (x) => x.id === c.id, s = favs.find(f) || recent.find(f) || pilotList.find(f); if (s) { setLine(favs.some(f) ? favs : pilotList.some(f) ? pilotList.filter((x, i) => pilotList.findIndex((y) => y.id === x.id) === i) : [s], s); play(s); } }
+    else if (c.a === 'start') { const s = cur || recent[0] || favs[0]; if (s && !(playing || buffering)) play(s); }
+    else if (c.a === 'stop') { if (playing || buffering) stop(); }
+    else if (c.a === 'next' || c.a === 'prev') step(c.a === 'next' ? 1 : -1);
+    else if (c.a === 'up' || c.a === 'down') { setVolume(Math.round((volume + (c.a === 'up' ? .1 : -.1)) * 100) / 100); renderPlayer(); }
+    return { name: cur ? cur.name : '', id: cur ? cur.id : '', logo: cur ? logoUrl(cur) || '' : '', title: nowTitle || '', cover: coverNow() ? cover : '', on: playing, busy: buffering };
+  });
 
   function mediaSession() {
     if (android || !('mediaSession' in navigator) || !cur) return;
@@ -1121,10 +1139,30 @@
   window.Radio.onRec = (json) => { try { onRec(JSON.parse(json)); } catch (e) { /* brak */ } };
   if (android && canRec) try { recSt = Object.assign(recSt, JSON.parse(A.recState())); } catch (e) { /* bez nagrania */ }
 
+  /* ---------- Telepilot: kod QR, który zamienia drugi telefon w pilota ---------- */
+  const canPilot = !!((D && D.pilot) || (A && A.pilot)); let pilotAt = 0, pilotT = 0;
+  const pilotSt = async () => (D ? D.pilotState() : JSON.parse(A.pilotState()));
+  function qrLib() { return window.qrcode ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'lib/qrcode.js'; s.onload = ok; s.onerror = no; document.head.append(s); }); }
+  async function pilotDlg() {
+    clearTimeout(pilotT); await qrLib(); const o = await pilotSt(), u = o.urls[pilotAt % (o.urls.length || 1)] || '';
+    const d = openDialog(T('Telepilot'), `<div class="tools pilot"><p>${T('Steruj radiem z drugiego telefonu, bez instalowania czegokolwiek. W samochodzie stację zmieni pasażer.')}</p>
+      <label class="row"><input type="checkbox" id="tp-po"${o.on ? ' checked' : ''}> ${T('Włącz Telepilot')}</label>
+      ${o.on && u ? `<div class="pq"><canvas id="tp-pc" role="img" aria-label="${esc(T('Kod QR'))}"></canvas><div><p>${T('Zeskanuj kod aparatem drugiego telefonu i otwórz link. Oba urządzenia muszą być w tej samej sieci Wi-Fi.')}</p><p class="mut" id="tp-pu">${o.used ? T('Telepilot jest używany.') : T('Czekam na telefon…')}</p></div></div>
+      <div class="row"><button type="button" class="btn s" id="tp-pcp">${T('Kopiuj link')}</button><button type="button" class="btn s" id="tp-pn">${T('Nowy kod')}</button>${o.urls.length > 1 ? `<button type="button" class="btn s" id="tp-pa">${T('Inna sieć')}</button>` : ''}</div>` : o.on ? `<p>${T('Połącz się z siecią Wi-Fi albo włącz w telefonie hotspot.')}</p><div class="row"><button type="button" class="btn s" id="tp-pr">${T('Sprawdź ponownie')}</button></div>` : ''}
+      ${android ? `<p class="mut">${T('W samochodzie bez Wi-Fi: włącz hotspot w telefonie z radiem i połącz z nim drugi telefon.')}</p>` : ''}<p class="mut">${T('Nowy kod odłącza telefony, które zeskanowały poprzedni.')}</p></div>`, 'tl');
+    const cv = $('#tp-pc'); if (cv) { const q = window.qrcode(0, 'M'); q.addData(u); q.make(); const n = q.getModuleCount(), z = 6; cv.width = cv.height = (n + 8) * z; const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.width); x.fillStyle = '#000'; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (q.isDark(i, j)) x.fillRect((j + 4) * z, (i + 4) * z, z, z); }
+    const again = (id) => { pilotDlg().then(() => { const b = $(id); if (b) b.focus(); }); };
+    $('#tp-po').onchange = async (e) => { const on = e.target.checked; if (D) await D.pilot(on); else A.pilot(on); again('#tp-po'); };
+    if ($('#tp-pcp')) $('#tp-pcp').onclick = () => copy(u); if ($('#tp-pn')) $('#tp-pn').onclick = async () => { if (D) await D.pilot(true, true); else A.pilotNew(); again('#tp-pn'); };
+    if ($('#tp-pa')) $('#tp-pa').onclick = () => { pilotAt++; again('#tp-pa'); }; if ($('#tp-pr')) $('#tp-pr').onclick = () => again('#tp-pr');
+    (function watch() { pilotT = setTimeout(async () => { const p = $('#tp-pu'); if (!p || $('#dlg').hidden) return; const s = await pilotSt(); p.textContent = s.used ? T('Telepilot jest używany.') : T('Czekam na telefon…'); watch(); }, 2000); })();
+    return d;
+  }
+
   function toolsDlg() {
     const left = sleepAt ? Math.max(1, Math.ceil((sleepAt - Date.now()) / 60000)) : 0;
     const d = openDialog(T('Narzędzia'), `<div class="tools">
-      <div class="row"><button type="button" class="btn s" id="hw">${T('Jak to działa')}</button><button type="button" class="btn s" id="sgs">${T('Zapamiętane utwory')}${songs.length ? ` (${num.format(songs.length)})` : ''}</button></div>
+      <div class="row"><button type="button" class="btn s" id="hw">${T('Jak to działa')}</button><button type="button" class="btn s" id="sgs">${T('Zapamiętane utwory')}${songs.length ? ` (${num.format(songs.length)})` : ''}</button>${canPilot ? `<button type="button" class="btn s" id="tp">${T('Telepilot')}</button>` : ''}</div>
       <h4>${T('Wielkość kafelków i napisów')}</h4>
       <div class="row">${[[1, 'Zwykła'], [2, 'Duża'], [3, 'Bardzo duża']].map((e) => `<button type="button" class="btn s${size === e[0] ? '' : ' off'}" data-sz="${e[0]}" aria-pressed="${size === e[0]}">${T(e[1])}</button>`).join('')}</div>
       <h4>${T('Timer snu')}</h4>
@@ -1167,7 +1205,7 @@
     </div>`, 'tl');
     d.querySelectorAll('[data-sl]').forEach((b) => { b.onclick = () => { setSleep(+b.dataset.sl); toolsDlg(); }; });
     d.querySelectorAll('[data-sz]').forEach((b) => { b.onclick = () => { setSize(+b.dataset.sz); page = 0; render(); renderPlayer(); toolsDlg(); const n = document.querySelector(`[data-sz="${size}"]`); if (n) n.focus(); }; });
-    $('#sgs').onclick = songsDlg;
+    $('#sgs').onclick = songsDlg; if ($('#tp')) $('#tp').onclick = pilotDlg;
     d.querySelectorAll('[data-ks]').forEach((b) => { b.onclick = () => { const h = hist[+b.dataset.ks]; keepSong({ id: h.id, name: h.n }, h.title, h.t); d.querySelectorAll('[data-ks]').forEach((x) => { const g = hist[+x.dataset.ks], on = kept(g, g.title); x.classList.toggle('on', on); x.title = T(on ? 'Usuń z zapamiętanych' : 'Zapamiętaj utwór'); }); $('#sgs').textContent = T('Zapamiętane utwory') + (songs.length ? ` (${num.format(songs.length)})` : ''); renderPlayer(); }; });
     d.querySelectorAll('[data-yt]').forEach((b) => { b.onclick = () => openUrl('https://www.youtube.com/results?search_query=' + encodeURIComponent(hist[+b.dataset.yt].title)); });
     d.querySelectorAll('[data-cp]').forEach((b) => { b.onclick = () => copy(hist[+b.dataset.cp].title); });
