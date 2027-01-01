@@ -78,6 +78,7 @@ class FloatTest {
         play(); waitFor("pasek po włączeniu stacji") { FloatBar.shown && FloatBar.label == "Moja a" }; assertFalse(FloatBar.open)
         Thread.sleep(800); tap(R.string.app_name); waitFor("rozwinięcie") { FloatBar.open }
         Thread.sleep(600); sh("screencap -p /sdcard/pasek.png")
+        inst.runOnMainSync { for (k in intArrayOf(R.string.f_prev, R.string.f_stop, R.string.f_next, R.string.f_open, R.string.f_close)) { val v = all(FloatBar.window!!).first { it.contentDescription == ctx.getString(k) }; val r = android.graphics.Rect(); assertTrue("ucięty przycisk: ${v.contentDescription}", v.getGlobalVisibleRect(r) && r.width() == v.width && r.height() == v.height) } }
         tap(R.string.f_next); waitFor("następna stacja") { FloatBar.label == "Moja b" }
         tap(R.string.f_prev); waitFor("poprzednia stacja") { FloatBar.label == "Moja a" }
         tap(R.string.f_stop); waitFor("zatrzymanie") { !controller.isPlaying }; assertTrue("pasek znika od razu po zatrzymaniu", FloatBar.shown)
