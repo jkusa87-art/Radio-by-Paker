@@ -420,6 +420,8 @@ html.big2 #player .logo.big { width: 84px; height: 84px; } html.big3 #player .lo
   html.big #grid .logo { width: 58px; height: 58px; } html.big3 #grid .logo { width: 70px; height: 70px; } html.big3 .st .tx b { font-size: 22px; } html.big2 .st .tx b { font-size: 19px; }
   html.big #player .logo.big { width: 52px; height: 52px; } html.big #player .np { -webkit-line-clamp: 1; font-size: 19px; } html.big #player .now b { font-size: 21px; }
 }
+/* dwa rzędy na niskim ekranie: wysokość kafelka liczy program, logo dopasowuje się do niej */
+#grid.tight:not(.fd) .logo { width: calc(var(--station-row) - 14px); height: calc(var(--station-row) - 14px); } #grid.tight:not(.fd) .st { padding-top: 4px; padding-bottom: 4px; }
 /* małe radio w samochodzie (np. 800×480): odtwarzacz w jednym rzędzie, żeby zostało miejsce na stacje */
 @media (min-width: 601px) and (max-width: 900px) and (min-height: 421px) and (max-height: 560px) {
   html.big #player .vol { display: none; } html.big #player .logo.big { width: 72px; height: 72px; } html.big3 #player .now b { font-size: 25px; } html.big3 #player .np { font-size: 23px; } html.big2 #player .np { font-size: 19px; }

@@ -28,6 +28,12 @@ const raw = Array.from({ length: 40 }, (_, i) => ({ stationuuid: 's' + i, name: 
       if (r.out.length || !r.n) bad.push([n, width + 'x' + height, r.n, ...r.out].join(' '));
     }
   }
+  // telefon bokiem: kafelki lekko się zmniejszają, żeby zmieścił się drugi rząd, a na większym ekranie wracają do zwykłej wysokości
+  await p.setViewportSize({ width: 1024, height: 600 }); await p.locator('#tl').click(); await p.locator('[data-sz="1"]').click(); await p.keyboard.press('Escape');
+  const two = () => p.evaluate(() => { const g = document.querySelector('#grid'), l = [...g.querySelectorAll('.st')].map((e) => e.getBoundingClientRect()); return { n: l.length, cols: +g.style.getPropertyValue('--cols'), h: l[0].height, cut: l.some((r) => r.bottom > g.getBoundingClientRect().bottom + 1) }; });
+  await p.setViewportSize({ width: 817, height: 384 }); await p.waitForTimeout(350); let t2 = await two(); assert.ok(t2.n === 2 * t2.cols && t2.h >= 56 && t2.h < 72 && !t2.cut, JSON.stringify(t2));
+  await p.setViewportSize({ width: 1024, height: 600 }); await p.waitForTimeout(350); t2 = await two(); assert.strictEqual(t2.h, 72);
+  await p.locator('#tl').click(); await p.locator('[data-sz="3"]').click(); await p.keyboard.press('Escape');
   await p.reload(); await ready(); assert.ok(await p.evaluate(() => document.documentElement.classList.contains('big3')));
   assert.deepStrictEqual(bad, []); assert.deepStrictEqual(errors, []); await b.close(); srv.close(); console.log('wielkosc: OK');
 })().catch((e) => { console.error(e); process.exit(1); });

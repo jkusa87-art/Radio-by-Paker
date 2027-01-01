@@ -715,7 +715,7 @@
   /* Wielkość kafelków i napisów odtwarzacza: 1 zwykła, 2 duża, 3 bardzo duża (np. radio w samochodzie, oglądane z fotela kierowcy) */
   function setSize(n) { size = n === 2 || n === 3 ? n : 1; store.set('size', size); const c = document.documentElement.classList; c.toggle('big', size > 1); c.toggle('big2', size === 2); c.toggle('big3', size === 3); }
   function measure() {
-    const g = $('#grid'); if (!g) return;
+    const g = $('#grid'); if (!g) return; g.classList.remove('tight'); g.style.removeProperty('--station-row');
     const gs = getComputedStyle(g), px = (value) => parseFloat(value) || 0;
     const w = g.clientWidth - px(gs.paddingLeft) - px(gs.paddingRight);
     const h = g.clientHeight - px(gs.paddingTop) - px(gs.paddingBottom);
@@ -724,6 +724,8 @@
     const gx = px(gs.columnGap), gy = px(gs.rowGap);
     const cols = Math.max(1, Math.floor((w + gx) / (cw + gx)));
     let rows = Math.max(1, Math.floor((h + gy) / (ch + gy)));
+    // telefon bokiem: gdy do drugiego rzędu brakuje niewiele, kafelki robią się trochę niższe zamiast zostawić puste miejsce
+    if (rows === 1 && !onDirs() && innerWidth > innerHeight && innerHeight <= 480) { const low = Math.floor((h - gy) / 2); if (low >= [56, 66, 80][size - 1]) { rows = 2; g.classList.add('tight'); g.style.setProperty('--station-row', low + 'px'); } }
     if (onDirs()) rows = Math.min(matchMedia('(max-height: 420px) and (orientation: landscape)').matches ? Math.max(3, rows) : rows, Math.max(6, Math.ceil(dirTiles().length / cols))); // foldery jeden pod drugim: 6 w kolumnie, obok następne; na bardzo niskim ekranie listę się przewija
     g.style.setProperty('--cols', cols); g.style.setProperty('--rows', rows);
     perPage = cols * rows;
