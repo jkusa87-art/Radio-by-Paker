@@ -60,7 +60,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val dark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-        val bar = Color.parseColor(if (dark) "#13203A" else "#FFFFFF")
+        val bar = Color.parseColor(if (dark) "#141B2A" else "#FFFFFF")
         window.statusBarColor = bar
         window.navigationBarColor = bar
         @Suppress("DEPRECATION")
@@ -71,7 +71,7 @@ class MainActivity : Activity() {
             else @Suppress("DEPRECATION") window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or android.view.WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
         }
         web = WebView(this)
-        web.setBackgroundColor(Color.parseColor(if (dark) "#0D1526" else "#F3F5F9"))
+        web.setBackgroundColor(Color.parseColor(if (dark) "#0B101B" else "#F6F7FA"))
         setContentView(PakerEdge.wrap(this, web))
 
         val loader = WebViewAssetLoader.Builder().addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this)).build()
