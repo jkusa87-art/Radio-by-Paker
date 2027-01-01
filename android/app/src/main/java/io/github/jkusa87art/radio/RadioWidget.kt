@@ -123,7 +123,8 @@ open class RadioWidget : AppWidgetProvider() {
                 when (action) {
                     ACTION_PREV -> p.seekToPrevious()
                     ACTION_NEXT -> p.seekToNext()
-                    ACTION_STATION -> start(MediaItem.Builder().setMediaId(intent.data?.schemeSpecificPart.orEmpty()).build())
+                    // stacja usunięta z ulubionych, zanim widżet się odświeżył: nie włączamy zamiast niej poprzedniej
+                    ACTION_STATION -> { val id = intent.data?.schemeSpecificPart.orEmpty(); if (list(c, "favs").any { it.optString("id") == id }) start(MediaItem.Builder().setMediaId(id).build()) else refresh(c) }
                     else -> if (p.playWhenReady && p.mediaItemCount > 0 && p.playbackState != androidx.media3.common.Player.STATE_IDLE) p.stop()
                         // puste szukanie = ostatnio słuchana stacja (onAddMediaItems)
                         else if (list(c, "recent").isNotEmpty() || list(c, "favs").isNotEmpty()) start(MediaItem.Builder().setMediaId("last").setRequestMetadata(MediaItem.RequestMetadata.Builder().setSearchQuery("").build()).build())
