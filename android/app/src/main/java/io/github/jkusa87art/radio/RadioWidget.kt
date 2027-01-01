@@ -50,12 +50,14 @@ open class RadioWidget : AppWidgetProvider() {
         /** Najpierw napisy i przyciski, a logo po chwili, gdy się wczytają (albo pobiorą). */
         internal fun paint(c: Context, mgr: AppWidgetManager, ids: IntArray, done: () -> Unit = {}) {
             io.execute {
-                try { for (wait in listOf(false, true)) for (id in ids) mgr.updateAppWidget(id, big(c, tall(mgr.getAppWidgetOptions(id)), wait)) }
+                try { for (wait in listOf(false, true)) for (id in ids) mgr.updateAppWidget(id, big(c, tall(mgr.getAppWidgetOptions(id)), wait, narrow(mgr.getAppWidgetOptions(id)))) }
                 catch (e: RuntimeException) { android.util.Log.w("RadioPaker", "widget", e) }
                 main.post(done)
             }
         }
         private fun tall(o: Bundle?) = (o?.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT) ?: 0) >= 200
+        /** Wąski ekran główny: przyciski pod nazwą, bo obok by się nie zmieściły. */
+        private fun narrow(o: Bundle?) = (o?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) ?: 0) in 1..299
         private fun send(c: Context, action: String, id: String = ""): PendingIntent = PendingIntent.getBroadcast(c, 2, Intent(c, RadioWidget::class.java).setAction(action).setData(Uri.fromParts("station", id, null)), FLAGS)
         private fun open(c: Context) = PendingIntent.getActivity(c, 1, Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), FLAGS)
         private fun list(c: Context, k: String): List<JSONObject> = try { val a = JSONArray(c.getSharedPreferences("w", 0).getString(k, "[]")); (0 until a.length()).mapNotNull { a.optJSONObject(it) }.filter { it.optString("id").isNotBlank() } } catch (e: org.json.JSONException) { emptyList() }
@@ -74,8 +76,8 @@ open class RadioWidget : AppWidgetProvider() {
             return v
         }
         private val SLOTS = intArrayOf(R.id.w_f1, R.id.w_f2, R.id.w_f3, R.id.w_f4, R.id.w_f5, R.id.w_f6, R.id.w_f7, R.id.w_f8, R.id.w_f9, R.id.w_f10)
-        internal fun big(c: Context, tall: Boolean, logos: Boolean): RemoteViews {
-            val v = RemoteViews(c.packageName, R.layout.widget_big); val f = face(c); val name = f.optString("name"); val title = f.optString("title")
+        internal fun big(c: Context, tall: Boolean, logos: Boolean, narrow: Boolean = false): RemoteViews {
+            val v = RemoteViews(c.packageName, if (narrow) R.layout.widget_narrow else R.layout.widget_big); val f = face(c); val name = f.optString("name"); val title = f.optString("title")
             v.setTextViewText(R.id.w_name, title.ifEmpty { name.ifEmpty { c.getString(R.string.app_name) } })
             v.setTextViewText(R.id.w_sub, if (title.isNotEmpty()) name else c.getString(R.string.w_about)); v.setViewVisibility(R.id.w_sub, if (title.isNotEmpty() || name.isEmpty()) View.VISIBLE else View.GONE)
             v.setImageViewResource(R.id.w_play, if (on(f)) R.drawable.w_stop else R.drawable.w_play)

@@ -297,9 +297,9 @@ class PlaybackService : MediaLibraryService() {
     private fun refreshHeart(ms: Long = 0) { main.removeCallbacks(showHeart); main.postDelayed(showHeart, ms) }
 
     /* Głośność ustawiona w programie razy ściszanie timera snu. */
-    private var volume = 1f
+    private var chosenVolume = 1f // nie „volume”: w odtwarzaczu poniżej ta nazwa oznacza jego własną głośność
     private var gain = 1f
-    private fun gain(g: Float) { val p = basePlayer ?: return; if (g == gain) return; if (gain == 1f) volume = p.volume; gain = g; p.volume = volume * g }
+    private fun gain(g: Float) { val p = basePlayer ?: return; if (g == gain) return; if (gain == 1f) chosenVolume = p.volume; gain = g; p.volume = chosenVolume * g }
     /* Widżety: odświeżamy je tylko wtedy, gdy zmieniło się coś, co na nich widać. */
     private val showFace = Runnable {
         val s = pilotState(); val old = face; face = s
@@ -494,7 +494,7 @@ class PlaybackService : MediaLibraryService() {
                 command == Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM || command == Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM ||
                 super.isCommandAvailable(command)
             override fun stop() { halt() }
-            override fun setVolume(v: Float) { volume = v; super.setVolume(v * gain) }
+            override fun setVolume(v: Float) { chosenVolume = v; super.setVolume(v * gain) }
             override fun seekToNext() { val f = onStep; if (f != null) f(1) else stepNative(1) }
             override fun seekToNextMediaItem() { seekToNext() }
             override fun seekToPrevious() { val f = onStep; if (f != null) f(-1) else stepNative(-1) }

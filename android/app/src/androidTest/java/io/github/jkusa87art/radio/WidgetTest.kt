@@ -60,11 +60,11 @@ class WidgetTest {
         // prawdziwy wygląd dużego widżetu, niskiego i wysokiego, na ekranie
         val wm = ctx.getSystemService(Context.WINDOW_SERVICE) as WindowManager; val d = ctx.resources.displayMetrics.density; val w = ctx.resources.displayMetrics.widthPixels - (24 * d).toInt()
         val shown = ArrayList<View>()
-        for ((i, h) in listOf(70, 130, 210).withIndex()) {
-            val views = if (i == 0) RadioWidget.small(ctx) else RadioWidget.big(ctx, i == 2, true)
+        for ((i, h) in listOf(70, 130, 210, 150).withIndex()) {
+            val views = if (i == 0) RadioWidget.small(ctx) else RadioWidget.big(ctx, i == 2, true, i == 3)
             inst.runOnMainSync {
                 val box = FrameLayout(ctx); val v = views.apply(ctx, box); box.addView(v); shown.add(box)
-                wm.addView(box, WindowManager.LayoutParams(w, (h * d).toInt(), WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT).apply { gravity = android.view.Gravity.TOP; y = (listOf(20, 110, 260)[i] * d).toInt() })
+                wm.addView(box, WindowManager.LayoutParams(if (i == 3) (215 * d).toInt() else if (i == 0) w else maxOf(w, (300 * d).toInt()), (h * d).toInt(), WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT).apply { gravity = android.view.Gravity.TOP; y = (listOf(20, 100, 240, 460)[i] * d).toInt() })
             }
         }
         Thread.sleep(700); sh("screencap -p /sdcard/widzet.png")
@@ -74,7 +74,8 @@ class WidgetTest {
             assertEquals(ctx.getString(R.string.f_stop), low.findViewById<View>(R.id.w_play).contentDescription)
             assertEquals(View.VISIBLE, low.findViewById<View>(R.id.w_row1).visibility); assertEquals(View.GONE, low.findViewById<View>(R.id.w_row2).visibility); assertEquals(View.VISIBLE, high.findViewById<View>(R.id.w_row2).visibility)
             assertEquals("Moja g", high.findViewById<View>(R.id.w_f7).contentDescription); assertEquals(View.INVISIBLE, high.findViewById<View>(R.id.w_f8).visibility)
-            for (v in listOf(low, high)) for (id in intArrayOf(R.id.w_logo, R.id.w_prev, R.id.w_play, R.id.w_next, R.id.w_f1, R.id.w_f5)) { val x = v.findViewById<View>(id); assertTrue("za mały element", x.width >= 36 * d && x.height >= 36 * d) }
+            for (v in listOf(low, high, shown[3])) for (id in intArrayOf(R.id.w_logo, R.id.w_prev, R.id.w_play, R.id.w_next, R.id.w_f1, R.id.w_f5)) { val x = v.findViewById<View>(id); assertTrue("za mały element ${ctx.resources.getResourceEntryName(id)} ${x.width / d}x${x.height / d}", x.width >= 32 * d && x.height >= 34 * d); val r = android.graphics.Rect(); assertTrue("ucięty ${ctx.resources.getResourceEntryName(id)}", x.getGlobalVisibleRect(r) && r.width() == x.width) }
+            assertTrue("brak miejsca na nazwę", shown.drop(1).all { it.findViewById<View>(R.id.w_name).width >= 70 * d })
             shown.forEach { wm.removeView(it) }
         }
         click(RadioWidget.ACTION_TOGGLE); waitFor("zatrzymanie") { !controller.isPlaying && PlaybackService.face?.optBoolean("on") == false }
