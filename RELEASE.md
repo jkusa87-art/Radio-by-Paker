@@ -1,5 +1,5 @@
-## radio 1.10.2
+## radio 1.10.3
 
-**Serduszko „Zapamiętaj utwór” widać zawsze:** dotąd znikało, gdy radio było zatrzymane. Teraz jest cały czas na dolnym pasku i na pełnym ekranie. Gdy radio gra, zapamiętuje utwór, a gdy stoi, otwiera listę zapamiętanych utworów.
+**Zmiana stacji na Androidzie bez spowolnienia muzyki:** w trasie radio zbiera zapas dźwięku, grając odrobinę wolniej. Dotąd zwalniało nagle, zaraz po włączeniu stacji, i było to słychać. Teraz nowa stacja zaczyna w zwykłym tempie, a tempo zmienia się dopiero po chwili, bardzo małymi krokami. Zapas na dziury w zasięgu zbiera się nadal.
 
-**The Save song heart is always visible:** until now it disappeared while the radio was stopped. It now stays on the bottom bar and in full screen. While the radio is playing it saves the song, and when stopped it opens your list of saved songs.
+**Changing stations on Android no longer slows the music down:** on the road the radio builds up spare sound by playing slightly slower. Until now it slowed down suddenly, right after a station started, and you could hear it. A new station now starts at normal speed, and the speed changes only after a while, in very small steps. Spare sound for gaps in coverage is still collected.

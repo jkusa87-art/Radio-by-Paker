@@ -421,7 +421,7 @@ class PlaybackService : MediaLibraryService() {
         recovery = Recovery(player) { online() }.also { player.addListener(it) }
         val big = { getSharedPreferences("radio", 0).getInt("reserve", 0) > 0 }
         // w domu tempo zostaje bez zmian: zapas rośnie tylko na karcie SIM, po niedawnym zacięciu albo gdy ktoś go włączył
-        reserve = Reserve(player, { if (big()) 60_000L else 30_000L }) { big() || cellular || Link.troubleAt.let { it > 0 && Link.now() - it < 30 * 60_000L } }
+        reserve = Reserve(player, targetMs = { if (big()) 60_000L else 30_000L }) { big() || cellular || Link.troubleAt.let { it > 0 && Link.now() - it < 30 * 60_000L } }
         try { (getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager).registerDefaultNetworkCallback(network) } catch (e: Exception) { /* bez powiadomień o sieci */ }
         player.addListener(SongTitles(player, { try { JSONObject(stationJson).optString("cc") } catch (e: Exception) { "" } }, ::findCover) { try { val o = JSONObject(stationJson); LogoProvider.uri(this, o.optString("name"), o.optString("logo")) } catch (e: Exception) { null } })
         player.addListener(object : Player.Listener { override fun onMediaMetadataChanged(md: MediaMetadata) = refreshHeart() })

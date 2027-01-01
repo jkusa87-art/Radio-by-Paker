@@ -118,12 +118,26 @@ class WeakSignalTest {
     }
     @Test fun reserveGrowsWhilePlaying() { // w trasie gra odrobinę wolniej, aż zbierze się zapas, potem w zwykłym tempie
         val s = Station(sound()); run(s.port, 0, { true }) { p, w, _ ->
-            waitFor(15_000, "start") { p.isPlaying }; val far = java.util.concurrent.atomic.AtomicLong(60_000); val r = main { Reserve(p, { far.get() }) { true } }
+            waitFor(15_000, "start") { p.isPlaying }; val far = java.util.concurrent.atomic.AtomicLong(60_000); val r = main { Reserve(p, 0, 1_000, { far.get() }) { true } }
             try {
-                waitFor(5_000, "wolniej") { p.playbackParameters.speed == Reserve.SPEED }; Thread.sleep(3_000); val a = main { p.totalBufferedDuration }; Thread.sleep(25_000); val b = main { p.totalBufferedDuration }
-                assertTrue("zapas $a -> $b ms", b > a + 150); far.set(1_000); waitFor(5_000, "zwykłe tempo") { p.playbackParameters.speed == 1f && p.isPlaying }; assertEquals(emptyList<String>(), w.errors.toList())
+                waitFor(10_000, "wolniej") { p.playbackParameters.speed == Reserve.SPEED }; Thread.sleep(3_000); val a = main { p.totalBufferedDuration }; Thread.sleep(25_000); val b = main { p.totalBufferedDuration }
+                assertTrue("zapas $a -> $b ms", b > a + 150); far.set(1_000); waitFor(10_000, "zwykłe tempo") { p.playbackParameters.speed == 1f && p.isPlaying }; assertEquals(emptyList<String>(), w.errors.toList())
             } finally { main { r.release() } }
         }; s.close()
+    }
+    @Test fun tempoNeverJumps() { // nowa stacja gra w zwykłym tempie, a potem zwalnia po pół procenta
+        val s = Station(sound()); val t = Station(sound()); run(s.port, 0, { true }) { p, _, _ ->
+            val seen = CopyOnWriteArrayList<Float>()
+            val r = main { p.addListener(object : Player.Listener { override fun onPlaybackParametersChanged(x: androidx.media3.common.PlaybackParameters) { seen.add(x.speed) } }); Reserve(p, 6_000, 1_000, { 60_000 }) { true } }
+            try {
+                waitFor(15_000, "start") { p.isPlaying }; Thread.sleep(4_000); assertEquals("początek stacji", emptyList<Float>(), seen.toList())
+                waitFor(20_000, "wolniej") { p.playbackParameters.speed == Reserve.SPEED }; assertEquals("małe kroki", Reserve.STEPS, seen.size)
+                (listOf(1f) + seen).zipWithNext { a, b -> assertTrue("$a -> $b", kotlin.math.abs(a - b) < Reserve.STEP * 1.1f) }
+                main { p.setMediaItem(MediaItem.fromUri("http://127.0.0.1:${t.port}/radio")); p.prepare() }
+                assertEquals("nowa stacja", 1f, main { p.playbackParameters.speed }, 0f)
+                waitFor(15_000, "gra druga stacja") { p.isPlaying }; Thread.sleep(4_000); assertEquals("nowa stacja po chwili", 1f, main { p.playbackParameters.speed }, 0f)
+            } finally { main { r.release() } }
+        }; s.close(); t.close()
     }
     @Test fun changedNetworkDoesNotStopMusic() { // zmiana nadajnika: stare połączenie milknie, nowe działa – ani chwili ciszy
         val s = Station(sound()); run(s.port, 0, { true }) { p, _, _ ->

@@ -121,21 +121,30 @@ internal class Recovery(private val player: Player, private val stuckMs: Long = 
     }
 }
 
-/** Zapas dźwięku rośnie w trakcie słuchania: w trasie stacja gra o 2% wolniej, aż zbierze się zapas na dziury w zasięgu. Potem wraca zwykłe tempo.
- *  Stacja nadaje na żywo, więc inaczej zapasu nie da się powiększyć bez czekania w ciszy. */
-internal class Reserve(private val player: Player, private val targetMs: () -> Long, private val travelling: () -> Boolean) {
+/** Zapas dźwięku rośnie w trakcie słuchania: w trasie stacja gra do 2% wolniej, aż zbierze się zapas na dziury w zasięgu. Potem wraca zwykłe tempo.
+ *  Stacja nadaje na żywo, więc inaczej zapasu nie da się powiększyć bez czekania w ciszy.
+ *  Nagłe zwolnienie słychać, zwłaszcza zaraz po zmianie stacji. Dlatego nowa stacja zaczyna w zwykłym tempie, a zmienia się ono dopiero po chwili i po pół procenta. */
+internal class Reserve(private val player: Player, private val calmMs: Long = 20_000, private val stepMs: Long = 6_000, private val targetMs: () -> Long, private val travelling: () -> Boolean) {
     private val main = Handler(Looper.getMainLooper())
     private var slow = false
+    private var level = 0
+    private var played = 0L
+    private var held = 0L
+    private val newStation = object : Player.Listener { override fun onMediaItemTransition(item: androidx.media3.common.MediaItem?, reason: Int) { slow = false; played = 0; held = 0; level = 0; apply() } }
     private val step = object : Runnable { override fun run() {
-        val target = targetMs(); val has = player.totalBufferedDuration
-        slow = Link.live.get() > 0 && player.isPlaying && travelling() && has < (if (slow) target else target - 5_000)
-        val speed = if (slow) SPEED else 1f
-        if (player.playbackParameters.speed != speed) player.playbackParameters = PlaybackParameters(speed, speed)
-        main.postDelayed(this, 1000)
+        if (player.isPlaying) {
+            played += TICK; held += TICK
+            val target = targetMs(); val has = player.totalBufferedDuration
+            slow = Link.live.get() > 0 && played >= calmMs && travelling() && has < (if (slow) target else target - 5_000)
+            val want = if (slow) STEPS else 0
+            if (level != want && held >= stepMs) { level += if (want > level) 1 else -1; held = 0; apply() }
+        }
+        main.postDelayed(this, TICK)
     } }
-    init { main.postDelayed(step, 1000) }
-    fun release() = main.removeCallbacks(step)
-    companion object { const val SPEED = 0.98f }
+    private fun apply() { val v = 1f - level * STEP; if (player.playbackParameters.speed != v) player.playbackParameters = PlaybackParameters(v, v) }
+    init { player.addListener(newStation); main.postDelayed(step, TICK) }
+    fun release() { main.removeCallbacks(step); player.removeListener(newStation) }
+    companion object { const val STEP = 0.005f; const val STEPS = 4; const val SPEED = 1f - STEPS * STEP; private const val TICK = 1000L }
 }
 
 /** Kiedy zacząć grać: krótko po włączeniu stacji, a po przerwie w zasięgu – gdy zbierze się rozsądny zapas albo gdy dłużej nie ma na co czekać. */
