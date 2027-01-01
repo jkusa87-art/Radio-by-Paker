@@ -2,9 +2,9 @@
    GPL-3.0, (C) 2026 PakerSoft (pakersoft.com) */
 (function () {
   'use strict';
-  var tizen = window.tizen, lg = window.webOSSystem || window.PalmSystem;
+  var tizen = window.tizen, lg = window.webOSSystem || window.PalmSystem, vidaa = window.PakerVidaa;
   window.PakerTv = true;
-  window.PakerTvApp = { name: tizen ? 'samsung' : 'lg', version: '__VERSION__' };
+  window.PakerTvApp = { name: vidaa ? 'vidaa' : tizen ? 'samsung' : 'lg', version: '__VERSION__' };
   if (!flexGap()) document.documentElement.classList.add('nogap');
   function flexGap() { // stare telewizory znają odstępy tylko w siatce, a nie w wierszach
     var a = document.createElement('div'); a.style.cssText = 'display:flex;flex-direction:column;row-gap:1px;position:absolute;visibility:hidden';
@@ -17,9 +17,11 @@
   });
   var KEYS = { 10009: 'back', 461: 'back', 27: 'back', 10252: 'toggle', 415: 'play', 19: 'pause', 413: 'pause', 10233: 'next', 10232: 'prev', 417: 'next', 412: 'prev', 427: 'zoomin', 428: 'zoomout', 33: 'zoomin', 34: 'zoomout' };
   function exit() {
+    if (vidaa) { vidaa.exit(); return; }
     if (tizen) { try { tizen.application.getCurrentApplication().exit(); return; } catch (e) { /* podgląd w przeglądarce */ } }
     if (lg && lg.platformBack) lg.platformBack(); else window.close();
   }
+  if (vidaa) vidaa.onBack(function () { if (!window.Radio || window.Radio.key('back') !== 'ok') exit(); });
   window.addEventListener('keydown', function (e) {
     var k = KEYS[e.keyCode], R = window.Radio; if (!k || !R || !e.isTrusted) return; // Escape wysyłany przez sam program zostaje dla okien
     e.preventDefault(); e.stopImmediatePropagation(); if (e.repeat) return;

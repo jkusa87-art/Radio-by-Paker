@@ -26,3 +26,8 @@ Sklep: LG Seller Lounge (seller.lgappstv.com), konto sprzedawcy, plik `.ipk`, op
 **Kopię certyfikatu autora i jego hasło trzeba zachować.** Każda następna wersja w sklepie musi mieć ten sam podpis. Certyfikatu nie wolno wkładać do repozytorium.
 
 Sklep: Samsung Apps TV Seller Office (seller.samsungapps.com/tv), ikony 1920 × 1080 i 512 × 423, cztery zrzuty ekranu JPEG 1280 × 720 albo 1920 × 1080, każdy poniżej 500 kB.
+
+## Hisense i inne telewizory z systemem VIDAA
+
+`node build.js` robi też `tv/out/vidaa`: zwykłą stronę, którą telewizor otwiera w przeglądarce spod adresu pakersoft.com/vidaa/radio/. Do repozytorium strony przenosi ją `python3 scripts/vidaa.py <folder z repozytoriami>`, a test to tam `tests/vidaa.cjs`.
+Strona działa przez https, więc nie otworzy adresów http ani serwerów bez zgody CORS. Wstecz to klawisz 8 albo krok w historii (`src/vidaa.js`). Jeszcze niesprawdzone na prawdziwym telewizorze.
