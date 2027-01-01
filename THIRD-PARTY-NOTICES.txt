@@ -3,6 +3,8 @@ Radio by Paker – biblioteki obce / third-party libraries
 hls.js 1.x — Apache License 2.0 — Copyright (c) 2017 Dailymotion; video-dev contributors — https://github.com/video-dev/hls.js
 AndroidX Media3 (ExoPlayer, Session) — Apache License 2.0 — Copyright The Android Open Source Project — https://github.com/androidx/media
 AndroidX WebKit, AndroidX Core — Apache License 2.0 — Copyright The Android Open Source Project
+Leaflet 1.9 (mapa stacji / station map) — BSD 2-Clause License — Copyright (c) 2010-2023 Volodymyr Agafonkin, (c) 2010-2011 CloudMade — https://github.com/Leaflet/Leaflet
+chromecast-api (tylko komputer / desktop only) — MIT License — Copyright (c) Alex — https://www.npmjs.com/package/chromecast-api
 Electron — MIT License — Copyright (c) Electron contributors; Copyright (c) 2013-2020 GitHub Inc. — https://www.electronjs.org/
 City positions on the map: GeoNames — CC BY 4.0 — https://www.geonames.org (names and coordinates, shortened list)
 Station data: Radio Browser community database — https://www.radio-browser.info (public domain data)
