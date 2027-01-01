@@ -45,6 +45,20 @@ internal class SongTitles(private val player: Player, private val country: () ->
             String(b, try { Charset.forName(name) } catch (e: Exception) { Charsets.ISO_8859_1 })
         }
         fun fromIcy(raw: ByteArray, cc: String): String? = Regex("StreamTitle='(.*?)';", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE)).find(text(raw, cc))?.groupValues?.get(1)
+        private val AD = Regex("(?:reklam.*|reclame.*|adverti.*|adverts?|werbung.*|werbe.*|publicite.*|publicidad.*|pubblicita.*|anuncios?|реклам.*|广告.*)")
+        private val TALK = Regex("(?:ads?|spoty?|spot reklamowy|promo|jingle|jingiel|news|wiadomosci|serwis|serwis informacyjny|fakty|nachrichten|verkehr|wetter|weather|traffic|pogoda|noticias|notizie|zpravy|spravy|новини|новости|live|na zywo|audycja)")
+        private val SITE = Regex("https?:|www\\.|[a-z0-9-]+\\.(?:pl|com|fm|net|eu|de|org|cz|sk)(?![a-z])", RegexOption.IGNORE_CASE)
+        private fun fold(s: String) = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD).replace(Regex("[\u0300-\u036f]"), "").replace('ł', 'l').replace('Ł', 'l').lowercase(java.util.Locale.ROOT).replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
+        /** Czy napis wygląda na piosenkę: „wykonawca - tytuł”, a nie reklama, serwis, adres strony ani nazwa stacji. To samo w shared/core.js; wspólne przykłady: tests/piosenki.txt. */
+        fun isSong(t: String, station: String): Boolean {
+            val s = t.replace(Regex("\\s*[\\[(][^\\])]*[\\])]"), " ").replace(Regex("\\s+"), " ").trim(); val i = s.indexOf(" - ")
+            if (i < 1 || s.length > 160 || SITE.containsMatchIn(t)) return false
+            val halves = listOf(s.substring(0, i).trim(), s.substring(i + 3).trim()); val parts = halves.map { fold(it) }
+            if (halves.any { it.length < 2 } || parts.any { it.isEmpty() || TALK.matches(it) }) return false
+            val all = fold(t); if (all.none { it.isLetter() } || all.split(' ').any { AD.matches(it) }) return false
+            val name = fold(station).replace(" ", ""); val p = parts.map { it.replace(" ", "") }
+            return name.isEmpty() || !(p[0] == name || p[1] == name || name.length > 3 && name in p[0])
+        }
         fun tidy(s: String): String {
             val t = s.replace(Regex("\\s+"), " ").trim().trim('-', '–', '—', ' ')
             return if (Regex("(unknown|n/a|none|null|undefined|\\.+)", RegexOption.IGNORE_CASE).matches(t)) "" else t

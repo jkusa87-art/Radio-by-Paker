@@ -19,5 +19,9 @@
     <string name="f_stop">停止</string>
     <string name="f_play">播放</string>
     <string name="f_open">打开收音机</string>
+    <string name="f_dodge">躲开广告</string>
+    <string name="f_back">返回 %s</string>
+    <string name="f_hunt">正在找歌…</string>
+    <string name="f_none">目前没有歌曲</string>
     <string name="f_close">隐藏工具栏</string>
 </resources>

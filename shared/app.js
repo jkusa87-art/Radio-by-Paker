@@ -261,8 +261,8 @@
     } catch (e) { /* używamy zapisanego adresu */ }
     return s.url;
   }
-  async function play(s) {
-    const seq = ++playSeq; active = true; tsSeq++;
+  async function play(s, keep) { // keep: ucieczka od reklam sama zmienia stację
+    if (!keep) dodgeOff(); const seq = ++playSeq; active = true; tsSeq++;
     stopTitle(); if (desktop && D.tsStop) D.tsStop();
     if (!android) { handOver(); stopAudio(); } // Android: usługa sama podmienia stację, bez przerwy na „stop” (z kierownicy bywa w tle)
     cur = Object.assign({}, s); store.set('current', cur);
@@ -333,11 +333,12 @@
       } catch (e) { /* brak katalogu */ }
     }
     if (seq !== playSeq || !active) return;
+    if (dodge && (android || cur.id === dodge.to)) { dodgeAd(); return; } // stacja, na którą uciekliśmy, nie gra
     stop();
     toast(T('Stacja nie odpowiada. Spróbuj innej.'));
   }
   function stop() {
-    active = false; playSeq++; calm();
+    dodgeOff(); active = false; playSeq++; calm();
     if (desktop && D.streamStop) D.streamStop();
     tsSeq++; tsPaused = 0; tsBehind = 0; if (desktop && D.tsStop) D.tsStop();
     if (castTo) K.stop(castTo.host);
@@ -404,6 +405,31 @@
     if (t && cur) addHistory(cur, t);
   }
   function stopTitle() { titleSeq++; if (titleTimer) clearInterval(titleTimer); titleTimer = null; if (D && D.icyStop) D.icyStop(); }
+  async function icecast(url, signal) { const r = await fetch(new URL(url).origin + '/status-json.xsl', { cache: 'no-store', credentials: 'omit', signal }); return C.icecastTitle(await r.json(), url); }
+  /* ---------- ucieczka od reklam: inna ulubiona stacja, na której leci piosenka, a po trzech minutach powrót ----------
+     Na Androidzie robi to usługa radia (Dodge.kt), żeby działało też przy wygaszonym ekranie i z paska nad mapą. */
+  const DODGE_MS = 180000;
+  let dodge = null, dodgeBusy = false, dodgeT = 0, dodgeSeq = 0, dodgeLast = ''; // dodge: {from: stacja do powrotu, to: id granej}
+  function dodgeOff() { dodgeSeq++; clearTimeout(dodgeT); if (android && (dodge || dodgeBusy) && A.dodgeOff) A.dodgeOff(); dodge = null; dodgeBusy = false; }
+  async function peek(s) {
+    if (D) return D.icyPeek ? C.tidyTitle(await D.icyPeek(s.url, s.cc || '') || '') : '';
+    if (!TV && !/^https:/i.test(s.url)) return '';
+    const c = new AbortController(), t = setTimeout(() => c.abort(), 6000); try { return await icecast(s.url, c.signal); } finally { clearTimeout(t); }
+  }
+  async function dodgeAd() {
+    if (android) { A.dodge(); return; }
+    if (dodge) { const s = dodge.from; dodgeOff(); play(s); return; }
+    if (dodgeBusy || !cur || !active) return;
+    const my = ++dodgeSeq, from = cur; dodgeBusy = true; renderPlayer();
+    const s = await C.firstSong(C.dodgeList(playable(favs), cur.id, dodgeLast), peek, 12000);
+    if (my !== dodgeSeq) return; dodgeBusy = false;
+    if (!s) { renderPlayer(); dodgeSay('none'); return; }
+    dodge = { from, to: s.id }; dodgeLast = s.id; dodgeT = setTimeout(() => { if (dodge) dodgeAd(); }, DODGE_MS); play(s, true); dodgeSay('go');
+  }
+  function dodgeSay(m) { if (m === 'none') toast(T('Żadna ulubiona stacja nie podaje teraz piosenki.')); else if (m === 'go' && dodge) toast(T('Za 3 minuty wrócę do {n}.', { n: dodge.from.name })); }
+  const canDodge = () => !castTo && (!!dodge || (active || playing) && favs.some((x) => x.id !== cur.id && !x.gone && !x.hls) && (!android || !!A.dodge));
+  const dodgeText = () => (dodge ? T('Wróć do {n}', { n: dodge.from.name }) : dodgeBusy ? T('Szukam piosenki…') : T('Ucieknij od reklam'));
+  function dodgeState(j) { let o; try { o = JSON.parse(j); } catch (e) { return ''; } dodge = o.back ? { from: { name: o.back }, to: '' } : null; dodgeBusy = !!o.busy; return o.say || ''; }
   function watchTitle(url) {
     if (android) return; // ExoPlayer podaje tytuł sam (onTitle)
     if (D && D.icyWatch) { D.icyWatch(url, cur ? cur.cc : ''); return; }
@@ -412,9 +438,7 @@
       if (fails > 1 || !cur || seq !== titleSeq || busy) return;
       busy = true; const controller = new AbortController(); const timeout = setTimeout(() => controller.abort(), 10000);
       try {
-        const u = new URL(url);
-        const r = await fetch(u.origin + '/status-json.xsl', { cache: 'no-store', credentials: 'omit', signal: controller.signal });
-        const t = C.icecastTitle(await r.json(), url);
+        const t = await icecast(url, controller.signal);
         if (seq !== titleSeq) return;
         if (t) { fails = 0; setTitle(t); } else fails++;
       } catch (e) { fails++; } finally { clearTimeout(timeout); busy = false; }
@@ -438,6 +462,7 @@
     },
     onTitle(t) { setTitle(t); },
     onSongs() { loadSongs(); renderPlayer(); if ($('#dlg .songs')) songsDlg(); },
+    onDodge(j) { const m = dodgeState(j); renderPlayer(); dodgeSay(m); },
     /* powrót z ekranu zgody */
     onFloat(on) { const f = $('#flo'); if (f) f.checked = on; },
     onCover(t, u) { setCover(C.tidyTitle(t), u); },
@@ -542,6 +567,8 @@
     left: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
     help: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.2a2.6 2.6 0 1 1 3.6 2.5c-.8.4-1.1.9-1.1 1.8M12 17v.2"/></svg>',
     tune: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>',
+    flee: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10v4h3l5 4V6L6 10zM15 9l6 6M21 9l-6 6"/></svg>',
+    back: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5L4 9l4 4M4 9h10a6 6 0 0 1 0 12h-3"/></svg>',
     right: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>',
   };
   const HUES = [8, 28, 45, 140, 170, 195, 215, 260, 290, 330];
@@ -946,6 +973,7 @@
         <button type="button" id="pl" class="main${buffering && !playing ? ' wait' : ''}" title="${esc(playing || buffering ? T('Zatrzymaj') : T('Odtwórz'))}">${playing || buffering ? ICO.stop : ICO.play}</button>
         <button type="button" id="next" class="ic" title="${esc(T('Następna stacja'))}">${ICO.next}</button>
       </div>
+      ${canDodge() ? `<button type="button" id="ad" class="ad${dodge ? ' on' : ''}${dodgeBusy ? ' wait' : ''}" title="${esc(dodgeText())}" aria-label="${esc(dodgeText())}">${dodge ? ICO.back : ICO.flee}<span>${esc(dodgeText())}</span></button>` : ''}
       <div class="side">
         ${K ? `<button type="button" id="ct" class="ic${castTo ? ' on' : ''}" title="${esc(castTo ? T('Odtwarzanie na:') + ' ' + castTo.name : T('Prześlij na urządzenie'))}">${ICO.cast}</button>` : ''}
         <button type="button" id="tl" class="ic${sleepAt ? ' on' : ''}" title="${esc(T('Narzędzia'))}">${ICO.tune}</button>
@@ -956,7 +984,7 @@
       </div>`;
     $('#tl').onclick = toolsDlg; if (K) $('#ct').onclick = castDlg;
     $('#pl').onclick = toggle;
-    $('#prev').onclick = () => step(-1);
+    $('#prev').onclick = () => step(-1); if ($('#ad')) $('#ad').onclick = dodgeAd;
     $('#next').onclick = () => step(1);
     $('#pf').onclick = () => toggleFav(cur);
     const big = !TV && p.querySelector('.logo.big'); if (big) { big.setAttribute('role', 'button'); big.tabIndex = 0; big.title = T('Pełny ekran'); big.setAttribute('aria-label', T('Pełny ekran')); big.onclick = fullDlg; big.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); fullDlg(); } }; }
@@ -1172,13 +1200,13 @@
   function fullDlg() { if (!cur) return; fullKey = ''; openDialog(cur.name, '<div class="fbody"></div>', 'full'); fullDraw(); const b = $('.full .main'); if (b) b.focus(); }
   function fullDraw() {
     const box = $('#dlg .full'); if (!box) return; if (!cur) { closeDialog(); return; }
-    const art = coverNow() ? cover : '', on = playing || buffering, fav = favSet().has(cur.id), k = [cur.id, art, nowTitle, playing, buffering, weak, fav, kept(cur, nowTitle)].join('|'); if (k === fullKey) return; fullKey = k;
+    const art = coverNow() ? cover : '', on = playing || buffering, fav = favSet().has(cur.id), k = [cur.id, art, nowTitle, playing, buffering, weak, fav, kept(cur, nowTitle), canDodge() && dodgeText()].join('|'); if (k === fullKey) return; fullKey = k;
     const f = document.activeElement && box.contains(document.activeElement) ? document.activeElement.dataset.f : '', state = buffering && !playing ? T(weak ? 'Słaby zasięg, łączę ponownie…' : 'Łączenie…') : playing ? T('Na żywo') : '';
     const b = (n, i, t, c) => `<button type="button" class="${c || 'ic'}" data-f="${n}" title="${esc(t)}" aria-label="${esc(t)}">${ICO[i]}</button>`;
     box.querySelector('.fbody').innerHTML = `${logo(art ? Object.assign({}, cur, { logo: art }) : cur, 'huge')}<div class="ftx">${state ? `<i class="st8${playing ? ' on' : ''}">${esc(state)}</i>` : ''}<h2>${esc(nowTitle || cur.name)}</h2><p>${esc(nowTitle ? cur.name : sub(cur))}</p>
       <div class="ctl">${b('prev', 'prev', T('Poprzednia stacja'))}${b('pl', on ? 'stop' : 'play', T(on ? 'Zatrzymaj' : 'Odtwórz'), 'main' + (buffering && !playing ? ' wait' : ''))}${b('next', 'next', T('Następna stacja'))}</div>
-      <div class="ctl">${b('fav', 'star', T(fav ? 'Usuń z ulubionych' : 'Dodaj do ulubionych'), 'ic fav' + (fav ? ' on' : ''))}${b('song', 'heart', keepTip(), 'ic song' + (keepOn() ? ' on' : ''))}${canSound ? b('snd', 'eq', T('Dźwięk')) : ''}</div>${art ? `<small>${T('Okładka: MusicBrainz, Cover Art Archive')}</small>` : ''}</div>`;
-    const does = { prev: () => step(-1), next: () => step(1), pl: toggle, fav: () => toggleFav(cur, true), song: () => { if (!canKeep()) { songsDlg(); return; } keepSong(cur, nowTitle); renderPlayer(); }, snd: soundDlg };
+      <div class="ctl">${b('fav', 'star', T(fav ? 'Usuń z ulubionych' : 'Dodaj do ulubionych'), 'ic fav' + (fav ? ' on' : ''))}${b('song', 'heart', keepTip(), 'ic song' + (keepOn() ? ' on' : ''))}${canSound ? b('snd', 'eq', T('Dźwięk')) : ''}</div>${canDodge() ? `<div class="ctl"><button type="button" class="ad${dodge ? ' on' : ''}${dodgeBusy ? ' wait' : ''}" data-f="ad">${dodge ? ICO.back : ICO.flee}<span>${esc(dodgeText())}</span></button></div>` : ''}${art ? `<small>${T('Okładka: MusicBrainz, Cover Art Archive')}</small>` : ''}</div>`;
+    const does = { prev: () => step(-1), next: () => step(1), pl: toggle, fav: () => toggleFav(cur, true), song: () => { if (!canKeep()) { songsDlg(); return; } keepSong(cur, nowTitle); renderPlayer(); }, snd: soundDlg, ad: dodgeAd };
     box.querySelectorAll('[data-f]').forEach((x) => { x.onclick = does[x.dataset.f]; }); const x = f && box.querySelector(`[data-f="${f}"]`); if (x) x.focus();
     tints(art || logoUrl(cur), cur.name).then((c) => { if (!box.isConnected) return; box.style.setProperty('--c1', c[0]); box.style.setProperty('--c2', c[1]); });
   }
@@ -1597,7 +1625,7 @@
   if (android && A.current) {
     /* program wznowiony, a radio gra dalej w tle */
     try { const on = JSON.parse((A.castState && A.castState()) || 'null'); if (on && on.host) castTo = on; } catch (e) { /* brak */ }
-    try { const st = JSON.parse(A.current() || 'null'); if (st && st.station) { cur = full(st.station); playing = !!st.playing || !!castTo; active = playing; nowTitle = C.tidyTitle(st.title || ''); if (st.cover) setCover(nowTitle, st.cover); } } catch (e) { /* brak */ }
+    try { const st = JSON.parse(A.current() || 'null'); if (st && st.station) { cur = full(st.station); playing = !!st.playing || !!castTo; active = playing; nowTitle = C.tidyTitle(st.title || ''); if (st.cover) setCover(nowTitle, st.cover); if (A.dodgeState) dodgeState(A.dodgeState()); } } catch (e) { /* brak */ }
   }
   /* Android (też radio w samochodzie) i komputer: po uruchomieniu wznów ostatnią stację, jeśli nic jeszcze nie gra */
   const resumeLast = (desktop || android || TV) && !playing && (desktop || TV || store.get('welcomed', false)) && (cur || recent[0]);

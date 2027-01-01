@@ -19,5 +19,9 @@
     <string name="f_stop">Zastaviť</string>
     <string name="f_play">Prehrať</string>
     <string name="f_open">Otvoriť Radio</string>
+    <string name="f_dodge">Ujsť pred reklamou</string>
+    <string name="f_back">Späť na %s</string>
+    <string name="f_hunt">Hľadám pesničku…</string>
+    <string name="f_none">Nikde nehrá pesnička</string>
     <string name="f_close">Skryť lištu</string>
 </resources>

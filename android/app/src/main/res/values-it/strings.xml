@@ -19,5 +19,9 @@
     <string name="f_stop">Ferma</string>
     <string name="f_play">Riproduci</string>
     <string name="f_open">Apri Radio</string>
+    <string name="f_dodge">Scappa dalla pubblicità</string>
+    <string name="f_back">Torna a %s</string>
+    <string name="f_hunt">Cerco una canzone…</string>
+    <string name="f_none">Nessuna canzone ora</string>
     <string name="f_close">Nascondi la barra</string>
 </resources>

@@ -23,6 +23,10 @@ S = {
  'f_stop': ['Stop','Zatrzymaj','Stopp','Arrêter','Detener','Ferma','Parar','Stoppen','Zastavit','Zastaviť','Зупинити','Остановить','Durdur','停止'],
  'f_play': ['Play','Odtwórz','Abspielen','Lecture','Reproducir','Riproduci','Reproduzir','Afspelen','Přehrát','Prehrať','Відтворити','Воспроизвести','Oynat','播放'],
  'f_open': ['Open Radio','Otwórz Radio','Radio öffnen','Ouvrir Radio','Abrir Radio','Apri Radio','Abrir o Rádio','Radio openen','Otevřít Radio','Otvoriť Radio','Відкрити Радіо','Открыть Радио','Radyoyu aç','打开收音机'],
+ 'f_dodge': ['Escape the ads', 'Ucieknij od reklam', 'Werbung entkommen', 'Fuir la pub', 'Escapar de la publicidad', 'Scappa dalla pubblicità', 'Fugir da publicidade', 'Ontsnap aan reclame', 'Utéct před reklamou', 'Ujsť pred reklamou', 'Втекти від реклами', 'Уйти от рекламы', 'Reklamdan kaç', '躲开广告'],
+ 'f_back': ['Back to %s', 'Wróć do %s', 'Zurück zu %s', 'Revenir à %s', 'Volver a %s', 'Torna a %s', 'Voltar a %s', 'Terug naar %s', 'Zpět na %s', 'Späť na %s', 'Повернутися: %s', 'Вернуться: %s', 'Geri dön: %s', '返回 %s'],
+ 'f_hunt': ['Looking for a song…', 'Szukam piosenki…', 'Suche einen Song…', 'Recherche d’une chanson…', 'Buscando una canción…', 'Cerco una canzone…', 'A procurar uma música…', 'Zoekt een nummer…', 'Hledám písničku…', 'Hľadám pesničku…', 'Шукаю пісню…', 'Ищу песню…', 'Şarkı aranıyor…', '正在找歌…'],
+ 'f_none': ['No song anywhere now','Nigdzie nie leci piosenka','Nirgends läuft ein Song','Aucune chanson ailleurs','Ninguna canción ahora','Nessuna canzone ora','Nenhuma música agora','Nergens een nummer','Nikde nehraje písnička','Nikde nehrá pesnička','Ніде немає пісні','Нигде нет песни','Şarkı bulunamadı','目前没有歌曲'],
  'f_close': ['Hide the bar','Schowaj pasek','Leiste ausblenden','Masquer la barre','Ocultar la barra','Nascondi la barra','Ocultar a barra','Balk verbergen','Skrýt lištu','Skryť lištu','Сховати панель','Скрыть панель','Çubuğu gizle','隐藏工具栏'],
 }
 def esc(s): return s.replace('&','&amp;').replace('<','&lt;').replace("'", "\\'").replace('"','\\"')

@@ -180,6 +180,25 @@
     const s = clean(clean(t).replace(/\s*[[(][^\])]*[\])]/g, ' ')), i = s.indexOf(' - '); if (i < 1 || s.length > 160) return null;
     const artist = s.slice(0, i).trim(), title = s.slice(i + 3).trim(); return artist.length < 2 || title.length < 2 ? null : { artist, title };
   }
+  /* Czy z opisu stacji wynika, że leci piosenka: „wykonawca - tytuł”, a nie reklama, serwis, adres strony ani nazwa stacji. To samo w SongTitles.kt; wspólne przykłady: tests/piosenki.txt */
+  const AD = /^(?:reklam.*|reclame.*|adverti.*|adverts?|werbung.*|werbe.*|publicite.*|publicidad.*|pubblicita.*|anuncios?|реклам.*|广告.*)$/u;
+  const TALK = /^(?:ads?|spoty?|spot reklamowy|promo|jingle|jingiel|news|wiadomosci|serwis|serwis informacyjny|fakty|nachrichten|verkehr|wetter|weather|traffic|pogoda|noticias|notizie|zpravy|spravy|новини|новости|live|na zywo|audycja)$/u;
+  function isSong(t, station) {
+    const s = song(t); if (!s || /https?:|www\.|[a-z0-9-]+\.(?:pl|com|fm|net|eu|de|org|cz|sk)(?![a-z])/i.test(t)) return false;
+    const all = fold(t).trim(), parts = [s.artist, s.title].map((x) => fold(x).trim()), name = tight(station || '');
+    if (!parts[0] || !parts[1] || !/\p{L}/u.test(all) || all.split(' ').some((w) => AD.test(w)) || parts.some((x) => TALK.test(x))) return false;
+    const p = parts.map((x) => x.replace(/ /g, '')); return !name || !(p[0] === name || p[1] === name || name.length > 3 && p[0].includes(name));
+  }
+  /* Stacje do ucieczki od reklam: ulubione bez granej, od następnej po tej, na którą uciekliśmy ostatnio */
+  function dodgeList(favs, now, last) { const i = favs.findIndex((x) => x.id === last); return favs.slice(i + 1).concat(favs.slice(0, i + 1)).filter((x) => x.id !== now && !x.gone && !x.hls).slice(0, 24); }
+  /* Pierwsza stacja, która odpowie piosenką; naraz pytamy cztery */
+  function firstSong(list, peek, ms) {
+    return new Promise((done) => {
+      let at = 0, busy = 0, over = false; const end = (s) => { if (!over) { over = true; clearTimeout(t); done(s); } }, t = setTimeout(() => end(null), ms);
+      const next = () => { while (!over && busy < 4 && at < list.length) { const s = list[at++]; busy++; Promise.resolve().then(() => peek(s)).then((x) => isSong(x, s.name), () => false).then((ok) => { busy--; if (ok) end(s); else next(); }); } if (!busy && at >= list.length) end(null); };
+      next();
+    });
+  }
   const lead = (a) => a.split(/\s+(?:feat\.?|ft\.?|featuring|vs\.?|x|&|i|and)\s+|\s*[,;/]\s*/i)[0].trim(), tight = (s) => fold(s).replace(/ /g, '');
   function coverQuery(artist, title) { const w = (s) => '"' + s.replace(/["\\]/g, ' ').trim() + '"'; return 'https://musicbrainz.org/ws/2/recording?fmt=json&limit=15&query=' + encodeURIComponent('recording:' + w(title) + ' AND artist:' + w(lead(artist))); }
   /* Od najlepszej: płyta albo singiel wykonawcy, potem składanki; starsze przed nowszymi */
@@ -343,5 +362,5 @@ const ALIAS = { PL: 'warsaw=Warszawa,trojmiasto=Gdańsk', DE: 'munich=München,n
     return false;
   }
 
-  return { logos, brandLogo, streamUrl, httpEnabled, SERVERS, LANG_CC, defaultCountry, station, stations, isHttps, query, spellings, spoken, REGIONS, regionRank, byRegion, regionOf, song, coverQuery, coverPick, withExtra, place, countriesIn, icyTitle, tidyTitle, icecastTitle, newer, GENRES: GENRES.map((g) => g[0]), genre, folders, joinFolders };
+  return { logos, brandLogo, streamUrl, httpEnabled, SERVERS, LANG_CC, defaultCountry, station, stations, isHttps, query, spellings, spoken, REGIONS, regionRank, byRegion, regionOf, song, isSong, dodgeList, firstSong, coverQuery, coverPick, withExtra, place, countriesIn, icyTitle, tidyTitle, icecastTitle, newer, GENRES: GENRES.map((g) => g[0]), genre, folders, joinFolders };
 });

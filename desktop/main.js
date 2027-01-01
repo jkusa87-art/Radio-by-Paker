@@ -336,6 +336,7 @@ else {
   safeOn('showFile', (e, f) => { if (typeof f === 'string') { if (/\.(mp3|aac|ogg)$/i.test(f) && path.isAbsolute(f) && fs.existsSync(f)) shell.showItemInFolder(f); } });
   safeOn('openUrl', (e, u) => { openExternal(String(u)); });
   safeOn('icyWatch', (e, u, cc) => authorize(u) && icyWatch(String(u), String(cc || '')));
+  safeHandle('icyPeek', (e, u, cc) => (streamRoot ? icyOnce(String(u), String(cc || '')) : null)); // ucieczka od reklam: co teraz leci na innej ulubionej stacji
   safeOn('icyStop', () => icyStop());
   safeOn('sounding', (e, on) => mediaKeys(on !== true));
 

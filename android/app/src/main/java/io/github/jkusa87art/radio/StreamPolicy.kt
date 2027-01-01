@@ -8,7 +8,7 @@ internal object StreamPolicy {
     @Volatile var testStation = ""
     @Volatile var testLogo = ""
     fun allowed(value: String, allowHttp: Boolean): Boolean {
-        if (value.isNotEmpty() && (value == testStation || value == testLogo)) return true
+        if (value.isNotEmpty() && (value == testStation || value == testLogo || testStation.isNotEmpty() && value.startsWith("$testStation?"))) return true
         if (value.length > 8192 || value.any { it.isWhitespace() || it.isISOControl() || it == '\\' }) return false
         return try {
             val u = URI(value)

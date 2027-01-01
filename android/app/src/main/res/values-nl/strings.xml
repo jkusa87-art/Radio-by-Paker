@@ -19,5 +19,9 @@
     <string name="f_stop">Stoppen</string>
     <string name="f_play">Afspelen</string>
     <string name="f_open">Radio openen</string>
+    <string name="f_dodge">Ontsnap aan reclame</string>
+    <string name="f_back">Terug naar %s</string>
+    <string name="f_hunt">Zoekt een nummer…</string>
+    <string name="f_none">Nergens een nummer</string>
     <string name="f_close">Balk verbergen</string>
 </resources>

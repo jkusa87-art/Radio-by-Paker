@@ -19,5 +19,9 @@
     <string name="f_stop">Detener</string>
     <string name="f_play">Reproducir</string>
     <string name="f_open">Abrir Radio</string>
+    <string name="f_dodge">Escapar de la publicidad</string>
+    <string name="f_back">Volver a %s</string>
+    <string name="f_hunt">Buscando una canción…</string>
+    <string name="f_none">Ninguna canción ahora</string>
     <string name="f_close">Ocultar la barra</string>
 </resources>

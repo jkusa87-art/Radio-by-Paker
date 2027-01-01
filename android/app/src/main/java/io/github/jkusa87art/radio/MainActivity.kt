@@ -90,6 +90,7 @@ class MainActivity : Activity() {
             web.evaluateJavascript("window.Radio&&Radio.onStation&&Radio.onStation(${JSONObject.quote(st)},${JSONObject.quote(line)})", null)
         } }
         PlaybackService.onCover = { t, u -> js("window.Radio&&Radio.onCover&&Radio.onCover(${JSONObject.quote(t)},${JSONObject.quote(u)})") }
+        PlaybackService.onDodge = { o -> js("window.Radio&&Radio.onDodge&&Radio.onDodge(${JSONObject.quote(o)})") }
         SavedSongs.onOutside = { js("window.Radio&&Radio.onSongs&&Radio.onSongs()") }
         Recorder.onChange = { o -> js("window.Radio&&Radio.onRec&&Radio.onRec(${JSONObject.quote(o.toString())})") }
         Caster.onEvent = { o -> js("window.Radio&&Radio.onCast&&Radio.onCast(${JSONObject.quote(o.toString())})") }
@@ -273,7 +274,7 @@ class MainActivity : Activity() {
     private fun silence() = withController { c -> c.stop(); c.clearMediaItems() }
 
     override fun onDestroy() {
-        PlaybackService.onStep = null; PlaybackService.onStation = null; Caster.onEvent = null; PlaybackService.onCover = null; SavedSongs.onOutside = null; Recorder.onChange = null
+        PlaybackService.onStep = null; PlaybackService.onDodge = null; PlaybackService.onStation = null; Caster.onEvent = null; PlaybackService.onCover = null; SavedSongs.onOutside = null; Recorder.onChange = null
         ear?.destroy(); ear = null; if (voiceVolume >= 0) { controller?.volume = voiceVolume; voiceVolume = -1f }
         pending.clear(); sleepHandler.removeCallbacksAndMessages(null)
         controller?.removeListener(listener)
@@ -365,6 +366,10 @@ class MainActivity : Activity() {
             FloatBar.want(this@MainActivity, on)
             if (on && !FloatBar.allowed(this@MainActivity)) { askedFloat = true; if (!FloatBar.ask(this@MainActivity)) { askedFloat = false; FloatBar.want(this@MainActivity, false); js("window.Radio&&Radio.onFloat&&Radio.onFloat(false)"); toast(tr(R.string.no_app)) } }
         } }
+        /** „Ucieknij od reklam” albo powrót; odpowiedź wraca do Radio.onDodge. */
+        @JavascriptInterface fun dodge() { PlaybackService.dodge() }
+        @JavascriptInterface fun dodgeOff() { PlaybackService.dodgeOff() }
+        @JavascriptInterface fun dodgeState(): String = PlaybackService.dodgeState
         /** Zapamiętane utwory: jedna lista dla programu, powiadomienia i Android Auto. */
         @JavascriptInterface fun songs(): String = SavedSongs.json(this@MainActivity)
         @JavascriptInterface fun saveSongs(json: String) { if (json.length <= 1024 * 1024) SavedSongs.save(this@MainActivity, json) }

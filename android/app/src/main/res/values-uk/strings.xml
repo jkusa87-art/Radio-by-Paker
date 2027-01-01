@@ -19,5 +19,9 @@
     <string name="f_stop">Зупинити</string>
     <string name="f_play">Відтворити</string>
     <string name="f_open">Відкрити Радіо</string>
+    <string name="f_dodge">Втекти від реклами</string>
+    <string name="f_back">Повернутися: %s</string>
+    <string name="f_hunt">Шукаю пісню…</string>
+    <string name="f_none">Ніде немає пісні</string>
     <string name="f_close">Сховати панель</string>
 </resources>

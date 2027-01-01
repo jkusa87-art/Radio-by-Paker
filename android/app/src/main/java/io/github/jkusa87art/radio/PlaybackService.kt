@@ -51,6 +51,13 @@ class PlaybackService : MediaLibraryService() {
         @Volatile var cover: Pair<String, String> = "" to ""
         @Volatile var onCover: ((String, String) -> Unit)? = null
         private fun ids(json: String?): Set<String> = try { val a = JSONArray(json ?: "[]"); (0 until a.length()).mapNotNull { a.optJSONObject(it)?.optString("id") }.toSet() } catch (e: Exception) { emptySet() }
+        /** „Ucieknij od reklam”: stan dla interfejsu programu ({back: stacja powrotu, busy, say}). */
+        @Volatile var onDodge: ((String) -> Unit)? = null
+        private var dodge: Dodge? = null
+        fun dodge() { main.post { dodge?.press() } }
+        fun dodgeOff() { main.post { dodge?.off() } }
+        @Volatile var dodgeState = "{}"
+            private set
         /** Zapisuje listę stacji i mówi samochodowi, że się zmieniła (sama zmiana kolejności ostatnich nie przeładowuje mu ekranu). */
         internal fun saveList(ctx: android.content.Context, k: String, json: String) {
             val w = ctx.getSharedPreferences("w", 0); val old = w.getString(k, null)
@@ -238,7 +245,7 @@ class PlaybackService : MediaLibraryService() {
         if (p != null && n == order && !p.playWhenReady && p.mediaItemCount > 0) { android.util.Log.i("RadioPaker", "no audio focus, again"); if (p.playbackState == Player.STATE_IDLE) p.prepare(); p.play(); if (!p.playWhenReady && left > 1) insist(n, left - 1) }
     }, 800) }
     /** Zatrzymanie na życzenie: kasuje też zaplanowane ponowne łączenie, bo inaczej radio włączyłoby się samo. */
-    private fun halt() { order++; recovery?.reset(); basePlayer?.stop() }
+    private fun halt() { dodge?.off(); order++; recovery?.reset(); basePlayer?.stop() }
     /** Następna/poprzednia stacja, gdy interfejs programu nie jest uruchomiony (np. start z Android Auto). */
     private fun stepNative(d: Int) {
         val now = try { JSONObject(stationJson).optString("id") } catch (e: Exception) { "" }
@@ -349,6 +356,7 @@ class PlaybackService : MediaLibraryService() {
         val on = p != null && p.playWhenReady && p.mediaItemCount > 0 && p.playbackState != Player.STATE_IDLE && p.playbackState != Player.STATE_ENDED
         return JSONObject().put("name", now.optString("name")).put("id", now.optString("id")).put("logo", now.optString("logo")).put("title", song).put("cover", cover.second.takeIf { song.isNotEmpty() && cover.first == song }.orEmpty())
             .put("on", on && p?.isPlaying == true).put("busy", (on && p?.isPlaying != true) || (p?.playWhenReady == true && reconnecting))
+            .put("dodge", dodge?.possible() == true).put("back", dodge?.back.orEmpty()).put("hunt", dodge?.busy == true).put("none", dodge?.none == true)
     }
     private fun pilot(c: JSONObject): JSONObject? {
         val id = c.optString("id")
@@ -426,11 +434,15 @@ class PlaybackService : MediaLibraryService() {
         player.addListener(SongTitles(player, { try { JSONObject(stationJson).optString("cc") } catch (e: Exception) { "" } }, ::findCover) { try { val o = JSONObject(stationJson); LogoProvider.uri(this, o.optString("name"), o.optString("logo")) } catch (e: Exception) { null } })
         player.addListener(object : Player.Listener { override fun onMediaMetadataChanged(md: MediaMetadata) = refreshHeart() })
         SavedSongs.onChange = { refreshHeart() }
-        FloatBar.attach(this, { pilotState() }) { a -> when (a) { "next" -> session?.player?.seekToNext(); "prev" -> session?.player?.seekToPrevious(); "stop" -> halt(); "start" -> last()?.let { begin(it, true) } } }
+        dodge = Dodge("RadioByPaker/" + (try { packageManager.getPackageInfo(packageName, 0).versionName } catch (e: Exception) { "1" }), { try { JSONObject(stationJson).takeIf { it.optString("id").isNotBlank() } } catch (e: org.json.JSONException) { null } }, { stations("favs") },
+            { player.playWhenReady && player.mediaItemCount > 0 && player.playbackState != Player.STATE_ENDED && (player.playbackState != Player.STATE_IDLE || reconnecting || player.playerError != null) }, { !player.isPlaying && player.totalBufferedDuration == 0L }, { begin(it, true) }) { say ->
+            dodge?.let { d -> dodgeState = d.state().toString(); onDodge?.invoke(d.state().put("say", say).toString()) }; FloatBar.refresh()
+        }
+        FloatBar.attach(this, { pilotState() }) { a -> when (a) { "next" -> session?.player?.seekToNext(); "prev" -> session?.player?.seekToPrevious(); "stop" -> halt(); "start" -> last()?.let { begin(it, true) }; "dodge" -> dodge?.press() } }
         player.addListener(object : Player.Listener { override fun onEvents(p: Player, e: Player.Events) = FloatBar.refresh() })
         Recorder.rescue(this)
         player.addListener(object : Player.Listener { // nagranie kończy się razem ze słuchaniem stacji, ale nie przy chwilowym braku zasięgu
-            override fun onMediaItemTransition(item: MediaItem?, reason: Int) { Recorder.stop(); tune(); fx.fresh() }
+            override fun onMediaItemTransition(item: MediaItem?, reason: Int) { Recorder.stop(); tune(); fx.fresh(); dodge?.moved(try { JSONObject(stationJson).optString("id") } catch (e: org.json.JSONException) { "" }) }
             override fun onPlayWhenReadyChanged(on: Boolean, reason: Int) { if (!on) Recorder.stop() }
             override fun onPlaybackStateChanged(state: Int) { if (state == Player.STATE_IDLE && recovery?.active != true) Recorder.ended() }
         })
@@ -488,7 +500,7 @@ class PlaybackService : MediaLibraryService() {
     }
 
     override fun onDestroy() {
-        Telepilot.detach(); FloatBar.detach()
+        Telepilot.detach(); FloatBar.detach(); dodge?.release(); dodge = null; dodgeState = "{}"
         timer.removeCallbacksAndMessages(null); stopPlayback = null; onList = null; SavedSongs.onChange = null; main.removeCallbacks(showHeart); main.removeCallbacks(rest); order++; work.shutdown()
         try { (getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager).unregisterNetworkCallback(network) } catch (e: Exception) { /* nie było zgłoszone */ }
         recovery?.release(); recovery = null; reserve?.release(); reserve = null; Recorder.ended()

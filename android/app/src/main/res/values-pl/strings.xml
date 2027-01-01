@@ -19,5 +19,9 @@
     <string name="f_stop">Zatrzymaj</string>
     <string name="f_play">Odtwórz</string>
     <string name="f_open">Otwórz Radio</string>
+    <string name="f_dodge">Ucieknij od reklam</string>
+    <string name="f_back">Wróć do %s</string>
+    <string name="f_hunt">Szukam piosenki…</string>
+    <string name="f_none">Nigdzie nie leci piosenka</string>
     <string name="f_close">Schowaj pasek</string>
 </resources>

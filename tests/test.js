@@ -84,4 +84,16 @@ assert.strictEqual(C.countriesIn([49, 14, 55, 24], 6)[0], 'PL');
   const src = (f) => require('fs').readFileSync(require('path').join(__dirname, '..', f), 'utf8'), js = [...src('shared/core.js').matchAll(/^    \['(.*)', '(https:.*)'\],$/gm)].map((m) => m[1] + m[2]), kt = [...src('android/app/src/main/java/io/github/jkusa87art/radio/Catalog.kt').matchAll(/^        \"{3}(.*)\"{3} to "(https:.*)",$/gm)].map((m) => m[1].replace(/\$\{'\$'\}/g, '$') + m[2]);
   assert.ok(js.length > 20); assert.deepStrictEqual(kt, js);
 }
-console.log('testy OK');
+/* Ucieczka od reklam: co jest piosenką, kolejność stacji i wybór pierwszej z piosenką */
+for (const l of require('fs').readFileSync(require('path').join(__dirname, 'piosenki.txt'), 'utf8').split('\n')) { if (!l || l[0] === '#') continue; const [ok, st, ...t] = l.split('|'); assert.strictEqual(C.isSong(t.join('|'), st), ok === '1', l); }
+{
+  const l = ['a', 'b', 'c', 'd', 'e'].map((x) => ({ id: x, name: 'Stacja ' + x })); l[3].gone = true; l[4].hls = true; const ids = (x) => x.map((s) => s.id).join('');
+  assert.strictEqual(ids(C.dodgeList(l, 'a', '')), 'bc'); assert.strictEqual(ids(C.dodgeList(l, 'a', 'b')), 'cb'); assert.strictEqual(ids(C.dodgeList(l, 'x', 'c')), 'abc'); assert.strictEqual(C.dodgeList([], 'a', '').length, 0);
+  const many = Array.from({ length: 9 }, (_, i) => ({ id: 's' + i, name: 'S' + i })); let at = 0, top = 0;
+  const peek = (title, wait) => async (s) => { top = Math.max(top, ++at); await new Promise((r) => setTimeout(r, wait)); at--; if (s.id === 's1') throw new Error('nie odpowiada'); return s.id === 's6' ? title : 'Reklama'; };
+  (async () => {
+    assert.strictEqual((await C.firstSong(many, peek('A-ha - Take On Me', 5), 2000)).id, 's6'); assert.strictEqual(top, 4);
+    assert.strictEqual(await C.firstSong(many, peek('Reklama', 5), 2000), null); assert.strictEqual(await C.firstSong([], peek('', 5), 2000), null); assert.strictEqual(await C.firstSong(many, () => new Promise(() => {}), 40), null);
+    console.log('testy OK');
+  })().catch((e) => { console.error(e); process.exit(1); });
+}

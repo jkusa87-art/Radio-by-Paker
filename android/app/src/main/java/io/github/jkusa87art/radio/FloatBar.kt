@@ -50,6 +50,7 @@ internal object FloatBar {
     private lateinit var name: TextView
     private lateinit var song: TextView
     private lateinit var main2: TextView
+    private lateinit var ad: TextView
     private var picture = ""
 
     private fun prefs(c: Context) = c.getSharedPreferences("radio", Context.MODE_PRIVATE)
@@ -110,13 +111,19 @@ internal object FloatBar {
         }
         main2 = key("\u25A0", R.string.f_stop, "#FF7A1A") { act?.invoke(if (main2.tag == true) "stop" else "start") }
         val labels = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL; addView(name); addView(song); setPadding(dp(c, 10), 0, dp(c, 4), 0); contentDescription = null; setOnClickListener { enter(c) } }
-        more = LinearLayout(c).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; visibility = View.GONE
+        // drugi wiersz na całą szerokość: duży przycisk z napisem, wygodny w samochodzie
+        ad = text(15f, "#FFFFFF", true).apply {
+            gravity = Gravity.CENTER; includeFontPadding = false; setPadding(dp(c, 14), 0, dp(c, 14), 0); setOnClickListener { later(); act?.invoke("dodge") }
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(c, 44)).apply { topMargin = dp(c, 6); marginStart = dp(c, 10); marginEnd = dp(c, 6); bottomMargin = dp(c, 4) }
+        }
+        val line = LinearLayout(c).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             val wide = c.resources.displayMetrics.widthPixels; val rest = big + dp(c, 5 * 54 + 30)
             addView(labels, LinearLayout.LayoutParams((wide - rest).coerceIn(dp(c, 64), dp(c, 190)), LinearLayout.LayoutParams.WRAP_CONTENT))
             addView(key("\u2039", R.string.f_prev) { act?.invoke("prev") }.apply { textSize = 30f }); addView(main2); addView(key("\u203A", R.string.f_next) { act?.invoke("next") }.apply { textSize = 30f })
             addView(key("\u2302", R.string.f_open) { enter(c) }.apply { textSize = 24f }); addView(key("\u00D7", R.string.f_close) { hidden = true; remove() }.apply { textSize = 26f })
         }
+        more = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE; addView(line); addView(ad) }
         b.addView(disc, LinearLayout.LayoutParams(big, big)); b.addView(more)
         val type = if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else @Suppress("DEPRECATION") WindowManager.LayoutParams.TYPE_PHONE
         val lp = WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT, type, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL, PixelFormat.TRANSLUCENT)
@@ -160,6 +167,9 @@ internal object FloatBar {
         val station = s.optString("name"); val title = s.optString("title")
         name.text = station; song.text = title; song.visibility = if (title.isEmpty()) View.GONE else View.VISIBLE
         main2.text = if (on) "\u25A0" else "\u25B6"; main2.tag = on; main2.contentDescription = c.getString(if (on) R.string.f_stop else R.string.f_play)
+        val back = s.optString("back"); ad.visibility = if (s.optBoolean("dodge")) View.VISIBLE else View.GONE
+        ad.text = when { back.isNotEmpty() -> c.getString(R.string.f_back, back); s.optBoolean("hunt") -> c.getString(R.string.f_hunt); s.optBoolean("none") -> c.getString(R.string.f_none); else -> c.getString(R.string.f_dodge) }
+        ad.contentDescription = ad.text; ad.background = round(Color.parseColor(if (back.isNotEmpty()) "#FF7A1A" else "#22304B"), dp(c, 22).toFloat())
         val cover = s.optString("cover"); val key = station + "|" + cover.ifEmpty { s.optString("logo") }; if (key == picture) return; picture = key
         val u = if (cover.isNotEmpty()) LogoProvider.uri(c, title, cover) else LogoProvider.uri(c, station, s.optString("logo"))
         Thread {

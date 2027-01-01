@@ -1,0 +1,30 @@
+# 1 – piosenka, 0 – nie; stacja | napis ze strumienia. Wspólne dla shared/core.js i SongTitles.kt.
+1|Radio ZET|Dawid Podsiadło - Małomiasteczkowy
+1|RMF FM|Lady Gaga / Bradley Cooper - Shallow
+1|Radio Afera|Huey Lewis & The News - The Power of Love
+1|Antyradio|AC/DC - T.N.T.
+1|Eska|will.i.am - Scream & Shout
+1|Радио|Океан Ельзи - Обійми
+1|Radio|周杰伦 - 青花瓷
+1|Hits|Queen - Greatest Hits (Live)
+1|Radio 357|Taco Hemingway - 6 zer
+1|Rock|Iron Maiden - Iron Maiden
+1|Radio ZET|Spotlight - Adele
+0|Radio ZET|Radio ZET
+0|Radio ZET|Radio ZET - Dzień dobry bardzo
+0|Radio ZET|Teraz gramy - RADIO ZET
+0|RMF FM|Reklama
+0|RMF FM|RMF FM - Reklamy
+0|RMF FM|Blok reklamowy - wracamy za chwilę
+0|Antenne|Werbung - Antenne
+0|Antenne|Werbepause - gleich geht es weiter
+0|Hit|Advertisement - 30s
+0|Europe 1|Publicité - Europe 1
+0|Радио|Реклама - Радио
+0|TOK FM|Wiadomości - Anna Nowak
+0|TOK FM|Serwis informacyjny - 12:00
+0|Radio|Słuchaj nas - www.radio.pl
+0|Radio|Zamów online - sklep.com
+0|Radio|12 - 34
+0|Radio|Piosenka bez wykonawcy
+0|Radio|

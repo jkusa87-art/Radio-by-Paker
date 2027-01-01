@@ -29,7 +29,7 @@ class FloatTest {
     private lateinit var controller: MediaController
     private fun sh(c: String) = ParcelFileDescriptor.AutoCloseInputStream(inst.uiAutomation.executeShellCommand(c)).use { String(it.readBytes()) }
     private fun waitFor(what: String, f: () -> Boolean) { val end = SystemClock.elapsedRealtime() + 20_000; while (SystemClock.elapsedRealtime() < end) { var r = false; inst.runOnMainSync { r = f() }; if (r) return; Thread.sleep(150) }; throw AssertionError("$what; widać ${FloatBar.shown}, rozwinięty ${FloatBar.open}, „${FloatBar.label}”") }
-    private fun one(id: String) = JSONObject().put("id", id).put("name", "Moja $id").put("url", StreamPolicy.testStation).put("logo", "").put("cc", "PL")
+    private fun one(id: String, what: String = "") = JSONObject().put("id", id).put("name", "Moja $id").put("url", StreamPolicy.testStation + what).put("logo", "").put("cc", "PL")
     private fun all(v: View): List<View> = listOf(v) + if (v is ViewGroup) (0 until v.childCount).flatMap { all(v.getChildAt(it)) } else emptyList()
     /** Prawdziwe dotknięcie ekranu w środku przycisku o danym opisie. */
     private fun tap(label: Int) {
@@ -52,6 +52,26 @@ class FloatTest {
         sh("appops set ${ctx.packageName} SYSTEM_ALERT_WINDOW default")
     }
     private fun play() { inst.runOnMainSync { controller.setMediaItem(androidx.media3.common.MediaItem.Builder().setMediaId("a").build()); controller.prepare(); controller.play() } }
+
+    /** „Ucieknij od reklam” z paska: ulubiona z piosenką, powrót przyciskiem i sam, anulowanie, brak piosenek. */
+    @Test fun escapeAds() {
+        fun favs(vararg s: JSONObject) = ctx.getSharedPreferences("w", 0).edit().putString("favs", JSONArray(s.toList()).toString()).commit()
+        fun press(text: String) { var x = 0; var y = 0; inst.runOnMainSync { val v = all(FloatBar.window!!).first { it.contentDescription == text && it.isShown }; val at = IntArray(2); v.getLocationOnScreen(at); x = at[0] + v.width / 2; y = at[1] + v.height / 2 }; sh("input tap $x $y") }
+        fun says(text: String) = FloatBar.window?.let { w -> all(w).any { it.contentDescription == text && it.isShown } } == true
+        fun unfold() { var o = false; inst.runOnMainSync { o = FloatBar.open }; if (o) { tap(R.string.app_name); waitFor("zwinięcie") { !FloatBar.open }; Thread.sleep(400) }; tap(R.string.app_name); waitFor("rozwinięcie") { FloatBar.open }; Thread.sleep(400) }
+        val flee = ctx.getString(R.string.f_dodge); val home = ctx.getString(R.string.f_back, "Moja a")
+        try {
+            favs(one("a", "?reklama"), one("b", "?reklama"), one("c", "?piosenka")); play(); waitFor("pasek") { FloatBar.shown && FloatBar.label == "Moja a" && controller.isPlaying }
+            Thread.sleep(800); unfold(); waitFor("przycisk ucieczki") { says(flee) }; press(flee)
+            waitFor("stacja z piosenką") { FloatBar.label == "Moja c" && controller.isPlaying && says(home) }; Thread.sleep(300); sh("screencap -p /sdcard/ucieczka.png")
+            unfold(); inst.runOnMainSync { val at = IntArray(2); val b = FloatBar.window!!; b.getLocationOnScreen(at); assertTrue("wystaje", at[0] >= 0 && at[0] + b.width <= ctx.resources.displayMetrics.widthPixels) }
+            press(home); waitFor("powrót przyciskiem") { FloatBar.label == "Moja a" && says(flee) && controller.isPlaying }
+            Dodge.stayMs = 5_000; unfold(); press(flee); waitFor("druga ucieczka") { FloatBar.label == "Moja c" }; waitFor("powrót sam") { FloatBar.label == "Moja a" && controller.isPlaying }
+            unfold(); press(flee); waitFor("trzecia ucieczka") { FloatBar.label == "Moja c" }; inst.runOnMainSync { controller.stop() }; Thread.sleep(7_000); inst.runOnMainSync { assertEquals("Moja c", FloatBar.label); assertFalse(controller.isPlaying) }
+            favs(one("a", "?reklama"), one("b", "?reklama")); play(); waitFor("gra znowu") { controller.isPlaying && FloatBar.label == "Moja a" }; Thread.sleep(500); unfold(); press(flee); waitFor("nigdzie nie ma piosenki") { says(ctx.getString(R.string.f_none)) }
+            inst.runOnMainSync { assertEquals("Moja a", FloatBar.label); assertTrue(controller.isPlaying) }
+        } finally { Dodge.stayMs = 180_000 }
+    }
 
     @Test fun barOverOtherApps() {
         assertFalse("pasek bez grania", FloatBar.shown)

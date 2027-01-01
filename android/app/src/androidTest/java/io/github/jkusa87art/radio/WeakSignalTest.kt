@@ -41,14 +41,14 @@ class WeakSignalTest {
         fun cut() { clients.forEach { try { it.setSoLinger(true, 0); it.close() } catch (_: Exception) { } }; clients.clear() }
         fun close() { up = false; cut(); server.close() }
         private fun serve(s: Socket) {
-            val r = s.getInputStream().bufferedReader(); while (true) { val l = r.readLine() ?: return; if (l.isEmpty()) break }
+            val r = s.getInputStream().bufferedReader(); val ask = r.readLine() ?: return; while (true) { val l = r.readLine() ?: return; if (l.isEmpty()) break }
             opened.incrementAndGet(); val o = s.getOutputStream(); val meta = 4000
             o.write("HTTP/1.0 200 OK\r\nContent-Type: audio/mpeg\r\nicy-name: Test\r\nicy-br: 64\r\nicy-metaint: $meta\r\n\r\n".toByteArray())
-            val me = opened.get(); var at = ((SystemClock.elapsedRealtime() - born) * 8).toInt() / meta * meta; val title = "StreamTitle='Paker - Test';".toByteArray().copyOf(32)
+            val me = opened.get(); var at = ((SystemClock.elapsedRealtime() - born) * 8).toInt() / meta * meta; val title = (if ("?reklama" in ask) "StreamTitle='Blok reklamowy';" else if ("?piosenka" in ask) "StreamTitle='Paker - Nowa piosenka';" else "StreamTitle='Paker - Test';").toByteArray().copyOf(48)
             while (up) {
                 while (frozen || me <= muted) Thread.sleep(50)
                 if (at > 4 * 8000 + (SystemClock.elapsedRealtime() - born) * 8) { Thread.sleep(30); continue }
-                val b = ByteArray(meta) { sound[(at + it) % sound.size] }; o.write(b); at += meta; o.write(2); o.write(title); o.flush()
+                val b = ByteArray(meta) { sound[(at + it) % sound.size] }; o.write(b); at += meta; o.write(3); o.write(title); o.flush()
             }
         }
     }
