@@ -48,7 +48,7 @@ for (let i = 65; i < 91; i++) for (let j = 65; j < 91; j++) { const c = String.f
 fs.writeFileSync(path.join(app, 'kraje.js'), `(function(){if(window.Intl&&Intl.DisplayNames)return;var C=${JSON.stringify(codes.join(' '))}.split(' '),N=${JSON.stringify(Object.fromEntries(langs.map((l) => { const d = new Intl.DisplayNames([l], { type: 'region' }); return [l, codes.map((c) => d.of(c)).join('|')]; })))};
 Intl.DisplayNames=function(l){var a=(N[l[0]]||N.en).split('|');this.of=function(c){var i=C.indexOf(c);return i<0?c:a[i];};};})();\n`);
 fs.writeFileSync(path.join(app, 'style.css'), css(read(path.join(shared, 'style.css'))) + '\n' + read(path.join(__dirname, 'src/tv.css')));
-for (const f of ['hls.min.js', 'leaflet.js', 'leaflet.css']) fs.copyFileSync(path.join(shared, 'lib', f), path.join(app, 'lib', f));
+for (const f of ['hls.min.js', 'paker-mapa.js', 'paker-mapa.css']) fs.copyFileSync(path.join(shared, 'lib', f), path.join(app, 'lib', f));
 for (const f of ['icon.png', 'icon-anim.webp']) fs.copyFileSync(path.join(shared, f), path.join(app, f));
 fs.copyFileSync(path.join(root, 'LICENSE.txt'), path.join(app, 'LICENSE.txt')); fs.copyFileSync(path.join(root, 'THIRD-PARTY-NOTICES.txt'), path.join(app, 'THIRD-PARTY-NOTICES.txt'));
 let html = read(path.join(shared, 'index.html'));

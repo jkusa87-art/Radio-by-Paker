@@ -3772,6 +3772,36 @@
 "При трансляции звук настраивается на другом устройстве.",
 "Yayınlarken ses diğer cihazda ayarlanır.",
 "投放时请在另一台设备上调节声音。"
+],
+"Pomniejsz": [
+"Zoom out",
+"Verkleinern",
+"Zoom arrière",
+"Alejar",
+"Riduci",
+"Diminuir",
+"Uitzoomen",
+"Oddálit",
+"Oddialiť",
+"Зменшити",
+"Уменьшить",
+"Uzaklaştır",
+"缩小"
+],
+"Powiększ": [
+"Zoom in",
+"Vergrößern",
+"Zoom avant",
+"Acercar",
+"Ingrandisci",
+"Aumentar",
+"Inzoomen",
+"Přiblížit",
+"Priblížiť",
+"Збільшити",
+"Увеличить",
+"Yakınlaştır",
+"放大"
 ]
 };
   function pick(saved, system) {

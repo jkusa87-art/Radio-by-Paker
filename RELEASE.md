@@ -1,5 +1,11 @@
-## radio 1.10.7
+## radio 1.10.8
 
-Okno ustawień i dolny pasek mają teraz te same kolory co reszta programu, strona PakerSoft.com i Menedżer Paker, w jasnym i ciemnym wyglądzie. Napisy są czytelniejsze.
+Mapa stacji działa teraz na własnym kodzie. Szczypanie dwoma palcami, przeciąganie, kółko myszy i pilot działają jak dotąd, a do tego:
 
-The settings window and the bottom bar now use the same colours as the rest of the program, PakerSoft.com and Paker Manager, in both the light and dark look. Text is easier to read.
+- dwa szybkie kliknięcia w „+” przybliżają dwa razy,
+- lekkie rozsunięcie palców zawsze przybliża, zamiast czasem wracać do poprzedniego widoku.
+
+The station map now runs on our own code. Pinching, dragging, the mouse wheel and the remote work as before, and in addition:
+
+- two quick clicks on “+” zoom in twice,
+- a small pinch always zooms instead of sometimes snapping back.

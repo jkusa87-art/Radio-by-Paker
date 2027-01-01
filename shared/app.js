@@ -597,7 +597,7 @@
       t('fav', ICO.star, T('Ulubione')) +
       t('country', ICO.pin, regionName(cc), '<i class="dd">▾</i>') +
       t('world', ICO.globe, T('Świat')) +
-      (window.L ? t('map', ICO.map, T('Mapa')) : '') +
+      (window.PakerMapa ? t('map', ICO.map, T('Mapa')) : '') +
       `<button type="button" class="tab${tag ? ' on' : ''}" data-v="tag">${ICO.tag}<span>${esc(tagLabel(tag) || T('Gatunek'))}</span><i class="dd">▾</i></button>` +
       `<button type="button" class="tab" id="howTo" data-v="help" title="${esc(T('Jak to działa'))}">${ICO.help}<span>${T('Jak to działa')}</span></button>`;
     $('#tabs [data-v="country"]').title = T('Wybierz kraj');
@@ -616,56 +616,54 @@
   /* Ta sama szukana nazwa, inny zakres: przycisk „Świat” pod pustym wynikiem i wybór innego kraju */
   function searchIn(v) { setScope(v); store.set('view', scope); page = 0; load(false); }
 
-  /* ---------- mapa stacji (Leaflet + kafelki CARTO) ---------- */
-  let map = null, mapLayer = null, mapTiles = null, mapTheme = '', mapSeq = 0, mapTimer = 0;
+  /* ---------- mapa stacji (lib/paker-mapa.js + kafelki Esri) ---------- */
+  let map = null, mapTheme = '', mapSeq = 0, mapTimer = 0;
   function mapStyle() { return document.documentElement.dataset.theme === 'light' ? 'Light' : 'Dark'; }
   function showMap() {
     if (!map) {
-      map = L.map('map', { worldCopyJump: true, zoomControl: true, attributionControl: true, minZoom: 2, maxZoom: 12 }).setView(mapCenter(), CEN[cc] ? 5 : 3);
-      mapLayer = L.layerGroup().addTo(map); map.on('zoomend', mapPaint);
-      map.on('moveend', () => { clearTimeout(mapTimer); mapTimer = setTimeout(mapLoad, 400); });
+      map = window.PakerMapa($('#map'), { srodek: mapCenter(), przybl: CEN[cc] ? 5 : 3, min: 2, max: 12, napisy: [T('Powiększ'), T('Pomniejsz')] });
+      map.po('przybl', mapPaint).po('ruch', () => { clearTimeout(mapTimer); mapTimer = setTimeout(mapLoad, 400); });
     }
     const st = mapStyle();
     if (st !== mapTheme) {
-      if (mapTiles) map.removeLayer(mapTiles);
       const u = (k) => 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_' + st + '_Gray_' + k + '/MapServer/tile/{z}/{y}/{x}';
-      mapTiles = L.layerGroup([L.tileLayer(u('Base'), { maxNativeZoom: 12, maxZoom: 12, attribution: 'Tiles &copy; Esri, GeoNames' }), L.tileLayer(u('Reference'), { maxNativeZoom: 12, maxZoom: 12 })]).addTo(map);
+      map.podklad([{ adres: u('Base'), max: 12, podpis: 'Tiles © Esri, GeoNames' }, { adres: u('Reference'), max: 12 }]);
       mapTheme = st;
     }
-    setTimeout(() => { map.invalidateSize(); mapLoad(); }, 50);
+    setTimeout(() => { map.odswiez(); mapLoad(); }, 50);
   }
   /* Pilot na mapie: strzałki przeskakują do następnej kropki w tę stronę (gdy jej nie ma, mapa się przesuwa), OK włącza stację albo pokazuje listę z tego miejsca,
      kanał + i − przybliża, a Wstecz oddaje strzałki reszcie programu. */
   let dots = [], mapOn = false, dot = null, dotTip = null;
   const byPilot = () => !!TV || !!(window.PakerPilot && window.PakerPilot.active());
-  const spot = (d) => map.latLngToContainerPoint([d.lat, d.lng]);
-  const sameSpot = () => { if (!dot) return []; const a = spot(dot); return [].concat(...dots.filter((d) => a.distanceTo(spot(d)) < 9).map((d) => d.l)); }; // stacje z tego miasta i te, które na tej skali leżą jedna na drugiej
+  const spot = (d) => map.punkt([d.lat, d.lng]), far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), middle = () => { const z = map.rozmiar(); return { x: z.x / 2, y: z.y / 2 }; };
+  const sameSpot = () => { if (!dot) return []; const a = spot(dot); return [].concat(...dots.filter((d) => far(a, spot(d)) < 9).map((d) => d.l)); }; // stacje z tego miasta i te, które na tej skali leżą jedna na drugiej
   const has1 = (d, id) => d.l.some((s) => s.id === id);
   function mapHead() { $('#crumbs').innerHTML = `<b>${esc(T('Mapa stacji'))}</b><small>${esc(mapOn ? T('Strzałki: następna stacja · OK: słuchaj · Kanał + i −: przybliż · Wstecz: wyjdź z mapy') : byPilot() ? T('Naciśnij OK na mapie, aby wybierać stacje strzałkami.') : T('Przesuń mapę i kliknij kropkę, aby posłuchać.'))}</small>`; }
-  function nearest(p) { let best = null, low = Infinity; dots.forEach((d) => { const n = p.distanceTo(spot(d)); if (n < low) { low = n; best = d; } }); return best; }
+  function nearest(p) { let best = null, low = Infinity; dots.forEach((d) => { const n = far(p, spot(d)); if (n < low) { low = n; best = d; } }); return best; }
   function mapPaint() {
-    if (dotTip) { map.removeLayer(dotTip); dotTip = null; }
-    dots.forEach((d) => { const on = mapOn && d === dot, play1 = cur && has1(d, cur.id), r = Math.min(14, 5 + Math.sqrt(d.l.length)); d.mk.setStyle({ radius: on ? r + 6 : play1 ? r + 3 : r, weight: on ? 4 : 2, fillColor: on || play1 ? '#ff8a1f' : '#2f7bff' }); if (on) d.mk.bringToFront(); });
+    if (dotTip) { dotTip.usun(); dotTip = null; }
+    dots.forEach((d) => { const on = mapOn && d === dot, play1 = cur && has1(d, cur.id), r = Math.min(14, 5 + Math.sqrt(d.l.length)); d.mk.styl({ r: on ? r + 6 : play1 ? r + 3 : r, grubosc: on ? 4 : 2, kolor: on || play1 ? '#ff8a1f' : '#2f7bff' }); if (on) d.mk.naWierzch(); });
     if (!mapOn || !dot) return; const n = sameSpot().length;
-    dotTip = L.tooltip({ permanent: true, direction: spot(dot).y < 70 ? 'bottom' : 'top', offset: [0, spot(dot).y < 70 ? 14 : -14], className: 'mapsel' }).setLatLng([dot.lat, dot.lng]).setContent(esc(n > 1 ? T('Stacje: {n}', { n }) + ' · ' + (dot.city || dot.s.name) : dot.s.name)).addTo(map);
+    dotTip = map.dymek([dot.lat, dot.lng], n > 1 ? T('Stacje: {n}', { n }) + ' · ' + (dot.city || dot.s.name) : dot.s.name, { pod: spot(dot).y < 70, odstep: 20, klasa: 'mapsel' });
   }
   function mapPick(d) {
-    dot = d; mapPaint(); if (!d) return; const p = spot(d), z = map.getSize(), mx = z.x * .15, my = z.y * .2;
-    if (p.x < mx || p.y < my || p.x > z.x - mx || p.y > z.y - my) map.panTo([d.lat, d.lng], { animate: true });
+    dot = d; mapPaint(); if (!d) return; const p = spot(d), z = map.rozmiar(), mx = z.x * .15, my = z.y * .2;
+    if (p.x < mx || p.y < my || p.x > z.x - mx || p.y > z.y - my) map.pokaz([d.lat, d.lng]);
   }
   function mapEnter() {
     if (mapOn || !map || view !== 'map') return; mapOn = true; window.PakerPilotHold = true; $('#mapw').classList.add('pilot');
-    const e = map.getContainer(); if (document.activeElement && document.activeElement !== e) document.activeElement.blur(); mapHead();
-    const c = map.getSize().divideBy(2), playing1 = cur && dots.find((d) => has1(d, cur.id)); mapPick(playing1 && map.getBounds().contains([playing1.lat, playing1.lng]) ? playing1 : nearest(c));
+    const e = map.dom; if (document.activeElement && document.activeElement !== e) document.activeElement.blur(); mapHead();
+    const c = middle(), playing1 = cur && dots.find((d) => has1(d, cur.id)); mapPick(playing1 && map.widzi([playing1.lat, playing1.lng]) ? playing1 : nearest(c));
   }
   function mapLeave(focus) {
     if (!mapOn) return; mapOn = false; window.PakerPilotHold = false; $('#mapw').classList.remove('pilot'); mapPaint(); if (view === 'map') mapHead();
     const b = focus && $('#tabs [data-v="map"]'); if (b) { if (window.PakerPilot) window.PakerPilot.focus(b); else b.focus(); }
   }
   function mapMove(dx, dy) {
-    const z = map.getSize(), a = dot ? spot(dot) : z.divideBy(2); let best = null, low = Infinity;
+    const z = map.rozmiar(), a = dot ? spot(dot) : middle(); let best = null, low = Infinity;
     dots.forEach((d) => { const p = spot(d), along = (p.x - a.x) * dx + (p.y - a.y) * dy, side = Math.abs((p.x - a.x) * dy) + Math.abs((p.y - a.y) * dx); if (d === dot || along < 9 || side > along * 1.3) return; const c = along + side * 1.5; if (c < low) { low = c; best = d; } });
-    if (best && low < Math.max(z.x, z.y) * .9) mapPick(best); else map.panBy([dx * z.x * .4, dy * z.y * .4]); // dalej nic nie ma: przesuń mapę, a po wczytaniu zaznaczy się najbliższa
+    if (best && low < Math.max(z.x, z.y) * .9) mapPick(best); else map.pchnij(dx * z.x * .4, dy * z.y * .4); // dalej nic nie ma: przesuń mapę, a po wczytaniu zaznaczy się najbliższa
   }
   function mapOk() {
     const l = sameSpot(); if (!l.length) return; if (l.length === 1) { play(l[0]); mapPaint(); return; }
@@ -673,10 +671,10 @@
     const f = d.querySelector('[data-m]'); if (window.PakerPilot) window.PakerPilot.focus(f); else f.focus();
     d.querySelector('.list').onclick = (e) => { const b = e.target.closest('[data-m]'); if (!b) return; const x = l[+b.dataset.m]; closeDialog(); play(x); mapPaint(); };
   }
-  function mapZoom(n) { if (dot) map.setZoomAround([dot.lat, dot.lng], map.getZoom() + n); else map.setZoom(map.getZoom() + n); }
+  function mapZoom(n) { map.przybliz(n, dot ? [dot.lat, dot.lng] : null); }
   window.addEventListener('keydown', (e) => {
     if (view !== 'map' || !map || !$('#dlg').hidden || $('#paker-set, #paker-lang-pop, #paker-wersja')) return; const d = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key];
-    if (!mapOn) { if (e.key === 'Enter' && !e.repeat && document.activeElement === map.getContainer()) { e.preventDefault(); e.stopImmediatePropagation(); mapEnter(); } return; }
+    if (!mapOn) { if (e.key === 'Enter' && !e.repeat && document.activeElement === map.dom) { e.preventDefault(); e.stopImmediatePropagation(); mapEnter(); } return; }
     if (d) mapMove(d[0], d[1]); else if (e.key === 'Enter') { if (!e.repeat) mapOk(); } else if (e.key === 'Escape') mapLeave(true); else return;
     e.preventDefault(); e.stopImmediatePropagation();
   }, true);
@@ -692,22 +690,20 @@
   }
   async function mapLoad() {
     if (view !== 'map' || !map) return;
-    const b = map.getBounds(), c = b.getCenter(), seq = ++mapSeq, z = map.getZoom(), box = [b.getSouth(), b.getWest(), b.getNorth(), b.getEast()];
-    const m = Math.min(5000000, Math.max(20000, c.distanceTo(b.getNorthEast()))), all = new Map();
+    const b = map.granice(), c = b.srodek, seq = ++mapSeq, z = map.przybl(), box = [b.poludnie, b.zachod, b.polnoc, b.wschod];
+    const m = Math.min(5000000, Math.max(20000, map.odleglosc(c, [b.polnoc, b.wschod]))), all = new Map();
     const add = (l) => { if (seq !== mapSeq || view !== 'map') return; let n = 0; l.forEach((s) => { if (!all.has(s.id)) { all.set(s.id, s); n++; } }); if (n || !l.length) mapDots([...all.values()], box); };
-    await Promise.all([mapAsk({ limit: TV ? 250 : 600, geo: { lat: c.lat, lng: c.lng, m } })].concat(z > 3 ? C.countriesIn(box, TV ? 3 : 5).map(mapCountry) : []).map((p) => p.then(add, () => { /* mapa zostaje taka, jak była */ })));
+    await Promise.all([mapAsk({ limit: TV ? 250 : 600, geo: { lat: c[0], lng: c[1], m } })].concat(z > 3 ? C.countriesIn(box, TV ? 3 : 5).map(mapCountry) : []).map((p) => p.then(add, () => { /* mapa zostaje taka, jak była */ })));
   }
   function mapDots(list, box) {
     const was = dot, by = new Map(), la = (box[2] - box[0]) * .3, lo = (box[3] - box[1]) * .3;
     playable(list).forEach((s) => { const p = C.place(s); if (!p || p[0] < box[0] - la || p[0] > box[2] + la || p[1] < box[1] - lo || p[1] > box[3] + lo) return; const k = p[0].toFixed(2) + ',' + p[1].toFixed(2), d = by.get(k); if (d) { d.l.push(s); d.city = d.city || p[2]; } else by.set(k, { s, l: [s], lat: p[0], lng: p[1], city: p[2] }); });
-    mapLayer.clearLayers(); dots = [...by.values()].sort((x, y) => y.l.length - x.l.length);
+    map.czyscKropki(); dots = [...by.values()].sort((x, y) => y.l.length - x.l.length);
     dots.forEach((d) => {
       d.l.sort((x, y) => (y.clicks || 0) - (x.clicks || 0)); d.s = d.l[0];
-      d.mk = L.circleMarker([d.lat, d.lng], { radius: 6, weight: 2, color: '#fff', fillColor: '#2f7bff', fillOpacity: 0.9 }).addTo(mapLayer);
-      d.mk.bindTooltip(esc(d.l.length > 1 ? (d.city ? d.city + ' · ' : '') + T('Stacje: {n}', { n: d.l.length }) : d.s.name), { direction: 'top' });
-      d.mk.on('click', () => { mapLeave(false); dot = d; mapOk(); });
+      d.mk = map.kropka([d.lat, d.lng], { napis: d.l.length > 1 ? (d.city ? d.city + ' · ' : '') + T('Stacje: {n}', { n: d.l.length }) : d.s.name, klik: () => { mapLeave(false); dot = d; mapOk(); } });
     });
-    const inside = was && map.getBounds().contains([was.lat, was.lng]); dot = !was && !mapOn ? null : inside ? dots.find((d) => has1(d, was.s.id)) || nearest(spot(was)) : nearest(map.getSize().divideBy(2)); mapPaint();
+    const inside = was && map.widzi([was.lat, was.lng]); dot = !was && !mapOn ? null : inside ? dots.find((d) => has1(d, was.s.id)) || nearest(spot(was)) : nearest(middle()); mapPaint();
   }
 
   /* ---------- siatka stacji z podziałem na strony (okno nie przewija się) ---------- */
@@ -734,7 +730,7 @@
   function render() {
     const g = $('#grid');
     g.classList.toggle('fd', onDirs()); renderTabs(); renderRecent(); measure();
-    const onMap = view === 'map' && window.L;
+    const onMap = view === 'map' && window.PakerMapa;
     $('#mapw').hidden = !onMap; g.hidden = onMap;
     if (onMap) { $('#pager').style.visibility = 'hidden'; mapHead(); showMap(); return; }
     mapLeave(false);

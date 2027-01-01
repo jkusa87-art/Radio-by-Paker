@@ -1,0 +1,22 @@
+/* Wygląd mapy by Paker (paker-mapa.js) */
+.paker-mapa { position: relative; overflow: hidden; touch-action: none; cursor: grab; outline-offset: -2px; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; z-index: 0; }
+.paker-mapa.pm-ciagnie, .paker-mapa.pm-ciagnie * { cursor: grabbing !important; }
+.pm-ruchoma { position: absolute; left: 0; top: 0; width: 0; height: 0; will-change: transform; }
+.pm-tlo, .pm-warstwa, .pm-nad, .pm-pietro { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+.pm-pietro { transform-origin: 0 0; }
+.pm-pietro img { position: absolute; width: 256px; height: 256px; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; opacity: 0; transition: opacity .15s; pointer-events: none; }
+.pm-pietro img.pm-jest { opacity: 1; }
+.pm-kropki { position: absolute; left: 0; top: 0; overflow: visible; }
+.pm-kropka { cursor: pointer; }
+.pm-obrazek { position: absolute; left: 0; top: 0; box-sizing: border-box; cursor: pointer; }
+.pm-obrazek img { display: block; pointer-events: none; }
+.pm-dymek { position: absolute; left: 0; top: 0; z-index: 2000000; width: max-content; max-width: 260px; padding: 5px 9px; border-radius: 7px; background: #fff; color: #1a1f2b; font-size: 13px; line-height: 1.3; text-align: center; box-shadow: 0 1px 6px rgba(0,0,0,.45); pointer-events: none; }
+.pm-dymek::before { content: ''; position: absolute; left: 50%; bottom: -5px; margin-left: -5px; width: 10px; height: 10px; background: inherit; transform: rotate(45deg); }
+.pm-dymek.pm-pod::before { bottom: auto; top: -5px; }
+.pm-guziki { position: absolute; left: 10px; top: 10px; z-index: 2; border-radius: 9px; overflow: hidden; box-shadow: 0 1px 6px rgba(0,0,0,.45); }
+.paker-mapa .pm-guziki button { display: block; width: 36px; height: 36px; margin: 0; padding: 0; border: 0; border-radius: 0; background: #fff; color: #1a1f2b; font: 700 21px/36px system-ui, "Segoe UI", sans-serif; text-align: center; cursor: pointer; }
+.paker-mapa .pm-guziki button + button { border-top: 1px solid #d5d9e2; }
+.paker-mapa .pm-guziki button:hover { background: #ffe9d1; }
+.pm-podpis { position: absolute; right: 0; bottom: 0; z-index: 2; padding: 2px 7px; border-radius: 7px 0 0 0; background: rgba(255,255,255,.85); color: #333; font-size: 11px; line-height: 1.5; cursor: default; }
+.pm-podpis a { color: #1a56b0; }
+.pm-ramka { position: absolute; z-index: 3; border: 2px dashed #ff8a1f; background: rgba(255,138,31,.15); pointer-events: none; }
