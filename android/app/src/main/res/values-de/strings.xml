@@ -14,4 +14,10 @@
     <string name="pilot_text">Das Radio lässt sich vom anderen Handy einschalten</string>
     <string name="pilot_off">Telepilot ausschalten</string>
     <string name="cast_end">Streaming beenden</string>
+    <string name="f_prev">Vorheriger Sender</string>
+    <string name="f_next">Nächster Sender</string>
+    <string name="f_stop">Stopp</string>
+    <string name="f_play">Abspielen</string>
+    <string name="f_open">Radio öffnen</string>
+    <string name="f_close">Leiste ausblenden</string>
 </resources>

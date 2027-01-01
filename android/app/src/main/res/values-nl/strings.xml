@@ -14,4 +14,10 @@
     <string name="pilot_text">Je kunt de radio aanzetten met de andere telefoon</string>
     <string name="pilot_off">Telepilot uitschakelen</string>
     <string name="cast_end">Casten stoppen</string>
+    <string name="f_prev">Vorige zender</string>
+    <string name="f_next">Volgende zender</string>
+    <string name="f_stop">Stoppen</string>
+    <string name="f_play">Afspelen</string>
+    <string name="f_open">Radio openen</string>
+    <string name="f_close">Balk verbergen</string>
 </resources>

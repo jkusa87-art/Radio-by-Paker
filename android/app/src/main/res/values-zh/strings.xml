@@ -14,4 +14,10 @@
     <string name="pilot_text">可以用另一部手机打开收音机</string>
     <string name="pilot_off">关闭 Telepilot</string>
     <string name="cast_end">停止投放</string>
+    <string name="f_prev">上一个电台</string>
+    <string name="f_next">下一个电台</string>
+    <string name="f_stop">停止</string>
+    <string name="f_play">播放</string>
+    <string name="f_open">打开收音机</string>
+    <string name="f_close">隐藏工具栏</string>
 </resources>

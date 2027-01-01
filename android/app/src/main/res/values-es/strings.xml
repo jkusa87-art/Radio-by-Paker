@@ -14,4 +14,10 @@
     <string name="pilot_text">Puedes encender la radio desde el otro móvil</string>
     <string name="pilot_off">Desactivar Telepilot</string>
     <string name="cast_end">Detener transmisión</string>
+    <string name="f_prev">Emisora anterior</string>
+    <string name="f_next">Emisora siguiente</string>
+    <string name="f_stop">Detener</string>
+    <string name="f_play">Reproducir</string>
+    <string name="f_open">Abrir Radio</string>
+    <string name="f_close">Ocultar la barra</string>
 </resources>

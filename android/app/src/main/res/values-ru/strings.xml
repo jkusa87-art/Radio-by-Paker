@@ -14,4 +14,10 @@
     <string name="pilot_text">Радио можно включить с другого телефона</string>
     <string name="pilot_off">Выключить Telepilot</string>
     <string name="cast_end">Остановить трансляцию</string>
+    <string name="f_prev">Предыдущая станция</string>
+    <string name="f_next">Следующая станция</string>
+    <string name="f_stop">Остановить</string>
+    <string name="f_play">Воспроизвести</string>
+    <string name="f_open">Открыть Радио</string>
+    <string name="f_close">Скрыть панель</string>
 </resources>

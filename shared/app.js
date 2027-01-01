@@ -40,6 +40,7 @@
   let dir = store.get('dir', ''); // otwarty folder: '' lista folderów (a bez folderów wszystkie stacje), '*' wszystkie, '-' stacje bez folderu
   let volume = store.get('volume', 0.8);
   let size = store.get('size', 1); setSize(size);
+  let lay = 1; setLay(store.get('lay', 1));
   let view = store.get('view', '') || (favs.length ? 'fav' : 'country');
   let tag = '', reorder = false;
   let q = '';
@@ -437,6 +438,8 @@
     },
     onTitle(t) { setTitle(t); },
     onSongs() { loadSongs(); renderPlayer(); if ($('#dlg .songs')) songsDlg(); },
+    /* powrót z ekranu zgody */
+    onFloat(on) { const f = $('#flo'); if (f) f.checked = on; },
     onCover(t, u) { setCover(C.tidyTitle(t), u); },
     /* Android: stację wybrano w samochodzie albo głosem i już się włącza – program tylko ją pokazuje. */
     onStation(st, list) {
@@ -710,6 +713,15 @@
   let perPage = 12;
   /* Wielkość kafelków i napisów odtwarzacza: 1 zwykła, 2 duża, 3 bardzo duża (np. radio w samochodzie, oglądane z fotela kierowcy) */
   function setSize(n) { size = n === 2 || n === 3 ? n : 1; store.set('size', size); const c = document.documentElement.classList; c.toggle('big', size > 1); c.toggle('big2', size === 2); c.toggle('big3', size === 3); }
+  /* Układ stacji: 1 kafelki, 2 kwadraty z dużym logo, 3 samochodowy (po lewej duży obraz tego, co gra, po prawej lista; telefon pionowo: obraz nad listą) */
+  function setLay(n) { lay = n === 2 || n === 3 ? n : 1; store.set('lay', lay); const c = document.documentElement.classList; c.toggle('lay2', lay === 2); c.toggle('lay3', lay === 3); }
+  /* Tło dużego okna: rozmyta okładka, a bez niej kolory z logo albo z nazwy stacji. */
+  function paint() {
+    const p = $('#player'); if (!p) return; if (lay !== 3) { p.classList.remove('art'); return; }
+    const art = cur && coverNow() ? cover : '', id = cur ? cur.id : ''; p.classList.toggle('art', !!art);
+    if (art) p.style.setProperty('--art', 'url("' + art.replace(/["\\()\s]/g, (x) => '%' + x.charCodeAt(0).toString(16).padStart(2, '0')) + '")');
+    else if (cur) tints(logoUrl(cur), cur.name).then((c) => { if (cur && cur.id === id) { p.style.setProperty('--c1', c[0]); p.style.setProperty('--c2', c[1]); } });
+  }
   function measure() {
     const g = $('#grid'); if (!g) return; g.classList.remove('tight'); g.style.removeProperty('--station-row');
     const gs = getComputedStyle(g), px = (value) => parseFloat(value) || 0;
@@ -718,7 +730,14 @@
     const big = view === 'fav' && matchMedia('(min-width: 900px) and (max-height: 760px), (pointer: coarse) and (min-width: 900px)').matches; // radio w samochodzie: duże przyciski gwiazdki i folderu
     const cw = onDirs() ? (innerWidth < 600 ? 140 : big ? 280 : 230) : size > 1 ? (innerWidth < 600 ? 300 : size === 3 && innerWidth > 900 ? 380 : 310) : innerWidth < 480 ? 300 : innerWidth < 600 && view !== 'fav' ? 170 : big ? 300 : 230, ch = px(gs.getPropertyValue('--station-row')) || 72;
     const gx = px(gs.columnGap), gy = px(gs.rowGap);
-    const cols = Math.max(1, Math.floor((w + gx) / (cw + gx)));
+    document.documentElement.classList.toggle('lay2', lay === 2);
+    if (lay === 2 && !onDirs()) { // kwadraty: jak najwięcej całych, a wolne miejsce rozkłada się po rzędach
+      const want = [100, 128, 164][size - 1], name = [24, 32, 40][size - 1], c = Math.max(2, Math.round((w + gx) / (want + gx))), side = (w - gx * (c - 1)) / c;
+      const r = Math.max(1, Math.round((h + gy) / (side + name + gy))), row = Math.min(side + name + 14, (h - gy * (r - 1)) / r), sq = Math.floor(Math.min(side - 14, row - name - 14));
+      if (sq < 48) { document.documentElement.classList.remove('lay2'); g.style.removeProperty('--sq'); } // za niski ekran: zwykłe kafelki
+      else { g.style.setProperty('--cols', c); g.style.setProperty('--rows', r); g.style.setProperty('--station-row', Math.floor(row) + 'px'); g.style.setProperty('--sq', sq + 'px'); perPage = c * r; return; }
+    }
+    const cols = lay === 3 && !onDirs() ? 1 : Math.max(1, Math.floor((w + gx) / (cw + gx)));
     let rows = Math.max(1, Math.floor((h + gy) / (ch + gy)));
     // telefon bokiem: gdy do drugiego rzędu brakuje niewiele, kafelki robią się trochę niższe zamiast zostawić puste miejsce
     if (rows === 1 && !onDirs() && innerWidth > innerHeight && innerHeight <= 480) { const low = Math.floor((h - gy) / 2); if (low >= [56, 66, 80][size - 1]) { rows = 2; g.classList.add('tight'); g.style.setProperty('--station-row', low + 'px'); } }
@@ -914,7 +933,7 @@
   let sounded = false;
   function tellSounding() { const on = !!cur && !castTo && (playing || buffering); if (desktop && D.sounding && on !== sounded) { sounded = on; D.sounding(on); } }
   function renderPlayer() {
-    tellSounding();
+    tellSounding(); paint();
     const p = $('#player');
     if (!cur) { p.innerHTML = `<div class="idle">${ICO.play}<span>${T('Wybierz stację, aby słuchać.')}</span></div><div class="side"><button type="button" id="tl" class="ic" title="${esc(T('Narzędzia'))}">${ICO.tune}</button></div>`; $('#tl').onclick = toolsDlg; return; }
     const fav = favSet().has(cur.id);
@@ -1229,12 +1248,18 @@
     return d;
   }
 
+  /* Pasek radia nad innymi aplikacjami (Android): '' gdy urządzenie go nie ma, inaczej 'on' albo 'off' */
+  const floatState = () => { try { return A && A.floatState ? A.floatState() : ''; } catch (e) { return ''; } };
   function toolsDlg() {
     const left = sleepAt ? Math.max(1, Math.ceil((sleepAt - Date.now()) / 60000)) : 0;
     const d = openDialog(T('Narzędzia'), `<div class="tools">
       <div class="row"><button type="button" class="btn s" id="hw">${T('Jak to działa')}</button><button type="button" class="btn s" id="sgs">${T('Zapamiętane utwory')}${songs.length ? ` (${num.format(songs.length)})` : ''}</button>${canPilot ? `<button type="button" class="btn s" id="tp">${T('Telepilot')}</button>` : ''}</div>
       <h4>${T('Wielkość kafelków i napisów')}</h4>
       <div class="row">${[[1, 'Zwykła'], [2, 'Duża'], [3, 'Bardzo duża']].map((e) => `<button type="button" class="btn s${size === e[0] ? '' : ' off'}" data-sz="${e[0]}" aria-pressed="${size === e[0]}">${T(e[1])}</button>`).join('')}</div>
+      <h4>${T('Układ stacji')}</h4>
+      <div class="row">${[[1, 'Kafelki'], [2, 'Kwadraty'], [3, 'Samochodowy']].map((e) => `<button type="button" class="btn s${lay === e[0] ? '' : ' off'}" data-ly="${e[0]}" aria-pressed="${lay === e[0]}">${T(e[1])}</button>`).join('')}</div>
+      <p class="mut">${T('Samochodowy: duży obraz tego, co gra, a obok lista stacji.')}</p>
+      ${floatState() ? `<h4>${T('Radio nad mapą')}</h4><label class="chk big"><input type="checkbox" id="flo"${floatState() === 'on' ? ' checked' : ''}><span>${T('Mały pasek radia nad mapą i innymi aplikacjami')}</span></label><p class="mut">${T('Pojawia się, gdy radio gra, a na ekranie jest inna aplikacja. Dotknij kółka, aby je rozwinąć, albo przesuń je w inne miejsce.')}</p>` : ''}
       <h4>${T('Timer snu')}</h4>
       <div class="row">${[15, 30, 60, 90].map((m) => `<button type="button" class="btn s" data-sl="${m}">${m} ${T('min')}</button>`).join('')}${sleepAt ? `<button type="button" class="btn s off" data-sl="0">${T('Wyłącz timer')}</button>` : ''}</div>
       ${sleepAt ? `<p class="mut">${T('Radio wyłączy się za')} ${left} ${T('min')}</p>` : ''}
@@ -1274,6 +1299,8 @@
       <div class="row"><button type="button" class="btn s" id="bc">${T('Skopiuj ulubione')}</button><button type="button" class="btn s" id="bl">${T('Wczytaj ulubione')}</button></div>
     </div>`, 'tl');
     d.querySelectorAll('[data-sl]').forEach((b) => { b.onclick = () => { setSleep(+b.dataset.sl); toolsDlg(); }; });
+    if ($('#flo')) $('#flo').onchange = (e) => { const on = e.target.checked; if (on && !A.floatAllowed()) toast(T('Włącz zgodę na wyświetlanie nad innymi aplikacjami.')); A.setFloat(on); };
+    d.querySelectorAll('[data-ly]').forEach((b) => { b.onclick = () => { setLay(+b.dataset.ly); $('#grid').style.removeProperty('--sq'); page = 0; measure(); render(); renderPlayer(); toolsDlg(); const n = document.querySelector(`[data-ly="${lay}"]`); if (n) n.focus(); }; });
     d.querySelectorAll('[data-sz]').forEach((b) => { b.onclick = () => { setSize(+b.dataset.sz); page = 0; render(); renderPlayer(); toolsDlg(); const n = document.querySelector(`[data-sz="${size}"]`); if (n) n.focus(); }; });
     $('#sgs').onclick = songsDlg; if ($('#tp')) $('#tp').onclick = pilotDlg;
     d.querySelectorAll('[data-ks]').forEach((b) => { b.onclick = () => { const h = hist[+b.dataset.ks]; keepSong({ id: h.id, name: h.n }, h.title, h.t); d.querySelectorAll('[data-ks]').forEach((x) => { const g = hist[+x.dataset.ks], on = kept(g, g.title); x.classList.toggle('on', on); x.title = T(on ? 'Usuń z zapamiętanych' : 'Zapamiętaj utwór'); }); $('#sgs').textContent = T('Zapamiętane utwory') + (songs.length ? ` (${num.format(songs.length)})` : ''); renderPlayer(); }; });

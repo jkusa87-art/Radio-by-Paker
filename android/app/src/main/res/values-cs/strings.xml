@@ -14,4 +14,10 @@
     <string name="pilot_text">Rádio můžete zapnout z druhého telefonu</string>
     <string name="pilot_off">Vypnout Telepilot</string>
     <string name="cast_end">Ukončit přenos</string>
+    <string name="f_prev">Předchozí stanice</string>
+    <string name="f_next">Další stanice</string>
+    <string name="f_stop">Zastavit</string>
+    <string name="f_play">Přehrát</string>
+    <string name="f_open">Otevřít Radio</string>
+    <string name="f_close">Skrýt lištu</string>
 </resources>

@@ -178,7 +178,7 @@ class PlaybackService : MediaLibraryService() {
         main.postAtTime({ later {
             if (cover.first != song) return@later
             val url = try { Covers.find(this, song) } catch (e: Exception) { "" }
-            if (url.isNotEmpty() && cover.first == song) { cover = song to url; main.post { done(LogoProvider.uri(this, song, url)); onCover?.invoke(song, url) } }
+            if (url.isNotEmpty() && cover.first == song) { cover = song to url; main.post { done(LogoProvider.uri(this, song, url)); onCover?.invoke(song, url); FloatBar.refresh() } }
         } }, COVER, android.os.SystemClock.uptimeMillis() + 2_000)
     }
     private val COVER = Any()
@@ -426,6 +426,8 @@ class PlaybackService : MediaLibraryService() {
         player.addListener(SongTitles(player, { try { JSONObject(stationJson).optString("cc") } catch (e: Exception) { "" } }, ::findCover) { try { val o = JSONObject(stationJson); LogoProvider.uri(this, o.optString("name"), o.optString("logo")) } catch (e: Exception) { null } })
         player.addListener(object : Player.Listener { override fun onMediaMetadataChanged(md: MediaMetadata) = refreshHeart() })
         SavedSongs.onChange = { refreshHeart() }
+        FloatBar.attach(this, { pilotState() }) { a -> when (a) { "next" -> session?.player?.seekToNext(); "prev" -> session?.player?.seekToPrevious(); "stop" -> halt(); "start" -> last()?.let { begin(it, true) } } }
+        player.addListener(object : Player.Listener { override fun onEvents(p: Player, e: Player.Events) = FloatBar.refresh() })
         Recorder.rescue(this)
         player.addListener(object : Player.Listener { // nagranie kończy się razem ze słuchaniem stacji, ale nie przy chwilowym braku zasięgu
             override fun onMediaItemTransition(item: MediaItem?, reason: Int) { Recorder.stop(); tune(); fx.fresh() }
@@ -486,7 +488,7 @@ class PlaybackService : MediaLibraryService() {
     }
 
     override fun onDestroy() {
-        Telepilot.detach()
+        Telepilot.detach(); FloatBar.detach()
         timer.removeCallbacksAndMessages(null); stopPlayback = null; onList = null; SavedSongs.onChange = null; main.removeCallbacks(showHeart); main.removeCallbacks(rest); order++; work.shutdown()
         try { (getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager).unregisterNetworkCallback(network) } catch (e: Exception) { /* nie było zgłoszone */ }
         recovery?.release(); recovery = null; reserve?.release(); reserve = null; Recorder.ended()

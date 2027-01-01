@@ -14,4 +14,10 @@
     <string name="pilot_text">You can turn the radio on from the other phone</string>
     <string name="pilot_off">Turn off Telepilot</string>
     <string name="cast_end">Stop casting</string>
+    <string name="f_prev">Previous station</string>
+    <string name="f_next">Next station</string>
+    <string name="f_stop">Stop</string>
+    <string name="f_play">Play</string>
+    <string name="f_open">Open Radio</string>
+    <string name="f_close">Hide the bar</string>
 </resources>

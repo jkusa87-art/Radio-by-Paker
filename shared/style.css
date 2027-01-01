@@ -448,3 +448,38 @@ html.big2 #player .logo.big { width: 84px; height: 84px; } html.big3 #player .lo
 .full button:focus-visible { outline-color: #fff; }
 @media (orientation: portrait) { .fbody { flex-direction: column; padding: 0 20px 20px; } .logo.huge { width: 72vw; height: 72vw; max-width: 42vh; max-height: 42vh; } .ftx { flex: none; width: 100%; margin: 24px 0 0; } .ftx h2 { font-size: 24px; } }
 @media (max-height: 480px) and (orientation: landscape) { .full .dh { position: absolute; top: 0; right: 0; z-index: 1; padding: 4px; } .fbody { padding: 8px 56px 8px 24px; } .logo.huge { max-width: 72vh; max-height: 72vh; } .ftx { margin-left: 28px; } .ftx h2 { font-size: 20px; max-height: 2.4em; -webkit-line-clamp: 2; } .ftx p { font-size: 14px; } .ftx .st8 { margin-bottom: 6px; } .ftx .ctl { margin-top: 10px; } .ftx .ctl + .ctl { margin-top: 6px; } .ftx .ic { width: 44px; height: 44px; } .ftx .ctl .main { width: 56px; height: 56px; } .ftx small { margin-top: 6px; } .tools .eqz input { height: 90px; } }
+
+/* Układ „Kwadraty”: duże logo, nazwa pod spodem */
+.lay2 #grid:not(.fd) .st { flex-direction: column; justify-content: center; gap: 5px; padding: 6px !important; text-align: center; }
+.lay2 #grid:not(.fd) .st .logo { width: var(--sq, 84px) !important; height: var(--sq, 84px) !important; flex: none; }
+.lay2 #grid:not(.fd) .st .logo .ph { font-size: calc(var(--sq, 84px) * .34) !important; }
+.lay2 #grid:not(.fd) .st .tx { width: 100%; flex: none; } .lay2 #grid:not(.fd) .st .tx small { display: none; }
+.lay2 #grid:not(.fd) .st .tx b { font-size: 13px; line-height: 1.25; white-space: nowrap; display: block; }
+.lay2.big2 #grid:not(.fd) .st .tx b { font-size: 18px; } .lay2.big3 #grid:not(.fd) .st .tx b { font-size: 23px; }
+.lay2 #grid:not(.fd) .st .fav, .lay2 #grid:not(.fd) .st .dirb { top: 4px; transform: none; width: 32px; height: 32px; background: rgba(11,16,27,.62); color: #fff; }
+.lay2 #grid:not(.fd) .st .fav { right: 4px; } .lay2 #grid:not(.fd) .st .dirb { right: auto; left: 4px; } .lay2 #grid:not(.fd) .st .fav:not(.on) svg { color: #fff; stroke: #fff; }
+.lay2 #grid:not(.fd) .st .eq { right: auto !important; left: 10px; bottom: 32px; padding: 4px; background: rgba(11,16,27,.7); border-radius: 6px; height: 20px; }
+.lay2 #grid:not(.fd) .st .mv { left: 0; right: 0; bottom: 26px; justify-content: space-between; } .lay2 #grid:not(.fd) .st .mv .ic { background: rgba(11,16,27,.7); color: #fff; }
+/* Układ „Samochodowy”: odtwarzacz zajmuje lewą połowę, a w pionie górę ekranu */
+html.lay3 #app { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); grid-template-rows: auto auto auto minmax(0, 1fr); }
+html.lay3 #app > header { grid-column: 1 / -1; grid-row: 1; min-width: 0; }
+html.lay3 #bar { grid-column: 2; grid-row: 2; min-width: 0; } html.lay3 #recent { grid-column: 2; grid-row: 3; min-width: 0; } html.lay3 #grid, html.lay3 #mapw { grid-column: 2; grid-row: 4; min-width: 0; }
+html.lay3 #crumbs { min-width: 0; overflow: hidden; } html.lay3 #crumbs > small { display: none; }
+html.lay3 #app > #player { --tx: #fff; --tx2: rgba(255,255,255,.82); --acct: #ffa64d; --line: rgba(255,255,255,.2); grid-column: 1; grid-row: 2 / 5; position: relative; z-index: 0; overflow: hidden; display: flex; flex-flow: column nowrap; align-items: center; justify-content: center; gap: 2vh; min-width: 0; min-height: 0; padding: 12px 16px; border: 0; color: #fff; text-align: center; background: linear-gradient(160deg, var(--c1, #1f2b45), var(--c2, #0b101b)); }
+html.lay3 #player.art::before { content: ''; position: absolute; z-index: -1; top: -40px; right: -40px; bottom: -40px; left: -40px; background: var(--art) center / cover; filter: blur(20px) brightness(.42) saturate(1.2); }
+html.lay3 #player > .logo.big { flex: 0 1 auto; width: min(36vh, 30vw) !important; height: min(36vh, 30vw) !important; border-radius: 18px; box-shadow: 0 10px 34px rgba(0,0,0,.5); } html.lay3 #player > .logo.big .ph { font-size: min(13vh, 10vw); }
+html.lay3 #player > .now { flex: none; width: 100%; max-width: 100%; align-items: center; } html.lay3 #player .now b { font-size: clamp(19px, 4.4vh, 38px); white-space: nowrap; max-width: 100%; }
+html.lay3 #player .np { font-size: clamp(15px, 3.3vh, 28px); white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.25; max-width: 100%; color: #fff; }
+html.lay3 #player .ctl { flex: none; order: 0; gap: 18px; margin: 0; } html.lay3 #player .ctl .ic { width: clamp(44px, 9vh, 72px); height: clamp(44px, 9vh, 72px); } html.lay3 #player .ctl .ic svg { width: 60%; height: 60%; } html.lay3 #player .ctl .main { width: clamp(52px, 12vh, 92px); height: clamp(52px, 12vh, 92px); }
+html.lay3 #player .side { flex: none; order: 0; margin: 0; justify-content: center; max-width: 100%; }
+html.lay3.big2 #player .now b { font-size: clamp(22px, 5vh, 44px); } html.lay3.big2 #player .np { font-size: clamp(18px, 3.9vh, 34px); } html.lay3.big3 #player .now b { font-size: clamp(25px, 5.8vh, 52px); } html.lay3.big3 #player .np { font-size: clamp(20px, 4.6vh, 40px); }
+@media (orientation: landscape) and (max-height: 520px) { html.lay3 #app > #player { gap: 4px; padding: 4px 10px; } html.lay3 #player > .logo.big { width: 30vh !important; height: 30vh !important; } html.lay3 #player .np { -webkit-line-clamp: 1; } html.lay3 #player .ctl .ic, html.lay3 #player .side .ic { width: 40px; height: 40px; } html.lay3 #player .ctl .main { width: 48px; height: 48px; } html.lay3 #player .vol { display: none; } }
+@media (orientation: landscape) and (max-height: 400px) { html.lay3 #player .side { position: absolute; z-index: 1; top: 4px; right: 4px; } html.lay3 #player .side > :not(#tl) { display: none; } html.lay3 #bar { display: none; } }
+@media (orientation: portrait) {
+  html.lay3 #app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 43%) auto auto minmax(0, 1fr); }
+  html.lay3 #app > #player { grid-column: 1; grid-row: 2; gap: 1.2vh; } html.lay3 #bar { grid-column: 1; grid-row: 3; } html.lay3 #recent { grid-column: 1; grid-row: 4; } html.lay3 #grid, html.lay3 #mapw { grid-column: 1; grid-row: 5; }
+  html.lay3 #player > .logo.big { width: min(17vh, 46vw) !important; height: min(17vh, 46vw) !important; } html.lay3 #player > .logo.big .ph { font-size: 6vh; } html.lay3 #player .vol { display: none; } html.lay3 #player .ctl .main { width: clamp(50px, 8vh, 84px); height: clamp(50px, 8vh, 84px); } html.lay3 #player .ctl .ic { width: clamp(42px, 6vh, 64px); height: clamp(42px, 6vh, 64px); }
+}
+@media (orientation: portrait) and (max-height: 700px) { html.lay3 #player .np { -webkit-line-clamp: 1; } html.lay3 #player .side { position: absolute; z-index: 1; top: 4px; right: 4px; } html.lay3 #player .side > :not(#tl) { display: none; } }
+@media (orientation: portrait) and (max-height: 700px) { html.lay3 #app { grid-template-rows: auto minmax(0, 36%) auto auto minmax(0, 1fr); } html.lay3 #player > .logo.big { width: 12vh !important; height: 12vh !important; } }
+@media (orientation: portrait) and (min-height: 701px) and (max-height: 900px) { html.lay3.big #app { grid-template-rows: auto minmax(0, 36%) auto auto minmax(0, 1fr); } html.lay3.big #player .side { position: absolute; z-index: 1; top: 4px; right: 4px; } html.lay3.big #player .side > :not(#tl) { display: none; } html.lay3.big #player > .logo.big { width: 11vh !important; height: 11vh !important; } html.lay3.big #player .np { -webkit-line-clamp: 1; } }

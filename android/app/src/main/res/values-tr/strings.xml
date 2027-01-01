@@ -14,4 +14,10 @@
     <string name="pilot_text">Radyoyu diğer telefondan açabilirsiniz</string>
     <string name="pilot_off">Telepilot’u kapat</string>
     <string name="cast_end">Yayını durdur</string>
+    <string name="f_prev">Önceki istasyon</string>
+    <string name="f_next">Sonraki istasyon</string>
+    <string name="f_stop">Durdur</string>
+    <string name="f_play">Oynat</string>
+    <string name="f_open">Radyoyu aç</string>
+    <string name="f_close">Çubuğu gizle</string>
 </resources>

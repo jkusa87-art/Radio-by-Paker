@@ -14,4 +14,10 @@
     <string name="pilot_text">Pode ligar o rádio a partir do outro telemóvel</string>
     <string name="pilot_off">Desligar o Telepilot</string>
     <string name="cast_end">Parar transmissão</string>
+    <string name="f_prev">Estação anterior</string>
+    <string name="f_next">Estação seguinte</string>
+    <string name="f_stop">Parar</string>
+    <string name="f_play">Reproduzir</string>
+    <string name="f_open">Abrir o Rádio</string>
+    <string name="f_close">Ocultar a barra</string>
 </resources>

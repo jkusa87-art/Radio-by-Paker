@@ -14,4 +14,10 @@
     <string name="pilot_text">Radio można włączyć z drugiego telefonu</string>
     <string name="pilot_off">Wyłącz Telepilot</string>
     <string name="cast_end">Zakończ przesyłanie</string>
+    <string name="f_prev">Poprzednia stacja</string>
+    <string name="f_next">Następna stacja</string>
+    <string name="f_stop">Zatrzymaj</string>
+    <string name="f_play">Odtwórz</string>
+    <string name="f_open">Otwórz Radio</string>
+    <string name="f_close">Schowaj pasek</string>
 </resources>

@@ -191,9 +191,15 @@ class MainActivity : Activity() {
     }
     private var leaving = false
     override fun onUserLeaveHint() { super.onUserLeaveHint(); leaving = true }
-    override fun onResume() { super.onResume(); leaving = false }
+    override fun onResume() {
+        super.onResume(); leaving = false
+        if (askedFloat) { askedFloat = false; val ok = FloatBar.allowed(this); if (!ok) FloatBar.want(this, false); js("window.Radio&&Radio.onFloat&&Radio.onFloat($ok)") }
+    }
+    override fun onStart() { super.onStart(); FloatBar.front(true) }
+    private var askedFloat = false
     override fun onStop() {
         super.onStop()
+        FloatBar.front(false)
         val dark = !(getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isInteractive
         if (isTv && !listening && (leaving || isFinishing || dark)) silence()
     }
@@ -352,6 +358,13 @@ class MainActivity : Activity() {
         @JavascriptInterface fun lists(k: String, json: String) {
             if ((k == "favs" || k == "dirs" || k == "recent" || k == "line") && json.length <= 1024 * 1024) PlaybackService.saveList(this@MainActivity, k, json)
         }
+        /** Pasek radia nad mapą i innymi aplikacjami; na telewizorze go nie ma. */
+        @JavascriptInterface fun floatState(): String = if (isTv) "" else if (FloatBar.wanted(this@MainActivity) && FloatBar.allowed(this@MainActivity)) "on" else "off"
+        @JavascriptInterface fun floatAllowed(): Boolean = FloatBar.allowed(this@MainActivity)
+        @JavascriptInterface fun setFloat(on: Boolean) { runOnUiThread {
+            FloatBar.want(this@MainActivity, on)
+            if (on && !FloatBar.allowed(this@MainActivity)) { askedFloat = true; if (!FloatBar.ask(this@MainActivity)) { askedFloat = false; FloatBar.want(this@MainActivity, false); js("window.Radio&&Radio.onFloat&&Radio.onFloat(false)"); toast(tr(R.string.no_app)) } }
+        } }
         /** Zapamiętane utwory: jedna lista dla programu, powiadomienia i Android Auto. */
         @JavascriptInterface fun songs(): String = SavedSongs.json(this@MainActivity)
         @JavascriptInterface fun saveSongs(json: String) { if (json.length <= 1024 * 1024) SavedSongs.save(this@MainActivity, json) }
