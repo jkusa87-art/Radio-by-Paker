@@ -23,5 +23,7 @@
     <string name="f_back">返回 %s</string>
     <string name="f_hunt">正在找歌…</string>
     <string name="f_none">目前没有歌曲</string>
+    <string name="w_big">带收藏的收音机</string>
+    <string name="w_about">电台、按钮和收藏</string>
     <string name="f_close">隐藏工具栏</string>
 </resources>

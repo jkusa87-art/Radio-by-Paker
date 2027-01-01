@@ -23,5 +23,7 @@
     <string name="f_back">Voltar a %s</string>
     <string name="f_hunt">A procurar uma música…</string>
     <string name="f_none">Nenhuma música agora</string>
+    <string name="w_big">Rádio com favoritas</string>
+    <string name="w_about">Estação, botões e favoritas</string>
     <string name="f_close">Ocultar a barra</string>
 </resources>

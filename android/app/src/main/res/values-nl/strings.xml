@@ -23,5 +23,7 @@
     <string name="f_back">Terug naar %s</string>
     <string name="f_hunt">Zoekt een nummer…</string>
     <string name="f_none">Nergens een nummer</string>
+    <string name="w_big">Radio met favorieten</string>
+    <string name="w_about">Zender, knoppen en favorieten</string>
     <string name="f_close">Balk verbergen</string>
 </resources>

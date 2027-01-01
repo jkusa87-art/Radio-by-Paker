@@ -23,5 +23,7 @@
     <string name="f_back">Вернуться: %s</string>
     <string name="f_hunt">Ищу песню…</string>
     <string name="f_none">Нигде нет песни</string>
+    <string name="w_big">Радио с избранным</string>
+    <string name="w_about">Станция, кнопки и избранное</string>
     <string name="f_close">Скрыть панель</string>
 </resources>

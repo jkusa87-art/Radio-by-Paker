@@ -50,6 +50,10 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info" />
         </receiver>
+        <receiver android:name=".BigWidget" android:exported="false" android:label="@string/w_big">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_big" />
+        </receiver>
         <service android:name=".CastService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
         <!-- logo stacji dla Android Auto; tylko odczyt i tylko znane stacje -->
         <provider android:name=".LogoProvider" android:authorities="${applicationId}.logo" android:exported="true" />

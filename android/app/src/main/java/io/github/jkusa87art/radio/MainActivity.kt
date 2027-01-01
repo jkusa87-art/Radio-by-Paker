@@ -366,6 +366,13 @@ class MainActivity : Activity() {
             FloatBar.want(this@MainActivity, on)
             if (on && !FloatBar.allowed(this@MainActivity)) { askedFloat = true; if (!FloatBar.ask(this@MainActivity)) { askedFloat = false; FloatBar.want(this@MainActivity, false); js("window.Radio&&Radio.onFloat&&Radio.onFloat(false)"); toast(tr(R.string.no_app)) } }
         } }
+        /* Statystyki słuchania; zostają na tym urządzeniu. */
+        @JavascriptInterface fun stats(): String = Stats.json(this@MainActivity)
+        @JavascriptInterface fun statsOn(): Boolean = Stats.on(this@MainActivity)
+        @JavascriptInterface fun statsSet(on: Boolean) { Stats.set(this@MainActivity, on) }
+        @JavascriptInterface fun statsClear() { Stats.clear(this@MainActivity) }
+        /** Prosi system o dodanie dużego widżetu; false, gdy ekran główny tego nie umie. */
+        @JavascriptInterface fun widgetAdd(): Boolean = RadioWidget.pin(this@MainActivity)
         /** „Ucieknij od reklam” albo powrót; odpowiedź wraca do Radio.onDodge. */
         @JavascriptInterface fun dodge() { PlaybackService.dodge() }
         @JavascriptInterface fun dodgeOff() { PlaybackService.dodgeOff() }

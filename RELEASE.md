@@ -1,13 +1,11 @@
-## radio 1.12.0
+## radio 1.13.0
 
-**Ucieknij od reklam**: nowy przycisk obok odtwarzacza, na pełnym ekranie i w pasku radia nad mapą. Gdy na Twojej stacji zaczynają się reklamy, radio samo znajduje wśród ulubionych inną, na której leci piosenka, i po 3 minutach wraca. Wcześniej wrócisz przyciskiem „Wróć do…”.
+- **Duży widżet** na ekran główny (Android): logo albo okładka, utwór, trzy przyciski i Twoje ulubione stacje, do 5 w niższym i do 10 w wyższym. Dodasz go w Narzędziach albo przytrzymując palec na ekranie głównym. Mały widżet pokazuje teraz, czy radio gra, i włącza ostatnią stację bez otwierania programu.
+- **Timer snu** nie ucina dźwięku: w ostatniej minucie radio stopniowo cichnie.
+- **Statystyki słuchania** w Narzędziach: ile słuchasz i jakich stacji, z 7 dni, 30 dni i roku. Są tylko na Twoim urządzeniu; można je wyłączyć albo wyczyścić.
 
-Radio poznaje piosenkę po wykonawcy i tytule, które podaje stacja, więc pomija stacje bez tytułów. Przycisk widać, gdy radio gra i masz w ulubionych jeszcze inną stację. W przeglądarce tytuły podaje mniej stacji niż w programie na komputer i Androida.
+---
 
-Pasek nad mapą ma teraz dwa wiersze, bo na węższych telefonach ucinało w nim przyciski otwierania programu i zamykania.
-
-**Escape the ads**: a new button next to the player, in full screen and in the radio bar over maps. When the ads start, the radio finds another favourite station that is playing a song and returns after 3 minutes. Use “Back to…” to return sooner.
-
-The radio recognises a song by the artist and title sent by the station, so it skips stations without titles. The button appears when the radio is playing and you have another favourite station. Fewer stations provide titles in the browser than in the desktop and Android apps.
-
-The bar over maps now has two rows, because on narrower phones its open and close buttons were cut off.
+- **Large widget** for the home screen (Android): logo or cover, song, three buttons and your favourite stations, up to 5 when low and up to 10 when tall. Add it in Tools or by holding your finger on the home screen. The small widget now shows whether the radio is playing and starts the last station without opening the app.
+- **Sleep timer** no longer cuts the sound off: the radio fades out during the last minute.
+- **Listening statistics** in Tools: how much you listen and to which stations, over 7 days, 30 days and a year. They stay on your device; you can turn them off or clear them.

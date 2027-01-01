@@ -51,6 +51,8 @@ class PlaybackService : MediaLibraryService() {
         @Volatile var cover: Pair<String, String> = "" to ""
         @Volatile var onCover: ((String, String) -> Unit)? = null
         private fun ids(json: String?): Set<String> = try { val a = JSONArray(json ?: "[]"); (0 until a.length()).mapNotNull { a.optJSONObject(it)?.optString("id") }.toSet() } catch (e: Exception) { emptySet() }
+        /** Stan radia dla widżetów; null, gdy usługa nie działa. */
+        @Volatile internal var face: JSONObject? = null
         /** „Ucieknij od reklam”: stan dla interfejsu programu ({back: stacja powrotu, busy, say}). */
         @Volatile var onDodge: ((String) -> Unit)? = null
         private var dodge: Dodge? = null
@@ -63,6 +65,7 @@ class PlaybackService : MediaLibraryService() {
             val w = ctx.getSharedPreferences("w", 0); val old = w.getString(k, null)
             if (old == json) return
             w.edit().putString(k, json).apply()
+            if (k == "favs") RadioWidget.refresh(ctx)
             if (k == "favs" || k == "dirs" || k == "recent" && ids(old) != ids(json)) main.post { onList?.invoke(k) }
         }
         internal fun saveCountry(ctx: android.content.Context, cc: String) {
@@ -107,10 +110,19 @@ class PlaybackService : MediaLibraryService() {
                 .setWakeMode(C.WAKE_MODE_NETWORK)
                 .build()
         }
+        /** Jak długo przed końcem timera snu radio cichnie; test to skraca. */
+        @Volatile internal var fadeMs = 60_000L
+        private var loudness: ((Float) -> Unit)? = null
         fun sleepTimer(ms: Long) {
             timer.post {
-                timer.removeCallbacksAndMessages(null)
-                if (ms > 0) timer.postDelayed({ stopPlayback?.invoke() }, ms.coerceAtMost(24 * 60 * 60 * 1000L))
+                timer.removeCallbacksAndMessages(null); loudness?.invoke(1f)
+                if (ms <= 0) return@post
+                val end = android.os.SystemClock.uptimeMillis() + ms.coerceAtMost(24 * 60 * 60 * 1000L); val fade = fadeMs
+                timer.postAtTime(object : Runnable { override fun run() {
+                    val left = end - android.os.SystemClock.uptimeMillis()
+                    if (left <= 0) { stopPlayback?.invoke(); loudness?.invoke(1f); return }
+                    val g = (left.toFloat() / fade).coerceIn(0f, 1f); loudness?.invoke(g * g); timer.postDelayed(this, minOf(500L, left))
+                } }, maxOf(android.os.SystemClock.uptimeMillis(), end - fade))
             }
         }
     }
@@ -185,7 +197,7 @@ class PlaybackService : MediaLibraryService() {
         main.postAtTime({ later {
             if (cover.first != song) return@later
             val url = try { Covers.find(this, song) } catch (e: Exception) { "" }
-            if (url.isNotEmpty() && cover.first == song) { cover = song to url; main.post { done(LogoProvider.uri(this, song, url)); onCover?.invoke(song, url); FloatBar.refresh() } }
+            if (url.isNotEmpty() && cover.first == song) { cover = song to url; main.post { done(LogoProvider.uri(this, song, url)); onCover?.invoke(song, url); FloatBar.refresh(); faceSoon() } }
         } }, COVER, android.os.SystemClock.uptimeMillis() + 2_000)
     }
     private val COVER = Any()
@@ -283,6 +295,26 @@ class PlaybackService : MediaLibraryService() {
         if (on == true && now.third.isEmpty()) refreshHeart(SavedSongs.FRESH + 1_000)
     }
     private fun refreshHeart(ms: Long = 0) { main.removeCallbacks(showHeart); main.postDelayed(showHeart, ms) }
+
+    /* Głośność ustawiona w programie razy ściszanie timera snu. */
+    private var volume = 1f
+    private var gain = 1f
+    private fun gain(g: Float) { val p = basePlayer ?: return; if (g == gain) return; if (gain == 1f) volume = p.volume; gain = g; p.volume = volume * g }
+    /* Widżety: odświeżamy je tylko wtedy, gdy zmieniło się coś, co na nich widać. */
+    private val showFace = Runnable {
+        val s = pilotState(); val old = face; face = s
+        if (old == null || listOf("name", "logo", "title", "cover").any { old.optString(it) != s.optString(it) } || (old.optBoolean("on") || old.optBoolean("busy")) != (s.optBoolean("on") || s.optBoolean("busy"))) RadioWidget.refresh(this)
+    }
+    private fun faceSoon() { main.removeCallbacks(showFace); main.postDelayed(showFace, 250) }
+    /* Statystyki słuchania: co pół minuty dopisujemy czas, przez który radio naprawdę grało. */
+    private var heardAt = 0L
+    private val count = object : Runnable { override fun run() { counted(); main.postDelayed(this, 30_000) } }
+    private fun counted() {
+        val t = android.os.SystemClock.elapsedRealtime(); val from = heardAt; heardAt = if (basePlayer?.isPlaying == true) t else 0L
+        if (from == 0L) return; val sec = ((t - from) / 1000).toInt(); if (sec <= 0) { if (heardAt > 0) heardAt = from; return }
+        heardOn?.let { Stats.add(this, it, sec) }
+    }
+    private var heardOn: JSONObject? = null
 
     private val libCallback = object : MediaLibrarySession.Callback {
         override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult =
@@ -439,7 +471,11 @@ class PlaybackService : MediaLibraryService() {
             dodge?.let { d -> dodgeState = d.state().toString(); onDodge?.invoke(d.state().put("say", say).toString()) }; FloatBar.refresh()
         }
         FloatBar.attach(this, { pilotState() }) { a -> when (a) { "next" -> session?.player?.seekToNext(); "prev" -> session?.player?.seekToPrevious(); "stop" -> halt(); "start" -> last()?.let { begin(it, true) }; "dodge" -> dodge?.press() } }
-        player.addListener(object : Player.Listener { override fun onEvents(p: Player, e: Player.Events) = FloatBar.refresh() })
+        player.addListener(object : Player.Listener { override fun onEvents(p: Player, e: Player.Events) { FloatBar.refresh(); faceSoon() } })
+        player.addListener(object : Player.Listener {
+            override fun onIsPlayingChanged(on: Boolean) { counted(); if (on) heardOn = try { JSONObject(stationJson) } catch (e: org.json.JSONException) { null } }
+        })
+        main.postDelayed(count, 30_000); loudness = { gain(it) }; faceSoon()
         Recorder.rescue(this)
         player.addListener(object : Player.Listener { // nagranie kończy się razem ze słuchaniem stacji, ale nie przy chwilowym braku zasięgu
             override fun onMediaItemTransition(item: MediaItem?, reason: Int) { Recorder.stop(); tune(); fx.fresh(); dodge?.moved(try { JSONObject(stationJson).optString("id") } catch (e: org.json.JSONException) { "" }) }
@@ -458,6 +494,7 @@ class PlaybackService : MediaLibraryService() {
                 command == Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM || command == Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM ||
                 super.isCommandAvailable(command)
             override fun stop() { halt() }
+            override fun setVolume(v: Float) { volume = v; super.setVolume(v * gain) }
             override fun seekToNext() { val f = onStep; if (f != null) f(1) else stepNative(1) }
             override fun seekToNextMediaItem() { seekToNext() }
             override fun seekToPrevious() { val f = onStep; if (f != null) f(-1) else stepNative(-1) }
@@ -500,6 +537,7 @@ class PlaybackService : MediaLibraryService() {
     }
 
     override fun onDestroy() {
+        counted(); main.removeCallbacks(count); main.removeCallbacks(showFace); loudness = null; face = null; RadioWidget.refresh(this)
         Telepilot.detach(); FloatBar.detach(); dodge?.release(); dodge = null; dodgeState = "{}"
         timer.removeCallbacksAndMessages(null); stopPlayback = null; onList = null; SavedSongs.onChange = null; main.removeCallbacks(showHeart); main.removeCallbacks(rest); order++; work.shutdown()
         try { (getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager).unregisterNetworkCallback(network) } catch (e: Exception) { /* nie było zgłoszone */ }

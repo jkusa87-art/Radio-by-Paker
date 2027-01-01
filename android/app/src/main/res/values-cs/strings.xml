@@ -23,5 +23,7 @@
     <string name="f_back">Zpět na %s</string>
     <string name="f_hunt">Hledám písničku…</string>
     <string name="f_none">Nikde nehraje písnička</string>
+    <string name="w_big">Rádio s oblíbenými</string>
+    <string name="w_about">Stanice, tlačítka a oblíbené</string>
     <string name="f_close">Skrýt lištu</string>
 </resources>

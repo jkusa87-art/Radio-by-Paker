@@ -234,6 +234,7 @@ jobs:
           node tests/wielkosc.cjs
           node tests/uklad.cjs
           node tests/ucieczka.cjs
+          node tests/statystyki.cjs
           node tests/dzwiek.cjs
           (cd tv && npm ci --no-audit --no-fund && node build.js)
           node tests/tv.js
@@ -270,6 +271,7 @@ jobs:
             adb shell svc wifi disable && adb shell svc data disable && cd android && gradle connectedDebugAndroidTest --no-daemon
             adb pull /sdcard/pasek.png /tmp/pasek.png && echo "EKRAN pasek $(base64 -w0 /tmp/pasek.png)" || true
             adb pull /sdcard/ucieczka.png /tmp/ucieczka.png && echo "EKRAN ucieczka $(base64 -w0 /tmp/ucieczka.png)" || true
+            adb pull /sdcard/widzet.png /tmp/widzet.png && echo "EKRAN widzet $(base64 -w0 /tmp/widzet.png)" || true
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: android-layout-results, path: "android/app/build/reports/androidTests/connected\nandroid/app/build/outputs/connected_android_test_additional_output", if-no-files-found: warn}

@@ -208,11 +208,13 @@
   let hls = null, titleTimer = null, retried = false, weak = false, heard = false, tries = 0, sinceLost = 0, againT = 0, stallT = 0, playSeq = 0, titleSeq = 0, active = false;
   let allowHttp = C.httpEnabled(desktop || !!TV, android, store.get('allowHttpStreams', undefined));
   if (A && A.setHttpAllowed) A.setHttpAllowed(allowHttp);
+  let sleepGain = 1; // timer snu ścisza radio w ostatniej minucie
+  const loud = () => volume * sleepGain;
   function wire(el) {
     const on = (n, f) => el.addEventListener(n, () => { if (el === audio) f(); }); // cichnąca stacja nie steruje programem
     el.preload = 'none';
     if (desktop) el.crossOrigin = 'anonymous';
-    el.volume = volume;
+    el.volume = loud();
     on('playing', () => { okNow(); if (ghost) { fadeGhost(); applySound(); } renderPlayer(); });
     on('waiting', () => { if (heard) { playing = false; weak = true; } buffering = true; renderPlayer(); clearTimeout(stallT); stallT = setTimeout(() => { if (active && heard && buffering) reconnect(); }, 15000); });
     on('ended', () => { if (active && heard) reconnect(); });
@@ -353,7 +355,7 @@
   function setVolume(v) {
     volume = Math.max(0, Math.min(1, v)); store.set('volume', volume);
     if (castTo) K.volume(castTo.host, volume);
-    if (android) A.setVolume(volume); else if (audio) audio.volume = volume;
+    if (android) A.setVolume(volume); else if (audio) audio.volume = loud();
   }
   function step(d) {
     const has = (l) => !!cur && l.some((x) => x.id === cur.id);
@@ -1100,20 +1102,52 @@
     d.querySelectorAll('[data-sc]').forEach((b) => { b.onclick = () => copy(songs[+b.dataset.sc].title); });
     d.querySelectorAll('[data-sd]').forEach((b) => { b.onclick = () => { const i = +b.dataset.sd; songs.splice(i, 1); saveSongs(); renderPlayer(); songsDlg(); const n = document.querySelectorAll('[data-sd]'); (n[Math.min(i, n.length - 1)] || $('#dx')).focus(); }; });
   }
+  /* ---------- statystyki słuchania: tylko na tym urządzeniu; na Androidzie liczy je usługa radia (Stats.kt) ---------- */
+  const dayOf = (t) => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const statOwn = !(A && A.stats), statOn = () => (statOwn ? store.get('statOn', true) : A.statsOn());
+  function statGet() { if (statOwn) return store.get('stat', {}); try { return JSON.parse(A.stats() || '{}'); } catch (e) { return {}; } }
+  let statT = Date.now();
+  if (statOwn) setInterval(() => { const sec = Math.min(60, Math.round((Date.now() - statT) / 1000)); statT = Date.now(); if (playing && cur && statOn()) store.set('stat', C.statAdd(store.get('stat', {}), dayOf(Date.now()), cur, sec)); }, 15000);
+  const span = (sec) => { const m = Math.round(sec / 60), h = Math.floor(m / 60); return sec && !m ? '< 1 ' + T('min') : (h ? num.format(h) + ' h' + (m % 60 ? ' ' : '') : '') + (!h || m % 60 ? m % 60 + ' ' + T('min') : ''); };
+  let statDays = 7;
+  function statsDlg() {
+    const r = C.statSum(statGet(), dayOf(Date.now()), statDays), top = Math.max(1, ...r.bars.map((b) => b.sec)), most = Math.max(1, ...r.list.map((x) => x.sec));
+    const label = (b) => { const d = new Date(b.from + 'T12:00:00'); try { return d.toLocaleDateString(LANG, statDays === 7 ? { weekday: 'short' } : statDays === 30 ? { day: 'numeric', month: 'numeric' } : { month: 'short' }); } catch (e) { return b.from.slice(5); } };
+    const d = openDialog(T('Statystyki słuchania'), `<div class="tools stats">
+      <div class="row">${[[7, '7 dni'], [30, '30 dni'], [365, 'Rok']].map((e) => `<button type="button" class="btn s${statDays === e[0] ? '' : ' off'}" data-sd="${e[0]}" aria-pressed="${statDays === e[0]}">${T(e[1])}</button>`).join('')}</div>
+      ${r.sec ? `<p class="sum"><b>${esc(span(r.sec))}</b> <span>${T('słuchania w tym czasie')}</span></p>
+      <div class="bars" role="img" aria-label="${esc(r.bars.map((b) => label(b) + ': ' + span(b.sec)).join(', '))}">${r.bars.map((b, i) => `<div title="${esc(label(b) + ': ' + span(b.sec))}"><i style="height:calc((100% - 22px) * ${Math.round(b.sec / top * 1000) / 1000})" data-s="${b.sec}"></i><small>${statDays === 30 && i % 5 ? '' : esc(label(b))}</small></div>`).join('')}</div>
+      <h4>${T('Najczęściej słuchane stacje')}</h4>
+      ${r.list.slice(0, 15).map((x) => { const s = byId(x.id) || { name: x.name, logo: x.logo, cc: '' }; return `<div class="hi">${logo(s, 'sm')}<span class="hn"><b>${esc(x.name)}</b><u style="width:${Math.max(1, Math.round(x.sec / most * 100))}%"></u></span><span class="ht">${esc(span(x.sec))}</span></div>`; }).join('')}` : `<p class="mut">${T('Jeszcze nic tu nie ma. Włącz stację i posłuchaj.')}</p>`}
+      <label class="chk big"><input type="checkbox" id="sto"${statOn() ? ' checked' : ''}><span>${T('Zapisuj statystyki')}</span></label>
+      <p class="mut">${T('Statystyki są tylko na tym urządzeniu. Nigdzie ich nie wysyłamy.')}</p>
+      ${r.any ? `<div class="row"><button type="button" class="btn s off" id="stc">${T('Wyczyść statystyki')}</button></div>` : ''}</div>`, 'tl');
+    d.querySelectorAll('[data-sd]').forEach((b) => { b.onclick = () => { statDays = +b.dataset.sd; statsDlg(); const n = $(`[data-sd="${statDays}"]`); if (n) n.focus(); }; });
+    $('#sto').onchange = (e) => { if (statOwn) store.set('statOn', e.target.checked); else A.statsSet(e.target.checked); };
+    if ($('#stc')) $('#stc').onclick = () => { if (!confirm(T('Wyczyścić wszystkie statystyki słuchania?'))) return; if (statOwn) store.set('stat', {}); else A.statsClear(); statsDlg(); $('#sto').focus(); };
+  }
   let sleepAt = store.get('sleepAt', 0), sleepT = 0;
+  /* Ostatnia minuta: coraz ciszej. Na Androidzie robi to usługa radia, a głośnik z przesyłania zostaje przy swojej głośności. */
+  const SLEEP_FADE = 60000; let sleepF = 0;
+  function sleepLevel(g) { sleepGain = g; if (audio && !castTo) audio.volume = loud(); }
+  function sleepArm() {
+    clearTimeout(sleepT); clearTimeout(sleepF); sleepT = 0; sleepLevel(1); if (!sleepAt) return;
+    sleepT = setTimeout(sleepDone, sleepAt - Date.now()); if (android) return;
+    const tick = () => { const g = Math.max(0, Math.min(1, (sleepAt - Date.now()) / SLEEP_FADE)); sleepLevel(g * g); sleepF = setTimeout(tick, 500); };
+    sleepF = setTimeout(tick, Math.max(0, sleepAt - SLEEP_FADE - Date.now()));
+  }
   function setSleep(min) {
-    clearTimeout(sleepT); sleepT = 0;
     if (android && A.sleepTimer) A.sleepTimer(min ? min * 60000 : 0);
     sleepAt = min ? Date.now() + min * 60000 : 0; store.set('sleepAt', sleepAt);
-    if (sleepAt) sleepT = setTimeout(sleepDone, sleepAt - Date.now());
-    renderPlayer();
+    sleepArm(); renderPlayer();
   }
   function sleepDone() {
-    sleepT = 0; sleepAt = 0; store.set('sleepAt', 0);
+    sleepAt = 0; store.set('sleepAt', 0);
     if (playing || buffering) stop();
+    sleepArm();
     toast(T('Radio wyłączone przez timer snu.')); renderPlayer();
   }
-  if (sleepAt) { if (sleepAt <= Date.now()) { sleepAt = 0; store.set('sleepAt', 0); } else sleepT = setTimeout(sleepDone, sleepAt - Date.now()); }
+  if (sleepAt) { if (sleepAt <= Date.now()) { sleepAt = 0; store.set('sleepAt', 0); } else sleepArm(); }
   const FLANG = [['pl', 'polish'], ['en', 'english'], ['de', 'german'], ['fr', 'french'], ['es', 'spanish'], ['it', 'italian'], ['pt', 'portuguese'], ['nl', 'dutch'], ['cs', 'czech'], ['sk', 'slovak'], ['uk', 'ukrainian'], ['ru', 'russian'], ['tr', 'turkish'], ['zh', 'chinese']];
   const hhmm = (t) => { const d = new Date(t); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
 
@@ -1281,16 +1315,17 @@
   function toolsDlg() {
     const left = sleepAt ? Math.max(1, Math.ceil((sleepAt - Date.now()) / 60000)) : 0;
     const d = openDialog(T('Narzędzia'), `<div class="tools">
-      <div class="row"><button type="button" class="btn s" id="hw">${T('Jak to działa')}</button><button type="button" class="btn s" id="sgs">${T('Zapamiętane utwory')}${songs.length ? ` (${num.format(songs.length)})` : ''}</button>${canPilot ? `<button type="button" class="btn s" id="tp">${T('Telepilot')}</button>` : ''}</div>
+      <div class="row"><button type="button" class="btn s" id="hw">${T('Jak to działa')}</button><button type="button" class="btn s" id="sgs">${T('Zapamiętane utwory')}${songs.length ? ` (${num.format(songs.length)})` : ''}</button><button type="button" class="btn s" id="sts">${T('Statystyki słuchania')}</button>${canPilot ? `<button type="button" class="btn s" id="tp">${T('Telepilot')}</button>` : ''}</div>
       <h4>${T('Wielkość kafelków i napisów')}</h4>
       <div class="row">${[[1, 'Zwykła'], [2, 'Duża'], [3, 'Bardzo duża']].map((e) => `<button type="button" class="btn s${size === e[0] ? '' : ' off'}" data-sz="${e[0]}" aria-pressed="${size === e[0]}">${T(e[1])}</button>`).join('')}</div>
       <h4>${T('Układ stacji')}</h4>
       <div class="row">${[[1, 'Kafelki'], [2, 'Kwadraty'], [3, 'Samochodowy']].map((e) => `<button type="button" class="btn s${lay === e[0] ? '' : ' off'}" data-ly="${e[0]}" aria-pressed="${lay === e[0]}">${T(e[1])}</button>`).join('')}</div>
       <p class="mut">${T('Samochodowy: duży obraz tego, co gra, a obok lista stacji.')}</p>
       ${floatState() ? `<h4>${T('Radio nad mapą')}</h4><label class="chk big"><input type="checkbox" id="flo"${floatState() === 'on' ? ' checked' : ''}><span>${T('Mały pasek radia nad mapą i innymi aplikacjami')}</span></label><p class="mut">${T('Pojawia się, gdy radio gra, a na ekranie jest inna aplikacja. Dotknij kółka, aby je rozwinąć, albo przesuń je w inne miejsce.')}</p>` : ''}
+      ${A && A.widgetAdd && floatState() ? `<h4>${T('Widżet na ekranie głównym')}</h4><div class="row"><button type="button" class="btn s" id="wga">${T('Dodaj widżet')}</button></div><p class="mut">${T('Pokazuje stację i utwór, ma trzy przyciski i Twoje ulubione stacje.')}</p>` : ''}
       <h4>${T('Timer snu')}</h4>
       <div class="row">${[15, 30, 60, 90].map((m) => `<button type="button" class="btn s" data-sl="${m}">${m} ${T('min')}</button>`).join('')}${sleepAt ? `<button type="button" class="btn s off" data-sl="0">${T('Wyłącz timer')}</button>` : ''}</div>
-      ${sleepAt ? `<p class="mut">${T('Radio wyłączy się za')} ${left} ${T('min')}</p>` : ''}
+      ${sleepAt ? `<p class="mut">${T('Radio wyłączy się za')} ${left} ${T('min')}. ${T('W ostatniej minucie będzie coraz ciszej.')}</p>` : ''}
       <h4>${T('Budzik')}</h4>
       <div class="row"><input id="al" type="time" value="${alarm ? String(alarm.h).padStart(2, '0') + ':' + String(alarm.m).padStart(2, '0') : '07:00'}"><button type="button" class="btn s" id="as">${T('Ustaw budzik')}</button>${alarm ? `<button type="button" class="btn s off" id="ax">${T('Wyłącz budzik')}</button>` : ''}</div>
       <p class="mut">${alarm ? `${T('Budzik gra stację:')} ${esc(alarm.st.name)}` : T('Budzik włączy aktualną stację codziennie o wybranej godzinie.')}</p>
@@ -1327,6 +1362,7 @@
       <div class="row"><button type="button" class="btn s" id="bc">${T('Skopiuj ulubione')}</button><button type="button" class="btn s" id="bl">${T('Wczytaj ulubione')}</button></div>
     </div>`, 'tl');
     d.querySelectorAll('[data-sl]').forEach((b) => { b.onclick = () => { setSleep(+b.dataset.sl); toolsDlg(); }; });
+    $('#sts').onclick = statsDlg; if ($('#wga')) $('#wga').onclick = () => { if (!A.widgetAdd()) toast(T('Przytrzymaj palec na ekranie głównym telefonu i wybierz Widżety.')); };
     if ($('#flo')) $('#flo').onchange = (e) => { const on = e.target.checked; if (on && !A.floatAllowed()) toast(T('Włącz zgodę na wyświetlanie nad innymi aplikacjami.')); A.setFloat(on); };
     d.querySelectorAll('[data-ly]').forEach((b) => { b.onclick = () => { setLay(+b.dataset.ly); $('#grid').style.removeProperty('--sq'); page = 0; measure(); render(); renderPlayer(); toolsDlg(); const n = document.querySelector(`[data-ly="${lay}"]`); if (n) n.focus(); }; });
     d.querySelectorAll('[data-sz]').forEach((b) => { b.onclick = () => { setSize(+b.dataset.sz); page = 0; render(); renderPlayer(); toolsDlg(); const n = document.querySelector(`[data-sz="${size}"]`); if (n) n.focus(); }; });

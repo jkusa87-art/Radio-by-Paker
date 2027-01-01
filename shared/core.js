@@ -199,6 +199,22 @@
       next();
     });
   }
+  /* Statystyki słuchania: {d: {'2027-01-31': {id stacji: sekundy}}, n: {id: [nazwa, logo]}}; trzymamy rok. Ten sam zapis w Stats.kt. */
+  const dayShift = (day, n) => new Date(Date.parse(day + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+  function statAdd(o, day, s, sec) {
+    const d = Object.assign({}, o && o.d), n = Object.assign({}, o && o.n); if (!(sec > 0) || !s || !s.id) return { d, n };
+    d[day] = Object.assign({}, d[day]); d[day][s.id] = (d[day][s.id] || 0) + Math.round(sec); n[s.id] = [s.name, s.logo || ''];
+    const from = dayShift(day, -365); Object.keys(d).forEach((k) => { if (k < from) delete d[k]; });
+    const used = new Set([].concat(...Object.values(d).map(Object.keys))); Object.keys(n).forEach((k) => { if (!used.has(k)) delete n[k]; });
+    return { d, n };
+  }
+  /* Podsumowanie ostatnich [days] dni: razem, stacje od najdłużej słuchanej i słupki (dni, a dla roku miesiące) */
+  function statSum(o, today, days) {
+    const d = (o && o.d) || {}, n = (o && o.n) || {}, by = {}, bars = []; let sec = 0;
+    if (days > 31) { const y = +today.slice(0, 4), m = +today.slice(5, 7); for (let i = 11; i >= 0; i--) { const t = new Date(Date.UTC(y, m - 1 - i, 1)).toISOString().slice(0, 10); bars.push({ from: t, sec: 0 }); } } else for (let i = days - 1; i >= 0; i--) bars.push({ from: dayShift(today, -i), sec: 0 });
+    Object.keys(d).forEach((k) => { if (k < bars[0].from || k > today) return; let s = 0; Object.keys(d[k]).forEach((id) => { const v = +d[k][id] || 0; by[id] = (by[id] || 0) + v; s += v; }); sec += s; bars[bars.findIndex((b, i) => k >= b.from && (!bars[i + 1] || k < bars[i + 1].from))].sec += s; });
+    return { sec, bars, any: Object.keys(d).length > 0, list: Object.keys(by).map((id) => ({ id, name: (n[id] && n[id][0]) || '?', logo: (n[id] && n[id][1]) || '', sec: by[id] })).sort((a, b) => b.sec - a.sec) };
+  }
   const lead = (a) => a.split(/\s+(?:feat\.?|ft\.?|featuring|vs\.?|x|&|i|and)\s+|\s*[,;/]\s*/i)[0].trim(), tight = (s) => fold(s).replace(/ /g, '');
   function coverQuery(artist, title) { const w = (s) => '"' + s.replace(/["\\]/g, ' ').trim() + '"'; return 'https://musicbrainz.org/ws/2/recording?fmt=json&limit=15&query=' + encodeURIComponent('recording:' + w(title) + ' AND artist:' + w(lead(artist))); }
   /* Od najlepszej: płyta albo singiel wykonawcy, potem składanki; starsze przed nowszymi */
@@ -362,5 +378,5 @@ const ALIAS = { PL: 'warsaw=Warszawa,trojmiasto=Gdańsk', DE: 'munich=München,n
     return false;
   }
 
-  return { logos, brandLogo, streamUrl, httpEnabled, SERVERS, LANG_CC, defaultCountry, station, stations, isHttps, query, spellings, spoken, REGIONS, regionRank, byRegion, regionOf, song, isSong, dodgeList, firstSong, coverQuery, coverPick, withExtra, place, countriesIn, icyTitle, tidyTitle, icecastTitle, newer, GENRES: GENRES.map((g) => g[0]), genre, folders, joinFolders };
+  return { logos, brandLogo, streamUrl, httpEnabled, SERVERS, LANG_CC, defaultCountry, station, stations, isHttps, query, spellings, spoken, REGIONS, regionRank, byRegion, regionOf, song, isSong, dodgeList, firstSong, statAdd, statSum, coverQuery, coverPick, withExtra, place, countriesIn, icyTitle, tidyTitle, icecastTitle, newer, GENRES: GENRES.map((g) => g[0]), genre, folders, joinFolders };
 });

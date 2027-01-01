@@ -50,6 +50,8 @@ class LogoProvider : ContentProvider() {
             for (u in uris) { val k = u.lastPathSegment ?: continue; val s = known[k] ?: continue; if (ready(c, k) == null) ahead.execute { try { file(c, k, s) } catch (e: Exception) { /* spróbujemy przy wyświetlaniu */ } } }
         }
 
+        /** Obrazek jest już w telefonie. */
+        internal fun saved(ctx: Context, u: Uri): Boolean = u.lastPathSegment?.let { ready(ctx.applicationContext, it) } != null
         /** Pobiera obrazek i mówi, czy naprawdę jest (a nie kafelek zastępczy). */
         internal fun has(ctx: Context, u: Uri): Boolean { val k = u.lastPathSegment ?: return false; val s = known[k] ?: return false; return try { !file(ctx.applicationContext, k, s).name.endsWith(".t.png") } catch (e: Exception) { false } }
         private fun dir(ctx: Context) = File(ctx.cacheDir, "logo").apply { mkdirs() }

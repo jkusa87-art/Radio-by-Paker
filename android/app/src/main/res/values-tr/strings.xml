@@ -23,5 +23,7 @@
     <string name="f_back">Geri dön: %s</string>
     <string name="f_hunt">Şarkı aranıyor…</string>
     <string name="f_none">Şarkı bulunamadı</string>
+    <string name="w_big">Favorilerle radyo</string>
+    <string name="w_about">İstasyon, düğmeler ve favoriler</string>
     <string name="f_close">Çubuğu gizle</string>
 </resources>
