@@ -186,7 +186,7 @@
   function isSong(t, station) {
     const s = song(t); if (!s || /https?:|www\.|[a-z0-9-]+\.(?:pl|com|fm|net|eu|de|org|cz|sk)(?![a-z])/i.test(t)) return false;
     const all = fold(t).trim(), parts = [s.artist, s.title].map((x) => fold(x).trim()), name = tight(station || '');
-    if (!parts[0] || !parts[1] || !/\p{L}/u.test(all) || all.split(' ').some((w) => AD.test(w)) || parts.some((x) => TALK.test(x))) return false;
+    if (!parts[0] || !parts[1] || !/[^\d ]/.test(all) || all.split(' ').some((w) => AD.test(w)) || parts.some((x) => TALK.test(x))) return false;
     const p = parts.map((x) => x.replace(/ /g, '')); return !name || !(p[0] === name || p[1] === name || name.length > 3 && p[0].includes(name));
   }
   /* Stacje do ucieczki od reklam: ulubione bez granej, od następnej po tej, na którą uciekliśmy ostatnio */
