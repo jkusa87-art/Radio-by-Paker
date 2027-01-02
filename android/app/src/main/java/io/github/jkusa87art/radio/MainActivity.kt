@@ -194,10 +194,17 @@ class MainActivity : Activity() {
     override fun onUserLeaveHint() { super.onUserLeaveHint(); leaving = true }
     override fun onResume() {
         super.onResume(); leaving = false
-        if (askedFloat) { askedFloat = false; val ok = FloatBar.allowed(this); if (!ok) FloatBar.want(this, false); js("window.Radio&&Radio.onFloat&&Radio.onFloat($ok)") }
+        if (askedInfo) { askedInfo = false; floatOn() }
+        else if (askedFloat) { askedFloat = false; val ok = FloatBar.allowed(this); if (!ok) FloatBar.want(this, false); js("window.Radio&&Radio.onFloat&&Radio.onFloat($ok,${Build.VERSION.SDK_INT >= 33})") }
     }
     override fun onStart() { super.onStart(); FloatBar.front(true) }
     private var askedFloat = false
+    private var askedInfo = false // wraca z „Informacji o aplikacji”, gdzie odblokował zgodę
+    private fun floatOn() {
+        FloatBar.want(this, true)
+        if (FloatBar.allowed(this)) return js("window.Radio&&Radio.onFloat&&Radio.onFloat(true)")
+        askedFloat = true; if (!FloatBar.ask(this)) { askedFloat = false; FloatBar.want(this, false); js("window.Radio&&Radio.onFloat&&Radio.onFloat(false)"); toast(tr(R.string.no_app)) }
+    }
     override fun onStop() {
         super.onStop()
         FloatBar.front(false)
@@ -363,9 +370,10 @@ class MainActivity : Activity() {
         @JavascriptInterface fun floatState(): String = if (isTv) "" else if (FloatBar.wanted(this@MainActivity) && FloatBar.allowed(this@MainActivity)) "on" else "off"
         @JavascriptInterface fun floatAllowed(): Boolean = FloatBar.allowed(this@MainActivity)
         @JavascriptInterface fun setFloat(on: Boolean) { runOnUiThread {
-            FloatBar.want(this@MainActivity, on)
-            if (on && !FloatBar.allowed(this@MainActivity)) { askedFloat = true; if (!FloatBar.ask(this@MainActivity)) { askedFloat = false; FloatBar.want(this@MainActivity, false); js("window.Radio&&Radio.onFloat&&Radio.onFloat(false)"); toast(tr(R.string.no_app)) } }
+            if (on && !FloatBar.allowed(this@MainActivity)) floatOn() else FloatBar.want(this@MainActivity, on)
         } }
+        /** Nowsze Androidy blokują tę zgodę programom spoza sklepu; odblokowuje się ją w „Informacjach o aplikacji”. */
+        @JavascriptInterface fun floatUnlock() { runOnUiThread { askedInfo = true; if (!FloatBar.info(this@MainActivity)) { askedInfo = false; toast(tr(R.string.no_app)) } } }
         /* Statystyki słuchania; zostają na tym urządzeniu. */
         @JavascriptInterface fun stats(): String = Stats.json(this@MainActivity)
         @JavascriptInterface fun statsOn(): Boolean = Stats.on(this@MainActivity)

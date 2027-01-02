@@ -84,6 +84,12 @@ Coś nie działa albo czegoś brakuje? **[Napisz albo nagraj wiadomość głosow
 - **Lista stacji aktualizuje się sama**: katalog [Radio Browser](https://www.radio-browser.info) jest pobierany na bieżąco, a ulubione stacje co kilka godzin dostają nowy adres strumienia, logo i nazwę, jeśli stacja je zmieni. Niedziałające stacje są ukryte.
 - **Ulubione**, **Ostatnio słuchane** (3 pozycje + „Pokaż więcej”), poprzednia/następna stacja, głośność, kopiowanie tytułu utworu, strona stacji.
 - **Telepilot**: drugi telefon steruje radiem przez przeglądarkę, bez instalowania. Włącz go w Narzędziach i zeskanuj kod QR; w samochodzie stację zmieni pasażer.
+- **Ucieknij od reklam**: jeden przycisk włącza inną ulubioną stację, na której leci piosenka, a po 3 minutach radio samo wraca.
+- **Słaby zasięg** (Android): na danych komórkowych radio zbiera do ok. 30 sekund dźwięku, a z włączonym większym zapasem do ok. 60. Gdy połączenie się zerwie, łączy się samo.
+- **Radio nad mapą** (Android): mały pasek nad nawigacją i innymi aplikacjami. Jeśli Android zablokuje potrzebną zgodę, radio pokaże, jak ją odblokować.
+- **Widżet** na ekran główny Androida: stacja, utwór, trzy przyciski i ulubione.
+- **Układ stacji**: kafelki, kwadraty albo samochodowy, z dużym oknem „teraz gra”.
+- **Zapamiętane utwory** i **statystyki słuchania**. Statystyki zostają na urządzeniu.
 - **Dźwięk** (Windows, Linux, Android i Android Auto): korektor 10 pasm z gotowymi ustawieniami i profilami słuchawek (AutoEq, Equalizer APO), równa głośność stacji, tryb nocny i osobne ustawienia dla wybranej stacji.
 - **Pełny ekran**: duża okładka albo logo, tytuł i kolory z obrazka. Na komputerze przy zmianie stacji poprzednia gra, dopóki nowa się nie połączy.
 - **Android**: radio gra w tle, z powiadomieniem i sterowaniem z ekranu blokady i słuchawek.

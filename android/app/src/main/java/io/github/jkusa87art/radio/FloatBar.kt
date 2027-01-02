@@ -59,10 +59,10 @@ internal object FloatBar {
     fun allowed(c: Context) = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(c)
     /** Ekran zgody „Wyświetlanie nad innymi aplikacjami”; część radii samochodowych ma tylko ogólny ekran programu. */
     fun ask(a: Activity): Boolean {
-        val u = Uri.fromParts("package", a.packageName, null)
-        for (s in listOf(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Settings.ACTION_APPLICATION_DETAILS_SETTINGS)) try { a.startActivity(Intent(s, u).addFlags(Intent.FLAG_ACTIVITY_NO_USER_ACTION)); return true } catch (e: Exception) { /* następny ekran */ }
-        return false
+        return open(a, Settings.ACTION_MANAGE_OVERLAY_PERMISSION) || info(a)
     }
+    fun info(a: Activity) = open(a, Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+    private fun open(a: Activity, screen: String) = try { a.startActivity(Intent(screen, Uri.fromParts("package", a.packageName, null)).addFlags(Intent.FLAG_ACTIVITY_NO_USER_ACTION)); true } catch (e: Exception) { false }
 
     fun attach(c: Context, state: () -> JSONObject, act: (String) -> Unit) { ctx = c; this.state = state; this.act = act; refresh() }
     fun detach() { main.removeCallbacks(update); main.removeCallbacks(fold); remove(); ctx = null; state = null; act = null; stoppedAt = 0 }

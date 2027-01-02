@@ -466,7 +466,7 @@
     onSongs() { loadSongs(); renderPlayer(); if ($('#dlg .songs')) songsDlg(); },
     onDodge(j) { const m = dodgeState(j); renderPlayer(); dodgeSay(m); },
     /* powrót z ekranu zgody */
-    onFloat(on) { const f = $('#flo'); if (f) f.checked = on; },
+    onFloat(on, blocked) { if (!on && blocked && A.floatUnlock) { unlockDlg(); return; } if ($('#fli')) { toolsDlg(); return; } const f = $('#flo'); if (f) f.checked = on; },
     onCover(t, u) { setCover(C.tidyTitle(t), u); },
     /* Android: stację wybrano w samochodzie albo głosem i już się włącza – program tylko ją pokazuje. */
     onStation(st, list) {
@@ -1311,6 +1311,14 @@
   }
 
   /* Pasek radia nad innymi aplikacjami (Android): '' gdy urządzenie go nie ma, inaczej 'on' albo 'off' */
+  /* Android nie dał zgody na pasek nad mapą: jak ją odblokować. Powrót z „Informacji o aplikacji” sam otwiera ekran zgody jeszcze raz. */
+  function unlockDlg() {
+    openDialog(T('Radio nad mapą'), `<div class="tools unlock"><p>${T('Zgoda jest nadal wyłączona. Jeśli przełącznik był szary albo Android odmówił dostępu, system ją blokuje, bo radio nie pochodzi ze sklepu. Wystarczy odblokować to raz:')}</p>
+      <ol><li>${T('Dotknij poniżej „Informacje o aplikacji”.')}</li><li>${T('Dotknij ⋮ w górnym rogu i wybierz „Zezwól na ustawienia z ograniczeniami”.')}</li><li>${T('Wróć tutaj: radio samo otworzy ponownie ekran zgody.')}</li></ol>
+      <p class="mut">${T('Nie ma tej opcji? Najpierw dotknij szarego przełącznika na ekranie zgody.')}</p>
+      <div class="row"><button type="button" class="btn" id="fli">${T('Informacje o aplikacji')}</button><button type="button" class="btn s off" id="fll">${T('Później')}</button></div></div>`, 'tl');
+    $('#fli').onclick = () => A.floatUnlock(); $('#fll').onclick = toolsDlg; $('#fli').focus();
+  }
   const floatState = () => { try { return A && A.floatState ? A.floatState() : ''; } catch (e) { return ''; } };
   function toolsDlg() {
     const left = sleepAt ? Math.max(1, Math.ceil((sleepAt - Date.now()) / 60000)) : 0;

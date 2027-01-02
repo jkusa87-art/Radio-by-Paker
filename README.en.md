@@ -84,6 +84,12 @@ Something not working or missing? **[Write or record a voice message](https://pa
 - **Station logos** and **the song that is playing right now** (stream metadata; in the browser when the station server provides it).
 - **The station list updates itself**: the [Radio Browser](https://www.radio-browser.info) directory is loaded live, and favourite stations get a new stream address, logo and name every few hours if the station changes them. Broken stations are hidden.
 - **Favourites**, **Recently played** (3 items + “Show more”), previous/next station, volume, copy song title, station website.
+- **Skip the ads**: one button switches to another favourite station that is playing a song, and after 3 minutes the radio goes back by itself.
+- **Weak signal** (Android): on mobile data the radio collects up to about 30 seconds of sound, or about 60 with the larger buffer turned on. If the connection drops, it reconnects by itself.
+- **Radio over maps** (Android): a small bar over navigation and other apps. If Android blocks the permission it needs, the radio shows how to unblock it.
+- **Widget** for the Android home screen: station, song, three buttons and favourites.
+- **Station layout**: tiles, squares or a car layout with a large “now playing” panel.
+- **Saved songs** and **listening statistics**. The statistics stay on the device.
 - **Sound** (Windows, Linux, Android and Android Auto): 10-band equalizer with presets and headphone profiles (AutoEq, Equalizer APO), even volume across stations, night mode and separate settings for any station.
 - **Full screen**: large cover or logo, title and colours from the picture. On a computer the previous station plays until the new one connects.
 - **Android**: plays in the background with a notification and lock-screen/headset controls.

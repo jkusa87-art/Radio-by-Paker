@@ -234,6 +234,7 @@ jobs:
           node tests/wielkosc.cjs
           node tests/uklad.cjs
           node tests/ucieczka.cjs
+          node tests/zgoda.cjs
           node tests/statystyki.cjs
           node tests/dzwiek.cjs
           (cd tv && npm ci --no-audit --no-fund && node build.js)
