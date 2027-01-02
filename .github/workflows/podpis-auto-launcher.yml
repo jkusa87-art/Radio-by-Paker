@@ -13,7 +13,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-        with: { repository: jkusa87-art/Launcher-by-Paker, ref: 07249a429645b7b54d6561074c7f771db4f26fb9, path: app, persist-credentials: false }
+        with: { repository: jkusa87-art/Launcher-by-Paker, ref: 08a14746fcc35eb62ff29aab2149063c24db402c, path: app, persist-credentials: false }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
