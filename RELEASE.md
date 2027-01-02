@@ -1,7 +1,7 @@
-## radio 1.13.3
+## radio 1.13.4
 
-- **Nowe, mniejsze menu ustawień:** koło zębate w prawym górnym rogu otwiera krótką listę, taką samą we wszystkich programach Paker. Jednym przyciskiem zmienisz wygląd: automatyczny, jasny albo ciemny. Język jest domyślnie taki jak w systemie, a lista rozwija się po kliknięciu. W tym samym miejscu są ustawienia programu i instrukcja „Jak to działa”.
+- **Android, samochód i telewizor:** gdy w urządzeniu brakuje pamięci, na przykład przy włączonej mapie, radio nie zamyka się już razem z grającą stacją. Stacja gra dalej, a okno programu wczytuje się samo po powrocie.
 
 ---
 
-- **New, smaller settings menu:** the gear in the top right corner opens a short list, the same in every Paker program. One button changes the look: automatic, light or dark. The language follows your system by default, and the list opens when you click it. The program's own settings and the “How it works” guide are in the same place.
+- **Android, car and TV:** when the device runs out of memory, for example with a map open, the radio no longer closes together with the station. The station keeps playing and the program window reloads by itself when you come back.

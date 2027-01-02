@@ -53,6 +53,7 @@ class MainActivity : Activity() {
     companion object {
         /** Test na emulatorze telefonu: zachowuj się jak telewizor. */
         @JvmField var likeTv = false
+        private var goneAt = -60_000L
         private const val HOST = "appassets.androidplatform.net"
         private const val APP_URL = "https://$HOST/assets/index.html"
     }
@@ -96,6 +97,13 @@ class MainActivity : Activity() {
         Caster.onEvent = { o -> js("window.Radio&&Radio.onCast&&Radio.onCast(${JSONObject.quote(o.toString())})") }
         web.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? = loader.shouldInterceptRequest(request.url)
+            /* Gdy systemowi zabraknie pamięci (np. w samochodzie, z mapą na wierzchu), zamyka proces strony. Bez tej obsługi Android zamykał wtedy cały program razem z grającą stacją. */
+            override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
+                android.util.Log.w("PakerRadio", "WebView renderer gone, crash=" + detail.didCrash())
+                (view.parent as? android.view.ViewGroup)?.removeView(view)
+                gone = true; if (shown) sleepHandler.post { revive() }
+                return true
+            }
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 if (request.url.toString() == APP_URL && request.isForMainFrame) return false
                 if (!request.isForMainFrame && request.url.scheme == "https" && request.url.host == "pakersoft.com") return false // instrukcja w ramce
@@ -197,7 +205,15 @@ class MainActivity : Activity() {
         if (askedInfo) { askedInfo = false; floatOn() }
         else if (askedFloat) { askedFloat = false; val ok = FloatBar.allowed(this); if (!ok) FloatBar.want(this, false); js("window.Radio&&Radio.onFloat&&Radio.onFloat($ok,${Build.VERSION.SDK_INT >= 33})") }
     }
-    override fun onStart() { super.onStart(); FloatBar.front(true) }
+    override fun onStart() { super.onStart(); FloatBar.front(true); shown = true; if (gone) sleepHandler.post { revive() } }
+    private var shown = false
+    private var gone = false
+    /** Okno od nowa: od razu, gdy je widać, a w tle dopiero po powrocie. Stacja gra cały czas w usłudze. */
+    private fun revive() {
+        if (!gone || isFinishing || isDestroyed) return
+        gone = false; val now = android.os.SystemClock.elapsedRealtime(); val again = now - goneAt < 10_000; goneAt = now
+        if (again) moveTaskToBack(true).also { gone = true } else recreate() // pada raz za razem: nie kręcimy się w kółko
+    }
     private var askedFloat = false
     private var askedInfo = false // wraca z „Informacji o aplikacji”, gdzie odblokował zgodę
     private fun floatOn() {
@@ -206,7 +222,7 @@ class MainActivity : Activity() {
         askedFloat = true; if (!FloatBar.ask(this)) { askedFloat = false; FloatBar.want(this, false); js("window.Radio&&Radio.onFloat&&Radio.onFloat(false)"); toast(tr(R.string.no_app)) }
     }
     override fun onStop() {
-        super.onStop()
+        super.onStop(); shown = false
         FloatBar.front(false)
         val dark = !(getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isInteractive
         if (isTv && !listening && (leaving || isFinishing || dark)) silence()
