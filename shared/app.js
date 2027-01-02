@@ -1313,6 +1313,7 @@
   /* Pasek radia nad innymi aplikacjami (Android): '' gdy urządzenie go nie ma, inaczej 'on' albo 'off' */
   /* Android nie dał zgody na pasek nad mapą: jak ją odblokować. Powrót z „Informacji o aplikacji” sam otwiera ekran zgody jeszcze raz. */
   function unlockDlg() {
+    $('#toast').hidden = true;
     openDialog(T('Radio nad mapą'), `<div class="tools unlock"><p>${T('Zgoda jest nadal wyłączona. Jeśli przełącznik był szary albo Android odmówił dostępu, system ją blokuje, bo radio nie pochodzi ze sklepu. Wystarczy odblokować to raz:')}</p>
       <ol><li>${T('Dotknij poniżej „Informacje o aplikacji”.')}</li><li>${T('Dotknij ⋮ w górnym rogu i wybierz „Zezwól na ustawienia z ograniczeniami”.')}</li><li>${T('Wróć tutaj: radio samo otworzy ponownie ekran zgody.')}</li></ol>
       <p class="mut">${T('Nie ma tej opcji? Najpierw dotknij szarego przełącznika na ekranie zgody.')}</p>
