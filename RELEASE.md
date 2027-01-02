@@ -1,11 +1,7 @@
-## radio 1.13.2
+## radio 1.13.3
 
-- **Radio nad mapą (Android):** gdy system zablokuje zgodę na wyświetlanie nad innymi aplikacjami, radio pokaże krok po kroku, jak ją odblokować, i samo otworzy ekran zgody jeszcze raz. Nowsze wersje Androida blokują ją programom spoza sklepu.
-
-Na komputerze bez zmian.
+- **Nowe, mniejsze menu ustawień:** koło zębate w prawym górnym rogu otwiera krótką listę, taką samą we wszystkich programach Paker. Jednym przyciskiem zmienisz wygląd: automatyczny, jasny albo ciemny. Język jest domyślnie taki jak w systemie, a lista rozwija się po kliknięciu. W tym samym miejscu są ustawienia programu i instrukcja „Jak to działa”.
 
 ---
 
-- **Radio over maps (Android):** when the system blocks the permission to display over other apps, the radio shows step by step how to unblock it and opens the permission screen again. Newer Android versions block it for apps from outside the store.
-
-No changes on the computer.
+- **New, smaller settings menu:** the gear in the top right corner opens a short list, the same in every Paker program. One button changes the look: automatic, light or dark. The language follows your system by default, and the list opens when you click it. The program's own settings and the “How it works” guide are in the same place.

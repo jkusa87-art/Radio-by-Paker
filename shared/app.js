@@ -1321,6 +1321,7 @@
     $('#fli').onclick = () => A.floatUnlock(); $('#fll').onclick = toolsDlg; $('#fli').focus();
   }
   const floatState = () => { try { return A && A.floatState ? A.floatState() : ''; } catch (e) { return ''; } };
+  window.PakerMoreSettings = () => toolsDlg(); // „Ustawienia programu” w menu pod kołem zębatym
   function toolsDlg() {
     const left = sleepAt ? Math.max(1, Math.ceil((sleepAt - Date.now()) / 60000)) : 0;
     const d = openDialog(T('Narzędzia'), `<div class="tools">

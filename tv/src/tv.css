@@ -11,8 +11,8 @@ body { overflow: hidden; }
   .langs > .lb { flex: none; width: calc(50% - 8px); margin: 4px; }
   #paker-set .ps-grid { display: flex; flex-wrap: wrap; }
   #paker-set .ps-grid > * { flex: none; width: calc(50% - 6px); margin: 3px; }
+  #paker-set .ps-grid > .ps-sys { width: calc(100% - 6px); }
 }
 /* okno ustawień (paker-theme.js) używa barwy systemowej Canvas i min(), których starsze telewizory nie znają */
-#paker-set .ps-box { width: 460px !important; max-height: 690px !important; background: var(--bg2) !important; color: var(--tx) !important; }
-html.nogap #paker-set .ps-seg button > * + *, html.nogap #paker-set .ps-grid button > * + * { margin-left: 7px; }
-html.nogap #paker-set .ps-seg > * + * { margin-left: 6px; }
+#paker-set .ps-box { width: 460px !important; max-height: 640px !important; background: var(--bg2) !important; color: var(--tx) !important; }
+html.nogap #paker-set .ps-grid button > * + * { margin-left: 7px; }
