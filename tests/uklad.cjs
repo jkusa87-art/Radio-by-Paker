@@ -40,5 +40,16 @@ const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="250" height="250"><d
   await p.reload(); await ready(); assert.ok(await p.evaluate(() => document.documentElement.classList.contains('lay3')));
   await pick('ly', 2); for (const i of [0, 2]) { await p.locator('#grid .st .fav').nth(i).click(); await p.waitForTimeout(300); await p.keyboard.press('Escape'); } await p.locator('[data-v=fav]').click(); await p.waitForTimeout(300); assert.strictEqual(await p.locator('#grid .st').count(), 2); if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + '/ulubione.png' });
   await pick('ly', 1); assert.ok(!await p.evaluate(() => /lay[23]/.test(document.documentElement.className)));
+  // ikona obok koła zębatego: każde naciśnięcie włącza następny układ, pokazuje jego nazwę i zapisuje wybór, a nazwa programu jej nie zasłania
+  for (const [width, height] of [[1280, 720], [1024, 600], [800, 480], [390, 780], [320, 640], [844, 390]]) {
+    await p.setViewportSize({ width, height }); await p.waitForTimeout(250);
+    for (const [n, name] of [[2, 'Kwadraty'], [3, 'Samochodowy'], [1, 'Kafelki']]) {
+      await p.locator('#lay-next').click(); await p.waitForTimeout(150);
+      assert.strictEqual(await p.evaluate(() => localStorage.getItem('paker-radio-lay')), String(n)); assert.strictEqual(await p.locator('#toast').textContent(), 'Układ stacji: ' + name); assert.strictEqual(await p.locator('#lay-next').getAttribute('title'), 'Układ stacji: ' + name);
+      if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/ikona-${n}-${width}x${height}.png` });
+      const o = await p.evaluate(() => { const R = (s) => document.querySelector(s).getBoundingClientRect(), a = R('#lay-next'), g = R('#paker-settings'), hit = (c) => c.width && a.left < c.right && c.left < a.right && a.top < c.bottom && c.top < a.bottom; return [a.right <= g.left, Math.abs(a.top - g.top) < 1, !['#about', '#tabs', '.search'].some((s) => hit(R(s)))]; });
+      assert.deepStrictEqual(o, [true, true, true], `ikona układu ${n} ${width}x${height}`);
+    }
+  }
   assert.deepStrictEqual(bad, []); assert.deepStrictEqual(errors, []); await b.close(); srv.close(); console.log('uklad: OK');
 })().catch((e) => { console.error(e); process.exit(1); });

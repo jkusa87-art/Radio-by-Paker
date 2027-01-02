@@ -498,3 +498,8 @@ html.lay3.big2 #player .now b { font-size: clamp(22px, 5vh, 44px); } html.lay3.b
 .stats .row + .mut, .stats .mut + .row { margin-top: 10px; } .stats .bars i { flex: none; display: block; width: 100%; max-width: 34px; min-height: 2px; border-radius: 4px 4px 0 0; background: var(--acc); } .stats .bars small { flex: none; height: 18px; margin-top: 4px; font-size: 11px; color: var(--tx2); white-space: nowrap; }
 .stats .hi { padding: 7px 0; } .stats .hn b { font-size: 14px; } .stats .hn u { display: block; height: 5px; margin-top: 4px; border-radius: 3px; background: var(--acc); } .stats .ht { flex: none; font-size: 13px; }
 .unlock p { margin: 0; line-height: 1.45; } .unlock ol { margin: 10px 0; padding-inline-start: 22px; line-height: 1.45; } .unlock li + li { margin-top: 6px; } .unlock .row { margin-top: 14px; }
+
+/* ikona układu stacji obok koła zębatego (wygląd jak #paker-settings) */
+#lay-next { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; margin: 0; flex: none; box-sizing: border-box; border: 2px solid rgba(127,127,127,.45); border-radius: 50%; background: transparent; color: inherit; opacity: .85; cursor: pointer; }
+#lay-next:hover { opacity: 1; border-color: var(--paker-acc, #f97316); } #lay-next:focus-visible { outline: 2px solid var(--paker-acc, #f97316); outline-offset: 1px; }
+@media (max-width: 700px) and (min-height: 481px), (orientation: landscape) and (max-height: 480px) and (min-width: 560px) { html.paker-bar body #app > header .brand { flex-basis: calc(100% - var(--paker-bar-w, 80px) - 24px) !important; max-width: calc(100% - var(--paker-bar-w, 80px) - 24px) !important; } }

@@ -743,7 +743,22 @@
   /* Wielkość kafelków i napisów odtwarzacza: 1 zwykła, 2 duża, 3 bardzo duża (np. radio w samochodzie, oglądane z fotela kierowcy) */
   function setSize(n) { size = n === 2 || n === 3 ? n : 1; store.set('size', size); const c = document.documentElement.classList; c.toggle('big', size > 1); c.toggle('big2', size === 2); c.toggle('big3', size === 3); }
   /* Układ stacji: 1 kafelki, 2 kwadraty z dużym logo, 3 samochodowy (po lewej duży obraz tego, co gra, po prawej lista; telefon pionowo: obraz nad listą) */
-  function setLay(n) { lay = n === 2 || n === 3 ? n : 1; store.set('lay', lay); const c = document.documentElement.classList; c.toggle('lay2', lay === 2); c.toggle('lay3', lay === 3); }
+  function setLay(n) { lay = n === 2 || n === 3 ? n : 1; store.set('lay', lay); const c = document.documentElement.classList; c.toggle('lay2', lay === 2); c.toggle('lay3', lay === 3); layIcon(); }
+  const LAYS = () => [[1, T('Kafelki')], [2, T('Kwadraty')], [3, T('Samochodowy')]];
+  /* Zmiana układu w trakcie pracy: na ekranie zostają te same stacje, które były widoczne */
+  function changeLay(n) { const first = page * perPage; setLay(n); $('#grid').style.removeProperty('--sq'); measure(); page = Math.floor(first / perPage); render(); renderPlayer(); }
+  /* Ikona obok koła zębatego: pokazuje obecny układ, a każde naciśnięcie włącza następny */
+  function layIcon() {
+    const b = document.getElementById('lay-next'); if (!b) return;
+    const draw = ['<rect x="3" y="5" width="8" height="5.5" rx="1.2"/><rect x="13" y="5" width="8" height="5.5" rx="1.2"/><rect x="3" y="13.5" width="8" height="5.5" rx="1.2"/><rect x="13" y="13.5" width="8" height="5.5" rx="1.2"/>', '<rect x="4" y="4" width="7" height="7" rx="1.2"/><rect x="13" y="4" width="7" height="7" rx="1.2"/><rect x="4" y="13" width="7" height="7" rx="1.2"/><rect x="13" y="13" width="7" height="7" rx="1.2"/>', '<rect x="3" y="5" width="10" height="14" rx="1.5"/><path d="M16 6.5h5M16 12h5M16 17.5h5"/>'][lay - 1];
+    b.innerHTML = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">${draw}</svg>`;
+    b.title = b.ariaLabel = `${T('Układ stacji')}: ${LAYS()[lay - 1][1]}`; b.dataset.lay = lay;
+  }
+  function mountLayIcon() {
+    const gear = document.getElementById('paker-settings'); if (!gear || document.getElementById('lay-next')) return;
+    const b = document.createElement('button'); b.type = 'button'; b.id = 'lay-next'; gear.before(b); layIcon();
+    b.onclick = () => { changeLay(lay % 3 + 1); toast(b.title); };
+  }
   /* Tło dużego okna: rozmyta okładka, a bez niej kolory z logo albo z nazwy stacji. */
   function paint() {
     const p = $('#player'); if (!p) return; if (lay !== 3) { p.classList.remove('art'); return; }
@@ -1329,7 +1344,7 @@
       <h4>${T('Wielkość kafelków i napisów')}</h4>
       <div class="row">${[[1, 'Zwykła'], [2, 'Duża'], [3, 'Bardzo duża']].map((e) => `<button type="button" class="btn s${size === e[0] ? '' : ' off'}" data-sz="${e[0]}" aria-pressed="${size === e[0]}">${T(e[1])}</button>`).join('')}</div>
       <h4>${T('Układ stacji')}</h4>
-      <div class="row">${[[1, 'Kafelki'], [2, 'Kwadraty'], [3, 'Samochodowy']].map((e) => `<button type="button" class="btn s${lay === e[0] ? '' : ' off'}" data-ly="${e[0]}" aria-pressed="${lay === e[0]}">${T(e[1])}</button>`).join('')}</div>
+      <div class="row">${LAYS().map((e) => `<button type="button" class="btn s${lay === e[0] ? '' : ' off'}" data-ly="${e[0]}" aria-pressed="${lay === e[0]}">${e[1]}</button>`).join('')}</div>
       <p class="mut">${T('Samochodowy: duży obraz tego, co gra, a obok lista stacji.')}</p>
       ${floatState() ? `<h4>${T('Radio nad mapą')}</h4><label class="chk big"><input type="checkbox" id="flo"${floatState() === 'on' ? ' checked' : ''}><span>${T('Mały pasek radia nad mapą i innymi aplikacjami')}</span></label><p class="mut">${T('Pojawia się, gdy radio gra, a na ekranie jest inna aplikacja. Dotknij kółka, aby je rozwinąć, albo przesuń je w inne miejsce.')}</p>` : ''}
       ${A && A.widgetAdd && floatState() ? `<h4>${T('Widżet na ekranie głównym')}</h4><div class="row"><button type="button" class="btn s" id="wga">${T('Dodaj widżet')}</button></div><p class="mut">${T('Pokazuje stację i utwór, ma trzy przyciski i Twoje ulubione stacje.')}</p>` : ''}
@@ -1374,7 +1389,7 @@
     d.querySelectorAll('[data-sl]').forEach((b) => { b.onclick = () => { setSleep(+b.dataset.sl); toolsDlg(); }; });
     $('#sts').onclick = statsDlg; if ($('#wga')) $('#wga').onclick = () => { if (!A.widgetAdd()) toast(T('Przytrzymaj palec na ekranie głównym telefonu i wybierz Widżety.')); };
     if ($('#flo')) $('#flo').onchange = (e) => { const on = e.target.checked; if (on && !A.floatAllowed()) toast(T('Włącz zgodę na wyświetlanie nad innymi aplikacjami.')); A.setFloat(on); };
-    d.querySelectorAll('[data-ly]').forEach((b) => { b.onclick = () => { setLay(+b.dataset.ly); $('#grid').style.removeProperty('--sq'); page = 0; measure(); render(); renderPlayer(); toolsDlg(); const n = document.querySelector(`[data-ly="${lay}"]`); if (n) n.focus(); }; });
+    d.querySelectorAll('[data-ly]').forEach((b) => { b.onclick = () => { changeLay(+b.dataset.ly); toolsDlg(); const n = document.querySelector(`[data-ly="${lay}"]`); if (n) n.focus(); }; });
     d.querySelectorAll('[data-sz]').forEach((b) => { b.onclick = () => { setSize(+b.dataset.sz); page = 0; render(); renderPlayer(); toolsDlg(); const n = document.querySelector(`[data-sz="${size}"]`); if (n) n.focus(); }; });
     $('#sgs').onclick = songsDlg; if ($('#tp')) $('#tp').onclick = pilotDlg;
     d.querySelectorAll('[data-ks]').forEach((b) => { b.onclick = () => { const h = hist[+b.dataset.ks]; keepSong({ id: h.id, name: h.n }, h.title, h.t); d.querySelectorAll('[data-ks]').forEach((x) => { const g = hist[+x.dataset.ks], on = kept(g, g.title); x.classList.toggle('on', on); x.title = T(on ? 'Usuń z zapamiętanych' : 'Zapamiętaj utwór'); }); $('#sgs').textContent = T('Zapamiętane utwory') + (songs.length ? ` (${num.format(songs.length)})` : ''); renderPlayer(); }; });
@@ -1675,6 +1690,7 @@
   }
   /* Android (też radio w samochodzie) i komputer: po uruchomieniu wznów ostatnią stację, jeśli nic jeszcze nie gra */
   const resumeLast = (desktop || android || TV) && !playing && (desktop || TV || store.get('welcomed', false)) && (cur || recent[0]);
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountLayIcon); else mountLayIcon();
   renderTabs(); renderPlayer();
   if (resumeLast) setTimeout(() => { if (!playing && !buffering) play(cur || recent[0]); }, 900);
   requestAnimationFrame(() => { load(false); });
