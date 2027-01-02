@@ -11,7 +11,7 @@
 .pm-obrazek { position: absolute; left: 0; top: 0; box-sizing: border-box; cursor: pointer; }
 .pm-obrazek img { display: block; pointer-events: none; }
 .pm-dymek { position: absolute; left: 0; top: 0; z-index: 2000000; width: max-content; max-width: 260px; padding: 5px 9px; border-radius: 7px; background: #fff; color: #1a1f2b; font-size: 13px; line-height: 1.3; text-align: center; box-shadow: 0 1px 6px rgba(0,0,0,.45); pointer-events: none; }
-.pm-dymek::before { content: ''; position: absolute; left: 50%; bottom: -5px; margin-left: -5px; width: 10px; height: 10px; background: inherit; transform: rotate(45deg); }
+.pm-dymek::before { content: ''; position: absolute; left: 50%; left: calc(50% + var(--pm-strzalka, 0px)); bottom: -5px; margin-left: -5px; width: 10px; height: 10px; background: inherit; transform: rotate(45deg); }
 .pm-dymek.pm-pod::before { bottom: auto; top: -5px; }
 .pm-guziki { position: absolute; left: 10px; top: 10px; z-index: 2; border-radius: 9px; overflow: hidden; box-shadow: 0 1px 6px rgba(0,0,0,.45); }
 .paker-mapa .pm-guziki button { display: block; width: 36px; height: 36px; margin: 0; padding: 0; border: 0; border-radius: 0; background: #fff; color: #1a1f2b; font: 700 21px/36px system-ui, "Segoe UI", sans-serif; text-align: center; cursor: pointer; }

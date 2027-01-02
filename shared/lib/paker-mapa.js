@@ -35,11 +35,18 @@ var PakerMapa = (function () {
 
     /* ---- rysowanie ---- */
     function kopia(x, srodek) { return x + Math.round(srodek - x); } // mapa powtarza się w poziomie: bierzemy kopię najbliżej środka
-    function przesun() { var S = skala(s.z); ruchoma.style.transform = 'translate(' + (Math.round(W / 2) + zx - Math.round(s.x * S)) + 'px,' + (Math.round(H / 2) + zy - Math.round(s.y * S)) + 'px)'; }
+    function przesun() { var S = skala(s.z); ruchoma.style.transform = 'translate(' + (Math.round(W / 2) + zx - Math.round(s.x * S)) + 'px,' + (Math.round(H / 2) + zy - Math.round(s.y * S)) + 'px)'; dymki.forEach(stawDymek); }
     function miejsce(e) { var S = skala(s.z); return [Math.round(kopia(e.nx, s.x) * S - zx), Math.round(e.ny * S - zy)]; }
     function stawKropke(k) { var p = miejsce(k); k.e.setAttribute('cx', p[0]); k.e.setAttribute('cy', p[1]); }
     function stawObrazek(k) { var p = miejsce(k); k.e.style.transform = 'translate(' + (p[0] - k.bok / 2) + 'px,' + (p[1] - k.bok / 2) + 'px)'; k.e.style.zIndex = Math.max(0, p[1] + 100000); } // niżej położone na wierzchu
-    function stawDymek(d) { var p = miejsce(d); d.e.style.transform = 'translate(' + p[0] + 'px,' + p[1] + 'px) translate(-50%,' + (d.pod ? '0' : '-100%') + ') translateY(' + (d.pod ? d.odstep : -d.odstep) + 'px)'; }
+    function stawDymek(d) { // przy brzegu mapy dymek przesuwa się do środka, a strzałka dalej pokazuje miejsce
+      var p = miejsce(d), S = skala(s.z), X = p[0] + Math.round(W / 2) + zx - Math.round(s.x * S), Y = p[1] + Math.round(H / 2) + zy - Math.round(s.y * S);
+      if (!d.w) { d.w = d.e.offsetWidth; d.h = d.e.offsetHeight; }
+      var wsrodku = X >= 0 && X <= W && Y >= 0 && Y <= H, pod = d.pod || (wsrodku && Y - d.odstep - d.h < 2 && Y + d.odstep + d.h < H), dx = 0;
+      if (wsrodku && d.w) { dx = d.w > W - 8 ? W / 2 - X : Math.max(4 + d.w / 2 - X, Math.min(0, W - 4 - d.w / 2 - X)); dx = Math.round(dx); }
+      d.e.classList.toggle('pm-pod', pod); d.e.style.setProperty('--pm-strzalka', Math.max(13 - d.w / 2, Math.min(d.w / 2 - 13, -dx)) + 'px');
+      d.e.style.transform = 'translate(' + (p[0] + dx) + 'px,' + p[1] + 'px) translate(-50%,' + (pod ? '0' : '-100%') + ') translateY(' + (pod ? d.odstep : -d.odstep) + 'px)';
+    }
     function uloz() { // wszystko od nowa: po zmianie przybliżenia i po każdym przesunięciu
       var S = skala(s.z); zx = Math.round(s.x * S); zy = Math.round(s.y * S); przesun();
       podklad.forEach(function (w) { Object.keys(w.pietra).forEach(function (z) { stawPietro(w.pietra[z]); }); });
